@@ -1,5 +1,5 @@
-import type Konva from 'konva';
-import { useEffect, useState } from 'react';
+import Konva from 'konva';
+import { useEffect, useRef, useState } from 'react';
 import { Image as KImage, Text } from 'react-konva';
 import { ensureFamily, useFonts } from '../lib/fonts';
 import { loadImageElement } from '../lib/images';
@@ -14,6 +14,7 @@ function useHtmlImage(src: string) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   useEffect(() => {
     let alive = true;
+    if (!src) return setImg(null);
     loadImageElement(src).then((i) => alive && setImg(i), () => alive && setImg(null));
     return () => {
       alive = false;
@@ -96,14 +97,29 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
 }
 
 function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
-  const img = useHtmlImage(el.src);
+  const src = useDoc((s) => s.doc.assets[el.assetId]?.src ?? '');
+  const img = useHtmlImage(src);
   const updateElement = useDoc((s) => s.updateElement);
   const common = useCommon(el, ab);
   const w = el.w * ab.width;
+  const ref = useRef<Konva.Image>(null);
+  const filtered = !!el.grayscale || !!el.contrast;
+
+  // Konva filters only apply to cached nodes; re-cache whenever pixels or size change.
+  useEffect(() => {
+    const n = ref.current;
+    if (!n || !img) return;
+    if (filtered) n.cache();
+    else n.clearCache();
+    n.getLayer()?.batchDraw();
+  }, [img, filtered, el.grayscale, el.contrast, w, el.aspect]);
 
   return (
     <KImage
+      ref={ref}
       {...common}
+      filters={filtered ? imageFilters(el) : []}
+      contrast={el.contrast ?? 0}
       name="element"
       image={img ?? undefined}
       width={w}
@@ -122,6 +138,13 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
       }}
     />
   );
+}
+
+function imageFilters(el: ImageElement) {
+  const f = [];
+  if (el.grayscale) f.push(Konva.Filters.Grayscale);
+  if (el.contrast) f.push(Konva.Filters.Contrast);
+  return f;
 }
 
 export function ElementNode({ el, ab }: { el: FlyerElement; ab: Artboard }) {

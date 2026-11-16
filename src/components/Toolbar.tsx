@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { actions } from '../lib/actions';
 import { useFonts } from '../lib/fonts';
+import { useUi } from '../store/uiStore';
 import { useDoc } from '../store/docStore';
 
 export function Toolbar() {
@@ -23,6 +24,11 @@ export function Toolbar() {
         <button onClick={actions.open} title="Open (Ctrl+O)">Open</button>
         <button onClick={() => actions.save()} title="Save (Ctrl+S)">Save</button>
         <button onClick={() => actions.save(true)} title="Save As (Ctrl+Shift+S)">Save As</button>
+      </div>
+      <div className="tb-group">
+        <button onClick={() => useUi.getState().openShowDialog('edit')} title="Photos, date, venue, bands">
+          Show details
+        </button>
       </div>
       <div className="tb-group">
         <button onClick={() => addText()} title="Add text (T)">+ Text</button>

@@ -17,7 +17,12 @@ export async function renderArtboardPng(width: number, height: number): Promise<
   try {
     const layer = new Konva.Layer();
     stage.add(layer);
-    layer.add(group.clone({ x: 0, y: 0, scaleX: 1, scaleY: 1 }));
+    const clone = group.clone({ x: 0, y: 0, scaleX: 1, scaleY: 1 }) as Konva.Group;
+    layer.add(clone);
+    // Caches are not cloned; filtered images must be re-cached to render their filters.
+    clone.find('Image').forEach((n) => {
+      if (n.filters()?.length) n.cache();
+    });
     layer.draw();
     const blob = (await stage.toBlob({ pixelRatio: 1, mimeType: 'image/png' })) as Blob | null;
     if (!blob) throw new Error('PNG encoding failed');

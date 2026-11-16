@@ -3,9 +3,11 @@ import './App.css';
 import { FlyerStage } from './canvas/FlyerStage';
 import { Inspector } from './components/Inspector';
 import { LayerPanel } from './components/LayerPanel';
+import { ShowDialog } from './components/ShowDialog';
 import { Toolbar } from './components/Toolbar';
 import { actions, setNotifier } from './lib/actions';
 import { useFonts } from './lib/fonts';
+import { useUi } from './store/uiStore';
 import { useDoc } from './store/docStore';
 
 const isTyping = (t: EventTarget | null) =>
@@ -14,6 +16,7 @@ const isTyping = (t: EventTarget | null) =>
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (useUi.getState().showDialog) return; // the dialog handles its own keys
       const s = useDoc.getState();
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
@@ -71,6 +74,8 @@ export default function App() {
 
   useEffect(() => {
     void initFonts();
+    // Start every new session by asking for the show details.
+    if (useDoc.getState().doc.elements.length === 0) useUi.getState().openShowDialog('create');
     setNotifier((msg, kind = 'ok') => setToast({ msg, kind }));
   }, [initFonts]);
 
@@ -90,6 +95,7 @@ export default function App() {
         <FlyerStage />
       </main>
       <Inspector />
+      <ShowDialog />
       {toast && <div className={`toast ${toast.kind}`}>{toast.msg}</div>}
     </div>
   );

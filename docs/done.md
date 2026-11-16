@@ -1,0 +1,89 @@
+# DONE
+
+## 2026-11-15 — Setup
+- [x] `git init`
+- [x] Cloned the 12 reference repos (now in `reference/repos/`) (shallow, git-ignored). Fixed 2 wrong URLs from the spec: `danielepiccone/ditherjs`, `DitheringIdiot/dither-me-this`.
+- [x] Created `plan.md`, `todo.md`, `done.md`
+- [x] Spec review written to `spec-review.md` (errors, risks, licenses, decisions)
+
+## 2026-11-15 — Phase 1: MVP canvas
+- [x] Tauri v2 + React 19 + TS + Vite scaffold in the project root (the opener plugin was removed; the dialog plugin is used from Rust only)
+- [x] konva, react-konva, zustand
+- [x] 7 artboard presets with bleed and safe areas (`src/model/presets.ts`)
+- [x] Document model with fractional geometry + `schemaVersion` (`src/model/types.ts`)
+- [x] Zustand store with undo/redo (100 steps; quick edits to the same field merge into one step)
+- [x] Konva stage: fit-to-view, artboard clipping, trim (red) and safe-area (cyan) guides
+- [x] Text layers: content, font, weight, italic, size, line height, tracking, alignment, fill, outline
+- [x] Image layers: file picker + drag-and-drop onto the canvas, aspect ratio locked
+- [x] Transformer: move, resize, rotate. Side handles on text change the wrap width.
+- [x] Layer panel (select, hide, lock, reorder, duplicate, delete) + inspector
+- [x] Rust font scanner (`src-tauri/src/fonts.rs`): system + per-user fonts, ttf-parser names, memory-mapped files
+- [x] Fonts loaded on demand through the FontFace API, by numeric id (the webview never sends paths)
+- [x] PNG export at the artboard's true size (offscreen stage, guides excluded)
+- [x] Save / Save As / Open `.flyer` (native dialogs opened in Rust, paths never cross the IPC boundary)
+- [x] Shortcuts: Ctrl+N/O/S/Shift+S/E, Ctrl+Z/Y, T, Del, Ctrl+D, Ctrl+[ ], arrows (+Shift), Enter, Esc
+- [x] Verified:
+  - `npm run build` ✓, `cargo test` ✓ (font scan finds Arial)
+  - `tauri build --debug --no-bundle` ✓
+  - Headless Edge test: add/edit text, add image, undo/redo, drag, nudge, IG export 1080×1350, A5 export 1818×2550, save JSON
+  - Desktop exe test over WebView2 remote debugging: 180 font families enumerated, Impact loaded via FontFace, no page errors
+
+## 2026-11-15 — Show details + flyer research + restructure
+- [x] Initial commit `0575d31` on `main`
+- [x] **Show details dialog**: main photo (required), additional photos (optional), date, venue, main band, support acts. It opens on startup and on New ("Skip" gives a blank canvas), and from the toolbar.
+- [x] Auto-layout from the show info (`src/model/showLayout.ts`). Generated layers are **bound** to show fields: editing the details updates their content but keeps position and styling; "Re-do layout" resets them. Each apply is one undo step.
+- [x] Schema v2: `show` + shared `assets` (images by id, unused ones pruned on save); v1 files are migrated on open
+- [x] Studied 8 reference flyers → `docs/flyer-research.md`. Applied:
+  - 3:4 Instagram preset (1080×1440) is the default
+  - headliner huge at the top
+  - main photo B&W + contrast
+  - support acts stacked
+  - `27 . NOV . 2026` dates in the system locale
+  - letter-spaced uppercase venue
+  - condensed display fonts preferred
+- [x] Per-image B&W toggle + contrast slider (Konva filters, also applied in the PNG export)
+- [x] Vitest set up: 11 model tests (layout, merge, migration, pruning, dates)
+- [x] Restructure:
+  - docs → `docs/`
+  - reference repos → `reference/repos/` (restore with `scripts/clone-reference-repos.ps1`)
+  - flyer screenshots → `reference/flyers/`
+  - `uiStore` moved to `src/store/`
+  - root `README.md`
+  - `.gitignore` rewritten
+- [x] Verified:
+  - `npm run build` ✓, `npm test` 11/11 ✓, `cargo check` ✓
+  - Headless Edge end-to-end test, 14/14 checks: dialog on startup, validation, generation, in-place edit, single-step undo, 1080×1440 export with B&W photo, schema v2 save, New → Skip
+
+## 2026-11-15 — Full flyer research + optional show fields
+- [x] Studied all 46 usable flyers in `reference/flyers/` (6 of the 52 files are blank). Rewrote `docs/flyer-research.md`:
+  - 7 layout archetypes
+  - field frequencies
+  - date styles
+  - typography by genre
+  - colour/photo treatments
+  - hierarchy rules
+  - a prioritized list of what to build
+- [x] Show details now asks for, all **optional**:
+  - event/tour name, presenter
+  - doors + show time, age limit
+  - address, city, state
+  - main band origin, support acts label, per-act origin
+  - where to buy tickets, presale + door price
+  - logo strip images
+- [x] Auto-layout places each field the way the reference flyers do:
+  - top: presenter → event name → HEADLINER → origin, with the age limit in the top-right
+  - bottom: label → support → date → VENUE / TIME → address → tickets · prices → logo strip
+- [x] Generated copy follows the system language (es: PRESENTA, PUERTAS, BOLETOS EN, PREVENTA/TAQUILLA, COVER; en otherwise). Times print as `8PM` / `9:30PM`.
+- [x] Schema v3 (support acts are `{name, origin}`); v1 and v2 files migrate on open
+- [x] Verified: `npm run build` ✓, `npm test` 18/18 ✓, headless Edge end-to-end 15/15 ✓ (all fields filled, 16 layers generated, schema v3 save with 5 assets)
+
+## 2026-11-15 — Research expanded to 140 flyers + generator direction
+- [x] Studied 94 more flyers, mostly from Paper Tiger in San Antonio, TX (English). Rewrote `docs/flyer-research.md` for 140 flyers across two scenes (MX / US):
+  - 10 layout archetypes, including house template, tour admat and themed night
+  - per-scene field frequencies
+  - D/M vs M/D date conventions
+  - typography by genre
+  - colour/image treatments
+  - gaps in the current engine
+- [x] Set the product direction: the **Flyer Generator** (event info + a pool of main-band photos → a batch of flyer variants to pick from) is the main workflow. Documented in `docs/plan.md` ("Main workflow") and made Phase 2 in `docs/todo.md`.
+

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // @ts-expect-error type error without @types/node package
@@ -8,10 +9,14 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [react()],
 
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
   build: { chunkSizeWarningLimit: 1500 },
 
+  // Unit tests live next to the code; never scan reference/ (thousands of third-party tests).
+  test: {
+    include: ["src/**/*.test.ts"],
+  },
+
+  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
@@ -27,8 +32,8 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // 3. don't watch the Rust side or the reference material
+      ignored: ["**/src-tauri/**", "**/reference/**", "**/docs/**"],
     },
   },
 }));

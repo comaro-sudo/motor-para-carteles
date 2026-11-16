@@ -16,6 +16,7 @@ const inch = (v: number) => Math.round(v * DPI);
 const all = (v: number): Insets => ({ top: v, right: v, bottom: v, left: v });
 
 export const PRESETS: Preset[] = [
+  { id: 'ig-3x4', label: 'Instagram 3:4 — 1080×1440', group: 'Social', trimW: 1080, trimH: 1440, bleed: 0, safe: all(54) },
   { id: 'ig-portrait', label: 'Instagram 4:5 — 1080×1350', group: 'Social', trimW: 1080, trimH: 1350, bleed: 0, safe: all(54) },
   { id: 'story', label: 'Story / TikTok 9:16 — 1080×1920', group: 'Social', trimW: 1080, trimH: 1920, bleed: 0, safe: { top: 250, right: 54, bottom: 250, left: 54 } },
   { id: 'square', label: 'Square 1:1 — 1080×1080', group: 'Social', trimW: 1080, trimH: 1080, bleed: 0, safe: all(54) },
@@ -25,7 +26,7 @@ export const PRESETS: Preset[] = [
   { id: 'tabloid', label: 'Poster 11×17″ + 0.125″ bleed', group: 'Print', trimW: inch(11), trimH: inch(17), bleed: inch(0.125), safe: all(inch(0.25)) },
 ];
 
-export const DEFAULT_PRESET_ID = 'ig-portrait';
+export const DEFAULT_PRESET_ID = 'ig-3x4';
 
 export function getPreset(id: string): Preset {
   return PRESETS.find((p) => p.id === id) ?? PRESETS[0];

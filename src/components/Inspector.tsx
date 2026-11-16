@@ -44,6 +44,12 @@ function CommonSection({ el }: { el: FlyerElement }) {
   return (
     <section>
       <h3>{el.type === 'text' ? 'Text layer' : 'Image layer'}</h3>
+      {el.bind && (
+        <p className="hint bound">
+          Linked to show details ({el.bind.startsWith('photo:') ? 'additional photo' : el.bind}). Edit the content
+          with <b>Show details</b>; position and styling are kept.
+        </p>
+      )}
       <Row label="Name">
         <input value={el.name} onChange={(e) => set('name', { name: e.target.value })} />
       </Row>
@@ -160,10 +166,28 @@ function TextSection({ el }: { el: TextElement }) {
 
 function ImageSection({ el }: { el: ImageElement }) {
   const ab = useDoc((s) => s.doc.artboard);
+  const update = useDoc((s) => s.updateElement);
   const w = el.w * ab.width;
   return (
     <section>
       <h3>Image</h3>
+      <Row label="B&amp;W">
+        <input
+          type="checkbox"
+          checked={!!el.grayscale}
+          onChange={(e) => update(el.id, { grayscale: e.target.checked })}
+        />
+      </Row>
+      <Row label="Contrast">
+        <input
+          type="range"
+          min={-100}
+          max={100}
+          step={1}
+          value={el.contrast ?? 0}
+          onChange={(e) => update(el.id, { contrast: Number(e.target.value) }, `${el.id}:contrast`)}
+        />
+      </Row>
       <p className="hint">
         {Math.round(w)}×{Math.round(w * el.aspect)}px on artboard. Aspect ratio locked.
       </p>

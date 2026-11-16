@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { makeImage, makeText, newDoc, uid } from '../model/doc';
 import { artboardFromPreset } from '../model/presets';
-import type { Artboard, FlyerDoc, FlyerElement, ImageElement, TextElement } from '../model/types';
+import type { Artboard, Asset, FlyerDoc, FlyerElement, ImageElement, TextElement } from '../model/types';
 
 const HISTORY_LIMIT = 100;
 const MERGE_WINDOW_MS = 1000;
@@ -23,7 +23,7 @@ interface DocState {
 
   updateElement: (id: string, patch: Partial<TextElement> | Partial<ImageElement>, mergeKey?: string) => void;
   addText: (partial?: Partial<TextElement>) => void;
-  addImage: (src: string, aspect: number, partial?: Partial<ImageElement>) => void;
+  addImage: (asset: Asset, partial?: Partial<ImageElement>) => void;
   removeElement: (id: string) => void;
   duplicateElement: (id: string) => void;
   moveElement: (id: string, delta: 1 | -1 | 'top' | 'bottom') => void;
@@ -102,10 +102,10 @@ export const useDoc = create<DocState>((set, get) => ({
     set({ selectedId: el.id });
   },
 
-  addImage: (src, aspect, partial) => {
-    const el = makeImage(src, aspect, partial);
+  addImage: (asset, partial) => {
+    const el = makeImage(asset, partial);
     const { doc } = get();
-    get().apply({ ...doc, elements: [...doc.elements, el] });
+    get().apply({ ...doc, assets: { ...doc.assets, [asset.id]: asset }, elements: [...doc.elements, el] });
     set({ selectedId: el.id });
   },
 
@@ -120,7 +120,8 @@ export const useDoc = create<DocState>((set, get) => ({
     const idx = doc.elements.findIndex((e) => e.id === id);
     if (idx < 0) return;
     const src = doc.elements[idx];
-    const copy = { ...src, id: uid(), name: `${src.name} copy`, x: src.x + 0.02, y: src.y + 0.02 };
+    // The copy is a free element: it is not refreshed from the show info.
+    const copy = { ...src, id: uid(), bind: undefined, name: `${src.name} copy`, x: src.x + 0.02, y: src.y + 0.02 };
     const elements = [...doc.elements];
     elements.splice(idx + 1, 0, copy);
     get().apply({ ...doc, elements });

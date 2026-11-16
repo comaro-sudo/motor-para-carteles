@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
 import { useFonts } from '../lib/fonts';
 import { isImageFile, readImageFile } from '../lib/images';
+import { makeAsset } from '../model/doc';
 import { useDoc } from '../store/docStore';
 import { artboardNode } from './exporter';
 import { ElementNode } from './ElementNode';
@@ -75,8 +76,7 @@ export function FlyerStage() {
         const img = await readImageFile(file);
         const w = 0.5;
         const hFrac = (w * ab.width * img.aspect) / ab.height;
-        addImage(img.src, img.aspect, {
-          name: img.name,
+        addImage(makeAsset(img.src, img.aspect, img.name), {
           w,
           x: px / ab.width - w / 2 + i * 0.02,
           y: py / ab.height - hFrac / 2 + i * 0.02,

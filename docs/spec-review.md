@@ -1,6 +1,6 @@
 # Spec Review — Band Show Flyer Engine
 
-Review of `band_show_flyer_engine_architecture_spec.md` (2026-11-15). Each finding has a decision that `plan.md` follows.
+Review of `architecture-spec.md` (2026-11-15). Each finding has a decision that `plan.md` follows.
 
 ## 1. Factual errors in the spec
 
@@ -20,7 +20,7 @@ Review of `band_show_flyer_engine_architecture_spec.md` (2026-11-15). Each findi
 ## 2. Architecture risks
 
 ### 2.1 Konva *or* Fabric, not both
-Running both stages means two scene models. **Decision: Konva + react-konva.** It fits React/zustand, has `Transformer`, `TextPath` (text on a path) and filters, and exports at high DPI. Fabric.js stays in `vendor/` as a reference for SVG import and curved text.
+Running both stages means two scene models. **Decision: Konva + react-konva.** It fits React/zustand, has `Transformer`, `TextPath` (text on a path) and filters, and exports at high DPI. Fabric.js stays in `reference/repos/` as a reference for SVG import and curved text.
 
 ### 2.2 Multi-format reflow (§5.2) shapes the Phase 1 data model
 Free x/y pixel positions can't be reflowed to other aspect ratios later without a rewrite. **Decision:** from Phase 1, store element geometry in **artboard-relative units** (0–1 of the safe area), with an optional `role` (`headliner`, `support`, `opener`, `meta`, `free`). Phase 2's auto-layout then works on roles, and the variant artboards re-run layout instead of scaling pixels.
@@ -37,7 +37,7 @@ WebView2's `queryLocalFonts()` asks for permission and works differently across 
 **Font licensing:** raster exports are fine. Embedding system fonts into PDFs or vector output may violate font EULAs, so show a warning in that case.
 
 ### 2.6 Cloning vs installing
-The `vendor/` repos are **reference material only**: git-ignored and not imported by the app. The app gets its runtime libraries from npm/crates.io. Cloning them as submodules would add about 360 MB.
+The `reference/repos/` repos are **reference material only**: git-ignored and not imported by the app. The app gets its runtime libraries from npm/crates.io. Cloning them as submodules would add about 360 MB.
 
 ### 2.7 Tauri security
 Use Tauri v2 capabilities. Allow filesystem access only to the font directories, the Vault (`Documents\FlyerEngine\`), and paths the user picks in dialogs. Don't grant a blanket `fs:*` permission.
@@ -51,7 +51,7 @@ Use Tauri v2 capabilities. Allow filesystem access only to the font directories,
 - **Story safe zones of 250 px top/bottom:** a reasonable default. Make it configurable.
 - **The location** is `C:\proyectos\Motor-para-Carteles`, not `C:\Dev\band-flyer-engine`.
 
-## 4. Repo licenses (vendor/)
+## 4. Repo licenses (reference/repos/)
 
 | Repo | License | Use |
 |---|---|---|
