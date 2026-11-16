@@ -20,7 +20,7 @@ import {
   timeText,
 } from '../showLayout';
 import type { FlyerElement, TextElement } from '../types';
-import { logoStrip, photoBox, writer, type Template } from './common';
+import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
 const MIN_STRETCH = 0.42;
 const MAX_STRETCH = 1.9;
@@ -49,6 +49,7 @@ export const houseTemplate: Template = {
   description: 'Solid colour, stretched band name, inset photo, heavy date + venue.',
   fontKinds: ['condensed', 'heavy'],
   placements: ['inset'],
+  photoAspect: 0.8,
   treatments: { color: 7, bw: 2, duotone: 1 },
 
   build(ctx) {
@@ -72,7 +73,12 @@ export const houseTemplate: Template = {
     const head = headlineOf(show);
     const edgeX = f.W * 0.02;
     const edgeW = f.W - 2 * edgeX;
-    if (head.text) {
+    const logo = head.bind === 'headliner' ? bandLogo(ctx) : undefined;
+    if (logo) {
+      const { el, h } = logoHeadline(ctx, logo, y, f.sw, f.H * 0.2, style.fg);
+      els.push(el);
+      y += h + f.gap * 0.8;
+    } else if (head.text) {
       let value = head.text.toUpperCase();
       let px = f.sw * 0.2;
       let stretch = edgeW / (w.widest(value, display) * px);

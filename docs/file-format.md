@@ -28,7 +28,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
   "show": {                                  // ShowInfo: the event, entered once
     "eventName": "", "presenter": "", "date": "2026-11-27", "doorsTime": "20:00", "showTime": "",
     "ageLimit": "", "venue": "Paper Tiger", "address": "", "city": "San Antonio", "state": "TX",
-    "headliner": "Night Static", "headlinerOrigin": "", "supportLabel": "",
+    "headliner": "Night Static", "headlinerOrigin": "", "bandLogoId": "q8w0ee1x", "supportLabel": "",
     "support": [{ "name": "Glass Teeth", "origin": "" }],
     "tickets": "", "pricePresale": "$15", "priceDoor": "$20",
     "photoIds": ["k3j9x0aa", "…"],           // the photo pool
@@ -38,7 +38,10 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
     "k3j9x0aa": {
       "id": "k3j9x0aa", "name": "band1", "mime": "image/jpeg",
       "width": 1920, "height": 2560, "aspect": 1.333,
-      "analysis": { "avg": "#5a3b40", "palette": ["#cc3344"], "lumaTop": 0.42, "lumaMid": 0.3, "lumaBottom": 0.12 },
+      "analysis": { "avg": "#5a3b40", "palette": ["#cc3344"], "lumaTop": 0.42, "lumaMid": 0.3, "lumaBottom": 0.12,
+                    "background": "dark", "content": { "x": 0, "y": 0.4, "w": 1, "h": 0.2 },
+                    "grid": [/* 12×16 brightness, row-major */],
+                    "quality": { "sharpness": 0.019, "blown": 0.01, "crushed": 0.22, "mean": 0.17 } },
       "file": "k3j9x0aa.jpg"                 // desktop; or "src": "data:image/jpeg;base64,…" (browser/legacy)
     }
   },
@@ -67,7 +70,8 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
   "letterSpacing", "stroke", "strokeWidth", "stretch"?, "shadow"? }
 // image
 { …common, "type": "image", "assetId", "aspect", "crop"?: { "x","y","w","h" },
-  "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"] }
+  "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"],
+  "tint"?: { "color": "#ffffff", "key": "alpha" | "light" | "dark" } }   // logo recolour
 ```
 
 Units: `x`, `w` and `fontSize` are fractions of the artboard width; `y` is a fraction of its height. `letterSpacing` and `strokeWidth` are in em. `crop` is in fractions of the source image. `aspect` is the frame's height/width.

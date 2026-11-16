@@ -90,7 +90,12 @@ export interface ImageElement extends BaseElement {
   contrast?: number; // -100..100, 0 = unchanged
   /** Map luminance onto [dark, light] colours. */
   duotone?: [string, string];
+  /** Recolour a logo: its shape (from alpha or luminance) filled with one colour. */
+  tint?: { color: string; key: LogoKey };
 }
+
+/** How to cut a logo's shape out of its image: transparency, light-on-dark or dark-on-light. */
+export type LogoKey = 'alpha' | 'light' | 'dark';
 
 export type FlyerElement = TextElement | ImageElement;
 
@@ -101,6 +106,28 @@ export interface PhotoAnalysis {
   lumaTop: number; // 0–1 average luminance of the top third
   lumaMid: number;
   lumaBottom: number;
+  /** What surrounds the image content (used to cut logos out). */
+  background?: 'transparent' | 'dark' | 'light';
+  /** Bounding box of the content that differs from the background (fractions). */
+  content?: Crop;
+  /** Luminance (0–1) on a GRID_W × GRID_H grid, row-major: lets layouts measure any area of the photo. */
+  grid?: number[];
+  /** Image quality signals, used to rank photos in the generator. */
+  quality?: PhotoQuality;
+}
+
+export const GRID_W = 12;
+export const GRID_H = 16;
+
+export interface PhotoQuality {
+  /** Variance of the Laplacian on a 160 px greyscale copy (higher = sharper). */
+  sharpness: number;
+  /** Fraction of pixels blown to white (bad). */
+  blown: number;
+  /** Fraction of pixels crushed to black (normal for stage photos; not penalised). */
+  crushed: number;
+  /** Average brightness 0–1. */
+  mean: number;
 }
 
 /**
@@ -143,6 +170,8 @@ export interface ShowInfo {
   // Lineup
   headliner: string;
   headlinerOrigin: string;
+  /** Asset id of the main band's logo; when set, flyers can show it instead of the typed name. */
+  bandLogoId: string | null;
   supportLabel: string;
   support: Act[];
   // Tickets
@@ -195,6 +224,8 @@ export interface Style {
   align: 'left' | 'center';
   /** 'minimal' = band, date, venue, city only; 'full' = every filled-in field. Independent of language/region. */
   density: 'minimal' | 'full';
+  /** Show the band logo instead of the typed name (only when a logo was given). */
+  useLogo?: boolean;
 }
 
 export interface Recipe {

@@ -61,10 +61,12 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
     contrast: el.contrast ?? 0,
     duotoneDark: el.duotone?.[0],
     duotoneLight: el.duotone?.[1],
+    tintColor: el.tint?.color,
+    tintKey: el.tint?.key,
   };
 }
 
-export const isFiltered = (el: ImageElement) => !!el.grayscale || !!el.contrast || !!el.duotone;
+export const isFiltered = (el: ImageElement) => !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint;
 
 /** Maps each pixel's luminance onto a gradient between two colours (attrs duotoneDark/Light). */
 export function Duotone(this: Konva.Node, imageData: ImageData) {
@@ -79,10 +81,28 @@ export function Duotone(this: Konva.Node, imageData: ImageData) {
   }
 }
 
+/** Logo recolour: shape from alpha / luminance, filled with one colour (attrs tintColor, tintKey). */
+export function Tint(this: Konva.Node, imageData: ImageData) {
+  const c = hexToRgb(this.getAttr('tintColor') ?? '#ffffff');
+  const key = this.getAttr('tintKey') ?? 'alpha';
+  const d = imageData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+    const a = key === 'light' ? l : key === 'dark' ? 1 - l : 1;
+    // Stretch the key so near-background pixels drop out cleanly.
+    const shaped = key === 'alpha' ? 1 : Math.max(0, Math.min(1, (a - 0.12) / 0.7));
+    d[i + 3] = d[i + 3] * shaped;
+    d[i] = c.r;
+    d[i + 1] = c.g;
+    d[i + 2] = c.b;
+  }
+}
+
 export function imageFilters(el: ImageElement) {
   const f: Konva.Filter[] = [];
   if (el.grayscale) f.push(Konva.Filters.Grayscale);
   if (el.contrast) f.push(Konva.Filters.Contrast);
   if (el.duotone) f.push(Duotone as Konva.Filter);
+  if (el.tint) f.push(Tint as Konva.Filter);
   return f;
 }

@@ -7,6 +7,7 @@
  */
 import { shade, textOn, hexToHsl } from './color';
 import { findPair, type FontPair } from './fontPairs';
+import { photoWeight } from './photoMetrics';
 import { artboardFromPreset } from './presets';
 import type { Measure } from './showLayout';
 import { pickOne, pickWeighted, rngFrom, type Template } from './templates/common';
@@ -40,7 +41,7 @@ export interface PlanInput {
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density].join('|');
+  [r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : ''].join('|');
 
 /** The show as a flyer of this density shows it: minimal keeps band, date, venue, city/state and support. */
 export function showForDensity(show: ShowInfo, density: Style['density'] | undefined): ShowInfo {
@@ -67,8 +68,11 @@ function photoColors(photo: Asset | undefined): string[] {
 }
 
 /** Picks the visual style for one variant. */
-export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number): Style {
-  const treatment = pickWeighted(rng, template.treatments);
+export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false): Style {
+  // Very dark photos turn into near-black flyers in B&W: give them colour or duotone instead.
+  const dark = (photo?.analysis?.quality?.mean ?? 0.3) < 0.2;
+  const weights = dark ? { ...template.treatments, bw: 0 } : template.treatments;
+  const treatment = pickWeighted(rng, Object.values(weights).some((w) => w) ? weights : { color: 1 });
   const placement = pickOne(rng, template.placements);
   const colors = photoColors(photo);
   const base = pickOne(rng, colors);
@@ -99,12 +103,19 @@ export function pickStyle(template: Template, photo: Asset | undefined, pairs: F
   }
   const align: Style['align'] = template.id === 'poster' && rng() < 0.3 ? 'left' : 'center';
   const density: Style['density'] = rng() < 0.5 ? 'minimal' : 'full';
-  return { treatment, placement, bg, fg, accent, duotone, fontPairId, align, density };
+  // With a band logo, most variants show it instead of the typed name.
+  const useLogo = hasLogo && rng() < 0.8;
+  return { treatment, placement, bg, fg, accent, duotone, fontPairId, align, density, useLogo };
 }
+
+/** Photos are left out of a template's picks when they score below this share of its best photo (pools of 6+). */
+const WEAK_PHOTO = 0.45;
 
 /**
  * Plans `count` new recipes. Spreads across templates (round-robin) and
- * photos (shuffled round-robin), skipping anything already in `existing`.
+ * photos, skipping anything already in `existing`. Photos are handed out in
+ * proportion to how well they suit each template (sharpness, exposure, fit
+ * to the frame shape), so strong photos get more flyers and weak ones few or none.
  */
 export function planRecipes(input: PlanInput): Recipe[] {
   const templates = input.templates ?? TEMPLATES;
@@ -114,6 +125,30 @@ export function planRecipes(input: PlanInput): Recipe[] {
   const out: Recipe[] = [];
 
   const shuffled = [...photos].sort(() => rng() - 0.5);
+  const pool = shuffled.map((id) => input.assets[id]);
+  // Per template: weight of every photo for that template's frame shape.
+  const weights = new Map(
+    templates.map((t) => {
+      const ws = pool.map((p) => photoWeight(p, pool, t.photoAspect));
+      const best = Math.max(0, ...ws);
+      return [t.id, ws.map((w) => (pool.length >= 6 && w < best * WEAK_PHOTO ? 0 : w))];
+    }),
+  );
+  const used = new Map<string, number>();
+  /** Fair share by weight: the photo with the highest weight / (times used + 1). */
+  const pickPhoto = (t: Template): string => {
+    const ws = weights.get(t.id) ?? pool.map(() => 1);
+    let bestI = -1;
+    let bestScore = -1;
+    ws.forEach((w, i) => {
+      const score = w / (1 + (used.get(shuffled[i]) ?? 0));
+      if (w > 0 && score > bestScore) {
+        bestScore = score;
+        bestI = i;
+      }
+    });
+    return bestI >= 0 ? shuffled[bestI] : (shuffled[0] ?? '');
+  };
   const tOffset = Math.floor(rng() * templates.length);
   let attempts = 0;
   let i = 0;
@@ -122,9 +157,11 @@ export function planRecipes(input: PlanInput): Recipe[] {
     const template = input.lock?.templateId
       ? (getTemplate(input.lock.templateId) ?? templates[0])
       : templates[(i + tOffset) % templates.length];
-    const photoId = input.lock?.photoId ?? (shuffled.length ? shuffled[Math.floor(i / templates.length) % shuffled.length] : '');
+    const photoId = input.lock?.photoId ?? pickPhoto(template);
+    used.set(photoId, (used.get(photoId) ?? 0) + 1);
     const seed = Math.floor(rng() * 2 ** 31);
-    const style = pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed));
+    const hasLogo = !!(input.show.bandLogoId && input.assets[input.show.bandLogoId]);
+    const style = pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo);
     const recipe: Recipe = { templateId: template.id, photoId, seed, style };
     i++;
     const key = recipeKey(recipe);

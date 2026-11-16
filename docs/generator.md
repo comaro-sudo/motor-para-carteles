@@ -35,21 +35,22 @@ Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, a
 | Axis | Values | How it's chosen (`pickStyle`) |
 |---|---|---|
 | Template | poster, house, editorial | Round-robin across the batch (random start) so every batch mixes them |
-| Photo | any pool photo | Shuffled round-robin; changes every *N templates* steps so template × photo pairs spread out |
-| Treatment | colour / B&W / duotone | Weighted per template (`template.treatments`) |
+| Photo | any pool photo | **Weighted fair share** per template: `photoWeight` (blur penalty, blown-highlight penalty, fit to `template.photoAspect`) ÷ (times used + 1). In pools of 6+, photos below 45% of the template's best are skipped |
+| Treatment | colour / B&W / duotone | Weighted per template (`template.treatments`); **no B&W for very dark photos** (mean brightness < 0.2) |
 | Duotone inks | from the photo's dominant colour, or a classic pair | 50/50; classic pairs: red, green, blue, yellow, purple, newsprint |
 | Background | — | Poster: black behind the photo. House: a shade of a photo colour. Editorial: paper white/cream or a very light photo tint |
 | Text colour | black or white | House/editorial: best contrast against the background (`textOn`). Poster: from the photo's brightness, top and bottom block separately |
 | Font pair | from `fontPairs.ts` | Random among pairs whose kind the template wants; the first installed family in each pair's candidate list is used |
 | Alignment | left / centre | Poster: 30% left |
+| **Band logo vs typed name** | logo / name | When the show has a band logo: 80% of variants use it (`style.useLogo`). It's trimmed to `analysis.content` and recoloured with `tint` to the template's text colour |
 | **Info density** | minimal / full | 50/50. Minimal = band, date, venue, city, support only (`showForDensity`). **Not tied to language/region:** any venue can get a minimal flyer. |
 
-Duplicates are avoided with a key of template + photo + treatment + font pair + background + duotone + density.
+Duplicates are avoided with a key of template + photo + treatment + font pair + background + duotone + density + logo.
 
 ## Legibility rules (current)
 
-- The photo analysis measures brightness per third in the centre 70% of the width, where centred text sits.
-- Poster: the top text colour comes from `lumaTop`, the bottom text colour from `lumaBottom`. White text gets a soft drop shadow (`shadow: true`).
+- On import, each photo gets a 12×16 brightness grid (`analysis.grid`).
+- Poster: `regionLuma(analysis, crop, region)` measures the **visible, cropped** area behind the top block (3–32% of the height) and the bottom block (60–97%). `treatedLuma` applies the treatment (duotone inks), and `textColorForLuma` picks black or white. White text gets a soft drop shadow. The same colour tints the band logo.
 - House/editorial: text sits on a solid colour, and `textOn()` picks black or white by WCAG contrast.
 - **Planned** (`todo.md` 2b): scrims/gradients behind text, real contrast checks per text box, subject detection.
 
@@ -76,6 +77,7 @@ BuildCtx { artboard, show, assets, photo, style, fonts, measure, locale, rng }
    - `logoStrip(ctx, bottomPx)` → logo row + where to continue stacking above it
    - `frameOf(artboard)` → safe area in px
    - `headlineOf(show)` (in `showLayout.ts`) → main band, or event name for themed nights
+   - `bandLogo(ctx)` + `logoHeadline(ctx, logo, y, maxW, maxH, color, align)` → the band logo as the headline (trimmed, tinted, bind `headliner`)
 2. Give every generated element a **`bind`** (`'headliner'`, `'date'`, …) so show edits can refresh it.
 3. Register it in `templates/index.ts`.
 4. The test suite in `__tests__/generator.test.ts` automatically runs every template through:

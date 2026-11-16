@@ -1,6 +1,6 @@
 # Template Catalogue
 
-The layouts the generator uses. Each one corresponds to an archetype in `flyer-research.md` §2. All templates support both info densities (minimal/full) and the "event name as headline" fallback for themed nights.
+The layouts the generator uses. Each one corresponds to an archetype in `flyer-research.md` §2. All templates support both info densities (minimal/full), the "event name as headline" fallback for themed nights, and the **band logo** in place of the typed name: poster ≤92% width / 26% height, house full safe width / 20% height, editorial ≤62% width / 13% height.
 
 | id | Name | Archetype | Photo | Fonts | Treatments (weight) |
 |---|---|---|---|---|---|

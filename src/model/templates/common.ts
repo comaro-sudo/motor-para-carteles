@@ -12,6 +12,7 @@ import type {
   Crop,
   FlyerElement,
   ImageElement,
+  LogoKey,
   Placement,
   ShowInfo,
   Style,
@@ -42,6 +43,8 @@ export interface Template {
   description: string;
   fontKinds: FontKind[];
   placements: Placement[];
+  /** Typical photo frame shape (h/w) on a 3:4 flyer; used to rank photos for this template. */
+  photoAspect: number;
   /** Treatments with relative weights. */
   treatments: Partial<Record<Treatment, number>>;
   build(ctx: BuildCtx): TemplateResult;
@@ -213,4 +216,48 @@ export function logoStrip(ctx: BuildCtx, bottomPx: number): { elements: FlyerEle
     return el;
   });
   return { elements, top: top - f.gap };
+}
+
+// --- Band logo ------------------------------------------------------------------------------
+
+/** The band logo asset, if this variant should use it. */
+export function bandLogo(ctx: BuildCtx): Asset | undefined {
+  const id = ctx.show.bandLogoId;
+  return ctx.style.useLogo && id ? ctx.assets[id] : undefined;
+}
+
+const keyOf = (a: Asset): LogoKey =>
+  a.analysis?.background === 'transparent' ? 'alpha' : a.analysis?.background === 'light' ? 'dark' : 'light';
+
+/**
+ * The band logo as the headline: trimmed to its content, recoloured to `color`,
+ * fitted inside maxW × maxH and aligned in the safe area. Returns the element and its height (px).
+ */
+export function logoHeadline(
+  ctx: BuildCtx,
+  logo: Asset,
+  y: number,
+  maxW: number,
+  maxH: number,
+  color: string,
+  align: 'left' | 'center' = 'center',
+): { el: ImageElement; h: number } {
+  const f = frameOf(ctx.artboard);
+  const crop = logo.analysis?.content ?? { x: 0, y: 0, w: 1, h: 1 };
+  const aspect = (crop.h * logo.height) / (crop.w * logo.width);
+  let w = maxW;
+  if (w * aspect > maxH) w = maxH / aspect;
+  const x = align === 'left' ? f.sx : f.sx + (f.sw - w) / 2;
+  const el = makeImage(logo, {
+    name: 'Band logo',
+    bind: 'headliner',
+    role: 'headliner',
+    x: x / f.W,
+    y: y / f.H,
+    w: w / f.W,
+    aspect,
+    crop,
+    tint: { color, key: keyOf(logo) },
+  });
+  return { el, h: w * aspect };
 }

@@ -15,6 +15,7 @@ Flyer Engine (Motor para Carteles): a local Windows 11 desktop app (Tauri v2 + R
 | `.flyer` format and migrations | `docs/file-format.md` |
 | Build, test, release, troubleshooting | `docs/dev-guide.md` |
 | What real flyers look like (140 studied) | `docs/flyer-research.md` |
+| Planned photo clean-up + transparent logos | `docs/image-cleanup-plan.md` |
 
 ## Rules
 - `src/model/` is pure (no DOM) and unit-tested. Keep layout and generation logic there.
@@ -23,7 +24,7 @@ Flyer Engine (Motor para Carteles): a local Windows 11 desktop app (Tauri v2 + R
 - Language/region decides only date order and printed words. **Info density (minimal vs full) is separate**: any venue can get a minimal flyer.
 - Paths never cross the IPC boundary: Rust opens the dialogs, and the webview sends only plain file names (`safe_name`).
 - `reference/` is git-ignored study material. Never import from it.
-- Before finishing: `npm run build`, `npm test`, `cd src-tauri; cargo test --lib`.
+- Before finishing: `npm run build`, `npm test`, `npm run test:e2e`, `cd src-tauri; cargo test --lib`. For layout changes, also run `npm run test:e2e:braille` and look at `reference/test-shows/braille/output/`.
 - Docs are in English in `docs/`. Move finished items from `todo.md` to `done.md`.
 - Commit only when the user asks.
 - When the user asks to "learn" `reference/flyers/`, review only the new screenshots (contact sheets via Pillow), then update `docs/flyer-research.md`, `todo.md` and `done.md`.

@@ -151,3 +151,35 @@ describe('templates', () => {
     expect(l.text).toContain('\n');
   });
 });
+
+describe('band logo', () => {
+  const { assets, info, photos } = fixture();
+  const logo = { ...photos[0], id: 'logo1', width: 1000, height: 1000, aspect: 1, analysis: { avg: '#111111', palette: [], lumaTop: 0.1, lumaMid: 0.3, lumaBottom: 0.1, background: 'dark' as const, content: { x: 0, y: 0.35, w: 1, h: 0.3 } } };
+  const withLogo = { ...info, bandLogoId: logo.id };
+  const all = { ...assets, [logo.id]: logo };
+
+  for (const t of TEMPLATES) {
+    it(`${t.id}: uses the trimmed, tinted logo as the headline`, () => {
+      const d = buildFlyer({ templateId: t.id, photoId: photos[0].id, seed: 2, style: style({ useLogo: true, fg: '#ffffff' }) }, withLogo, all, env());
+      const head = d.elements.find((e) => e.bind === 'headliner');
+      expect(head?.type).toBe('image');
+      if (head?.type !== 'image') return;
+      expect(head.assetId).toBe('logo1');
+      expect(head.crop).toEqual({ x: 0, y: 0.35, w: 1, h: 0.3 });
+      expect(head.aspect).toBeCloseTo(0.3, 5); // trimmed box, not the square file
+      expect(head.tint).toEqual({ color: t.id === 'poster' || t.id === 'house' ? '#ffffff' : '#ffffff', key: 'light' });
+    });
+  }
+
+  it('falls back to the typed name when the style says so', () => {
+    const d = buildFlyer({ templateId: 'poster', photoId: photos[0].id, seed: 2, style: style({ useLogo: false }) }, withLogo, all, env());
+    expect(d.elements.find((e) => e.bind === 'headliner')?.type).toBe('text');
+  });
+
+  it('planner uses the logo on most variants when one is given', () => {
+    const r = planRecipes({ show: withLogo, assets: all, fontPairs: pairs, count: 24, seed: 5, existing: [] });
+    const n = r.filter((x) => x.style.useLogo).length;
+    expect(n).toBeGreaterThan(12);
+    expect(n).toBeLessThan(24);
+  });
+});

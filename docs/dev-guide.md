@@ -33,12 +33,19 @@ Everything needed to build, run, test and ship the app on Windows 11.
 
 Shared fixtures are in `__tests__/helpers.ts`, with a fake `measure` (0.55 em per character).
 
-**End-to-end tests** are not in the repo yet; see `todo.md`. They were run from the session scratchpad:
-1. `npm run build`, then `npx vite preview --port 4173 --strictPort`
-2. A Node script with `puppeteer-core` drives headless Edge (`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`).
-3. The app exposes `window.__flyer = { useProject, useDoc }` (see `src/main.tsx`), so tests can read state.
-4. Downloads are intercepted by overriding `URL.createObjectURL` and `HTMLAnchorElement.prototype.click`.
-5. Use **real mouse clicks** (`page.click`), not DOM `.click()`. That's how the overlapping-cards layout bug was caught.
+**End-to-end tests** live in `tests/e2e/` (puppeteer-core driving the installed Edge):
+
+| Command | What |
+|---|---|
+| `npm run test:e2e` | Main workflow on the web build with the fixtures in `tests/e2e/fixtures/`: dialog, 24 flyers, band logo, star/reject, more like this, edit round trip, show edit, export, save, reopen |
+| `npm run test:e2e:braille` | The real BRAILLE show from `reference/test-shows/braille/` (skipped if absent). Spanish (`--lang=es-MX`). Writes the 24 flyers to `…/output/` for visual review |
+| `npm run test:e2e:desktop` | The release exe with real system fonts (build it first) |
+
+- `run.mjs` builds the app, starts `vite preview` on :4173, runs the test and kills the server tree.
+- The app exposes `window.__flyer = { useProject, useDoc, actions, renderPng }` (`src/main.tsx`) so tests can read state and render PNGs.
+- Downloads are intercepted (`URL.createObjectURL`, `HTMLAnchorElement.prototype.click`).
+- Use **real mouse clicks** (`page.click`), not DOM `.click()`. That's how the overlapping-cards layout bug was caught.
+- **Adding a test show:** put files in `reference/test-shows/<band>/source/`, copy `braille.e2e.mjs`, and add an npm script.
 
 **Testing the real desktop exe:**
 ```powershell

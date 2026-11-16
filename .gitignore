@@ -1,4 +1,6 @@
 # --- Dependencies & build output -------------------------------------------
+# e2e scratch output (tests write here when asked)
+tests/e2e/output/
 node_modules/
 dist/
 dist-ssr/
@@ -12,6 +14,8 @@ src-tauri/gen/schemas/
 reference/repos/
 # Third-party flyer screenshots (other people's artwork). Learnings live in docs/flyer-research.md
 reference/flyers/
+# Real test shows: photos of real people + generated output (run: npm run test:e2e:braille)
+reference/test-shows/
 
 # --- User projects, exports, local shortcuts ---------------------------------
 *.flyer

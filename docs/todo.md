@@ -6,10 +6,16 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 **2a. Generator core** ✅ done (see done.md). Follow-ups:
 - [ ] Gallery: format picker (generate for Story / Square / Print as well as 3:4), select several cards for export
 - [ ] Gallery: drag a card's photo onto another template; "lock" a style axis
-- [ ] Keep end-to-end tests in the repo (`tests/e2e/`, puppeteer-core + Edge) instead of the scratchpad
 - [ ] Inspector controls for the new properties: duotone colours, crop/pan inside the frame, text stretch, shadow
 
+**Image clean-up** (plan: `image-cleanup-plan.md`, not built yet)
+- [ ] M1: screenshot UI detection (Instagram layouts) + crop fix; flat-background logo → transparent PNG (edge decontamination, trim); duplicate grouping; photo quality score → generator ranking; badges + before/after + revert
+- [ ] M2: interior tags/stickers; repair from a duplicate twin; patch inpainting; brush; gradient logo backgrounds
+- [ ] M3: optional AI pack (ONNX inpainting, text detector, segmentation), shared with Phase 4 cutouts
+
 **2b. Smarter choices**
+- [ ] Clutter / "is the band the subject" detection: heuristics can't tell (the BRAILLE drummer photo is sharp but full of posters). Needs subject/face detection (Phase 4 ONNX). Meanwhile, reject in the gallery or remove from the pool.
+- [ ] "Remove photo from pool" action on gallery cards (today only via Show details)
 - [ ] Photo analysis: orientation, brightness/contrast, where the empty space is → choose the text position and colour (legibility check of text against the area behind it)
 - [x] ~~Background colour from the photo palette~~ (house + editorial use it). Next: let the user pick from the palette.
 - [ ] Rank variants (legibility, photo fit, diversity) so the best show first

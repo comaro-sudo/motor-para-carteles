@@ -17,8 +17,9 @@ import {
   venueText,
   formatShowDate,
 } from '../showLayout';
-import type { FlyerElement, Style, TextElement } from '../types';
-import { logoStrip, photoBox, writer, type Template } from './common';
+import { regionLuma, textColorForLuma, treatedLuma } from '../photoMetrics';
+import type { FlyerElement, TextElement } from '../types';
+import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
 const TRACK = 0.12; // em, fine print
 
@@ -28,6 +29,7 @@ export const posterTemplate: Template = {
   description: 'Full-bleed photo, huge band name on top, info stacked at the bottom.',
   fontKinds: ['condensed', 'heavy'],
   placements: ['full'],
+  photoAspect: 1.33,
   treatments: { bw: 4, color: 3, duotone: 3 },
 
   build(ctx) {
@@ -35,19 +37,24 @@ export const posterTemplate: Template = {
     const { f, copy } = w;
     const { show, fonts, style } = ctx;
     const { display, meta } = fonts;
-    // Top text colour comes from the style; the bottom block is checked against the bottom of the photo.
-    const dark = style.fg !== '#111111';
-    const bottomFg = textColorOver(ctx.photo?.analysis?.lumaBottom, style);
-    const bottomDark = bottomFg !== '#111111';
-    const metaStyle: Partial<TextElement> = { letterSpacing: TRACK, shadow: dark };
-    const bottomMeta: Partial<TextElement> = { letterSpacing: TRACK, shadow: bottomDark, fill: bottomFg };
-
     const photos: FlyerElement[] = [];
     const top: FlyerElement[] = [];
     const bottom: FlyerElement[] = []; // collected bottom-up
 
     const p = photoBox(ctx, { x: 0, y: 0, w: f.W, h: f.H });
     if (p) photos.push(p);
+
+    // Text colour per block, from the brightness of the photo actually visible behind it (after the treatment).
+    const behind = (y0: number, y1: number) => {
+      const l = regionLuma(ctx.photo?.analysis, p?.crop, { x: 0.1, y: y0, w: 0.8, h: y1 - y0 });
+      return l === undefined ? style.fg : textColorForLuma(treatedLuma(l, style));
+    };
+    const topFg = behind(0.03, 0.32);
+    const bottomFg = behind(0.6, 0.97);
+    const dark = topFg !== '#111111';
+    const bottomDark = bottomFg !== '#111111';
+    const metaStyle: Partial<TextElement> = { letterSpacing: TRACK, shadow: dark, fill: topFg };
+    const bottomMeta: Partial<TextElement> = { letterSpacing: TRACK, shadow: bottomDark, fill: bottomFg };
 
     // --- Top block ---------------------------------------------------------------
     let y = f.sy;
@@ -75,9 +82,14 @@ export const posterTemplate: Template = {
       y += px * w.lines(v, meta, px, TRACK) + f.gap * 0.6;
     }
     let headPx = f.sw * 0.15;
-    if (head.text) {
+    const logo = head.bind === 'headliner' ? bandLogo(ctx) : undefined;
+    if (logo) {
+      const { el, h } = logoHeadline(ctx, logo, y, f.sw * 0.92, f.sh * 0.26, topFg, style.align);
+      top.push(el);
+      y += h + f.gap * 0.6;
+    } else if (head.text) {
       headPx = w.fit(head.text, display, 0, f.sw * 0.92, f.sw * 0.24, f.sw * 0.07);
-      top.push(w.text(head.bind, 'headliner', 'Headline', head.text, display, headPx, y, { shadow: dark }));
+      top.push(w.text(head.bind, 'headliner', 'Headline', head.text, display, headPx, y, { shadow: dark, fill: topFg }));
       y += headPx * w.lines(head.text, display, headPx) + f.gap * 0.4;
     }
     if (show.headlinerOrigin.trim() && head.bind === 'headliner') {
@@ -133,9 +145,3 @@ export const posterTemplate: Template = {
   },
 };
 
-/** Black or white text over a photo area of the given brightness (after the treatment). */
-function textColorOver(luma: number | undefined, style: Style): string {
-  const l = luma ?? 0.3;
-  const effective = style.treatment === 'duotone' ? (l + 0.5) / 2 : l;
-  return effective > 0.58 ? '#111111' : '#ffffff';
-}

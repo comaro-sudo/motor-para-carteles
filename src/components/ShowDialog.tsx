@@ -5,12 +5,13 @@ import type { Act, Asset, ShowInfo } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId'>;
 
 interface Form extends TextFields {
   support: Act[];
   photos: Asset[];
   logos: Asset[];
+  bandLogo: Asset | null;
 }
 
 type Required = 'photos' | 'date' | 'venue' | 'headline';
@@ -139,9 +140,10 @@ export function ShowDialog() {
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, ...textFields } = show;
     setForm({
       ...textFields,
+      bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
       support: support.length ? support : [{ name: '', origin: '' }],
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
@@ -181,16 +183,17 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, ...textFields } = form;
+    const { photos, logos, support, bandLogo, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, v.trim()])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
       support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim() })).filter((a) => a.name),
       photoIds: photos.map((p) => p.id),
       logoIds: logos.map((p) => p.id),
+      bandLogoId: bandLogo?.id ?? null,
     };
     close();
-    await actions.applyShow(show, [...photos, ...logos], mode);
+    await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : [])], mode);
   };
 
   return (
@@ -237,6 +240,13 @@ export function ShowDialog() {
               {input('headliner', 'Headliner', { req: 'headline' })}
             </Field>
             <Field label="Origin">{input('headlinerOrigin', 'e.g. Atlanta, EU')}</Field>
+          </div>
+          <div className="field">
+            <span className="field-label">Band logo (optional): used instead of the typed name on most flyers, recoloured to fit</span>
+            <div className="photo-row band-logo">
+              {form.bandLogo && <Thumbs items={[form.bandLogo]} contain onRemove={() => set({ bandLogo: null })} />}
+              {!form.bandLogo && <DropZone label="+ Logo" testId="band-logo-input" onFiles={([a]) => a && set({ bandLogo: a })} />}
+            </div>
           </div>
           <Field label="Support acts label">
             {input('supportLabel', 'e.g. Invitados especiales, with special guests', { list: 'support-labels' })}

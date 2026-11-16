@@ -1,0 +1,45 @@
+/**
+ * The release desktop exe: real system fonts + WebView2.
+ * Build first: npx tauri build --no-bundle. Native dialogs (save/open/export) are not automated.
+ */
+import { execSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { attachDesktop, check, failed, fillShow, FIXTURES, ROOT } from './lib.mjs';
+
+const EXE = path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe');
+
+export default async function () {
+  if (!fs.existsSync(EXE)) {
+    console.log(`SKIP ${EXE} not built`);
+    return 0;
+  }
+  const app = spawn(EXE, [], {
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' },
+    stdio: 'ignore',
+  });
+  try {
+    await new Promise((r) => setTimeout(r, 4000));
+    const { browser, page, errors } = await attachDesktop();
+    await page.waitForFunction(() => /\d+ font families/.test(document.querySelector('.tb-meta')?.textContent ?? ''), { timeout: 30000 });
+    const fonts = await page.$eval('.tb-meta', (e) => e.textContent);
+    check('system fonts listed', parseInt(fonts) > 50, fonts);
+    const photos = fs.readdirSync(FIXTURES).filter((f) => f.startsWith('band') && f.endsWith('.jpg')).map((f) => path.join(FIXTURES, f));
+    await fillShow(page, { photos, bandLogo: path.join(FIXTURES, 'band-logo.png'), headliner: 'NOCTURNA', date: '2026-11-27', venue: 'Nodriza Estudio', city: 'Monterrey', state: 'N.L.', acts: [['Glass Teeth']] });
+    const t0 = Date.now();
+    await page.click('.show-dialog button[type=submit]');
+    await page.waitForFunction(() => document.querySelectorAll('.card img').length === 24, { timeout: 120000 });
+    check('24 flyers in the desktop app', true, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    const used = await page.evaluate(() => [...new Set(window.__flyer.useProject.getState().variants.flatMap((v) => v.doc.elements.filter((e) => e.type === 'text').map((e) => e.fontFamily)))]);
+    check('several installed font families used', used.length >= 3, JSON.stringify(used));
+    check('no page errors', errors.length === 0, errors.join(' | '));
+    await browser.disconnect();
+  } finally {
+    try {
+      execSync(`taskkill /pid ${app.pid} /T /F`, { stdio: 'ignore' });
+    } catch {
+      /* closed */
+    }
+  }
+  return failed();
+}

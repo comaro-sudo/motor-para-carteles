@@ -120,3 +120,29 @@
   - `npm test` 37/37, `cargo test --lib` 4/4, `npm run build` ✓
   - Headless Edge end-to-end 17/17: 6 JPEG photos → 24 flyers + thumbnails in ~2 s, all 3 templates, star/reject, more like this, edit + back, show edit keeps edited layers, export 2 starred at 1080×1440, save v4 (32 variants), reopen
 
+## 2026-11-15 — First real test show (BRAILLE) + band logos + e2e suite
+- [x] Real test show `reference/test-shows/braille/` (git-ignored): event info, 6 photos, 4 Instagram screenshots, logo.
+- [x] Cleaned the 4 screenshots by hand into `clean/`:
+  - edge overlays cropped (bubbles, avatars, arrows)
+  - the "braille.metal" tag rebuilt from the colour twin photo (aligned at correlation 0.97, tone-matched, feathered)
+  - this manual workflow is now planned as an engine feature in `docs/image-cleanup-plan.md`
+- [x] **Band logo** field in Show details:
+  - on import, the background (transparent/dark/light) and content box are detected
+  - templates show the logo instead of the typed name on ~80% of variants (`style.useLogo`)
+  - the logo is trimmed to its content and recoloured by a new `Tint` filter (white over dark photos, black on light backgrounds)
+- [x] Editorial: long lineups stack one per line instead of shrinking.
+- [x] **End-to-end suite in the repo** (`tests/e2e/`, puppeteer-core + Edge, fixtures included): `npm run test:e2e` (19 checks), `test:e2e:braille` (writes 24 flyers to `reference/test-shows/braille/output/`), `test:e2e:desktop`.
+- [x] Restructure: `main band for test/` → `reference/test-shows/braille/{source,clean,output}`; empty `public/` removed; `.gitignore` covers `reference/test-shows/` and `tests/e2e/output/`.
+- [x] Verified: `npm test` 42/42, `npm run test:e2e` all PASS, `npm run test:e2e:braille` PASS.
+
+## 2026-11-16 — Text colour from the visible photo + photo ranking
+- [x] Import now stores a 12×16 **brightness grid** plus **quality** (sharpness, blown highlights, crushed blacks, mean brightness) per photo.
+- [x] Poster: top and bottom text colours come from the brightness of the **cropped area actually behind them**, after the treatment (duotone inks included). Fixes white text/logo on bright skies.
+- [x] Generator ranks photos per template (`photoWeight`):
+  - only blur is penalised (above a third of the sharpest counts as sharp, so clutter gets no bonus)
+  - blown highlights penalised, crushed blacks not (stage photos)
+  - fit to the template's frame shape (`template.photoAspect`)
+  - photos are handed out by fair share of weight; in pools of 6+, photos below 45% of the template's best are skipped
+- [x] Very dark photos (mean brightness < 0.2) never get the B&W treatment (they turned into near-black flyers).
+- [x] Verified: `npm test` 49/49, `npm run test:e2e` PASS, BRAILLE re-run reviewed. The drummer clutter photo dropped from 3 flyers to 2, and the dark drum-kit shot now gets colour/duotone.
+

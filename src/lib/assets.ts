@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import { rgbToHex, rgbToHsl, hslToRgb } from '../model/color';
 import { makeAsset } from '../model/doc';
-import type { Asset, PhotoAnalysis } from '../model/types';
+import { GRID_H, GRID_W, type Asset, type PhotoAnalysis } from '../model/types';
 
 /** Imported photos are downscaled to this long side (plenty for 1080-wide social formats and A5 print). */
 export const MAX_SIDE = 2560;
@@ -187,5 +187,112 @@ export function analyze(src: CanvasImageSource, w: number, h: number): PhotoAnal
     lumaTop: thirds[0] / counts[0],
     lumaMid: thirds[1] / counts[1],
     lumaBottom: thirds[2] / counts[2],
+    ...shapeOf(src, w, h),
+    ...gridAndQuality(src, w, h),
   };
+}
+
+const Q = 160;
+
+/** Brightness grid + sharpness/clipping, from a 160 px greyscale copy. */
+function gridAndQuality(src: CanvasImageSource, w: number, h: number): Pick<PhotoAnalysis, 'grid' | 'quality'> {
+  const qw = w >= h ? Q : Math.max(8, Math.round((Q * w) / h));
+  const qh = h > w ? Q : Math.max(8, Math.round((Q * h) / w));
+  const c = new OffscreenCanvas(qw, qh);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(src, 0, 0, w, h, 0, 0, qw, qh);
+  const { data } = ctx.getImageData(0, 0, qw, qh);
+  const g = new Float32Array(qw * qh);
+  let blown = 0;
+  let crushed = 0;
+  let total = 0;
+  for (let i = 0; i < g.length; i++) {
+    g[i] = (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255;
+    total += g[i];
+    if (g[i] > 0.97) blown++;
+    if (g[i] < 0.03) crushed++;
+  }
+  // Variance of the 4-neighbour Laplacian.
+  let sum = 0;
+  let sum2 = 0;
+  let n = 0;
+  for (let y = 1; y < qh - 1; y++) {
+    for (let x = 1; x < qw - 1; x++) {
+      const i = y * qw + x;
+      const lap = g[i - 1] + g[i + 1] + g[i - qw] + g[i + qw] - 4 * g[i];
+      sum += lap;
+      sum2 += lap * lap;
+      n++;
+    }
+  }
+  const mean = sum / n;
+  const sharpness = sum2 / n - mean * mean;
+
+  const grid: number[] = [];
+  for (let gy = 0; gy < GRID_H; gy++) {
+    for (let gx = 0; gx < GRID_W; gx++) {
+      const x0 = Math.floor((gx * qw) / GRID_W), x1 = Math.floor(((gx + 1) * qw) / GRID_W);
+      const y0 = Math.floor((gy * qh) / GRID_H), y1 = Math.floor(((gy + 1) * qh) / GRID_H);
+      let s = 0;
+      let k = 0;
+      for (let y = y0; y < Math.max(y1, y0 + 1); y++) for (let x = x0; x < Math.max(x1, x0 + 1); x++) (s += g[y * qw + x]), k++;
+      grid.push(Math.round((s / k) * 100) / 100);
+    }
+  }
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  return {
+    grid,
+    quality: { sharpness: Math.round(sharpness * 1e6) / 1e6, blown: r3(blown / g.length), crushed: r3(crushed / g.length), mean: r3(total / g.length) },
+  };
+}
+
+const SHAPE = 160;
+
+/**
+ * Background type and content box, so logos can be cut out and trimmed:
+ * transparent PNG → alpha; otherwise the border colour is the background
+ * and everything clearly different from it is content.
+ */
+function shapeOf(src: CanvasImageSource, w: number, h: number): Pick<PhotoAnalysis, 'background' | 'content'> {
+  const c = new OffscreenCanvas(SHAPE, SHAPE);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(src, 0, 0, w, h, 0, 0, SHAPE, SHAPE);
+  const { data } = ctx.getImageData(0, 0, SHAPE, SHAPE);
+  const luma = (i: number) => (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
+
+  let transparentPx = 0;
+  let borderSum = 0;
+  let borderN = 0;
+  for (let y = 0; y < SHAPE; y++) {
+    for (let x = 0; x < SHAPE; x++) {
+      const i = (y * SHAPE + x) * 4;
+      if (data[i + 3] < 200) transparentPx++;
+      if (x === 0 || y === 0 || x === SHAPE - 1 || y === SHAPE - 1) {
+        borderSum += luma(i);
+        borderN++;
+      }
+    }
+  }
+  const transparent = transparentPx > SHAPE * SHAPE * 0.05;
+  const borderLuma = borderSum / borderN;
+  const background: PhotoAnalysis['background'] = transparent ? 'transparent' : borderLuma < 0.5 ? 'dark' : 'light';
+  const isContent = (i: number) => (transparent ? data[i + 3] > 40 : Math.abs(luma(i) - borderLuma) > 0.25);
+
+  let x0 = SHAPE, y0 = SHAPE, x1 = -1, y1 = -1;
+  for (let y = 0; y < SHAPE; y++) {
+    for (let x = 0; x < SHAPE; x++) {
+      if (!isContent((y * SHAPE + x) * 4)) continue;
+      if (x < x0) x0 = x;
+      if (y < y0) y0 = y;
+      if (x > x1) x1 = x;
+      if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) return { background, content: { x: 0, y: 0, w: 1, h: 1 } };
+  const pad = 1;
+  x0 = Math.max(0, x0 - pad);
+  y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(SHAPE - 1, x1 + pad);
+  y1 = Math.min(SHAPE - 1, y1 + pad);
+  return { background, content: { x: x0 / SHAPE, y: y0 / SHAPE, w: (x1 - x0 + 1) / SHAPE, h: (y1 - y0 + 1) / SHAPE } };
 }

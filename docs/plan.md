@@ -59,6 +59,9 @@ Tauri window. Konva stage with artboard presets. Windows system font loader. Tex
   3. gallery follow-ups (format picker, multi-select)
   4. language override, venue presets
 
+### Image clean-up (planned)
+Clean photo pools (app UI overlays, tags, duplicates, weak photos) and make logos transparent. Non-destructive and previewed. ML is optional. Full plan: `image-cleanup-plan.md`.
+
 ### Phase 2+ — Editor features the templates need
 House templates / brand kits, fit-to-width stretched text, text labels, text on a path, badges, band logos (Vault at `Documents\FlyerEngine\Vault\`), multi-artboard variants (Story / Square / Print).
 
@@ -70,9 +73,10 @@ Background removal (evaluate in-process ONNX vs the rembg sidecar). This also en
 
 ## Project layout
 ```
-docs/          spec, review, plan, todo, done, flyer research
-reference/     study material (git-ignored contents), see reference/README.md
-scripts/       dev helpers (clone-reference-repos.ps1)
+docs/          spec, review, plan, todo, done, research, architecture, generator, templates, file format, dev guide, image clean-up plan
+reference/     study + test material (git-ignored contents): repos/, flyers/, test-shows/<band>/
+scripts/       dev helpers (clone-reference-repos.ps1, make-shortcut.ps1)
+tests/e2e/     end-to-end tests (puppeteer-core + Edge) + small fixtures
 src/           React frontend
   model/       document types, presets, show layout, parse/migrate/serialize (+ __tests__)
   store/       docStore (document + undo/redo), uiStore (dialogs)

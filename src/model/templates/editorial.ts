@@ -20,7 +20,7 @@ import {
   timeText,
 } from '../showLayout';
 import type { FlyerElement } from '../types';
-import { logoStrip, photoBox, writer, type Template } from './common';
+import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
 const TRACK = 0.18;
 
@@ -30,6 +30,7 @@ export const editorialTemplate: Template = {
   description: 'Light background, framed photo, small centred serif type.',
   fontKinds: ['serif', 'mono'],
   placements: ['inset'],
+  photoAspect: 1.1,
   treatments: { color: 6, bw: 4 },
 
   build(ctx) {
@@ -50,7 +51,12 @@ export const editorialTemplate: Template = {
       y += px + f.gap * 1.5;
     }
     const head = headlineOf(show);
-    if (head.text) {
+    const logo = head.bind === 'headliner' ? bandLogo(ctx) : undefined;
+    if (logo) {
+      const { el, h } = logoHeadline(ctx, logo, y, f.sw * 0.62, f.sh * 0.13, style.fg);
+      top.push(el);
+      y += h + f.gap * 1.2;
+    } else if (head.text) {
       const px = w.fit(head.text, display, 0, f.sw * 0.82, f.sw * 0.12, f.sw * 0.06);
       top.push(w.text(head.bind, 'headliner', 'Headline', head.text, display, px, y, { ...center, lineHeight: 1.05 }));
       y += px * 1.05 * w.lines(head.text, display, px) + f.gap * 0.8;
@@ -60,7 +66,9 @@ export const editorialTemplate: Template = {
     const acts = supportActs(show.support);
     if (acts.length) {
       const label = show.supportLabel.trim() || (copy.with === 'W/' ? 'with' : 'con');
-      subParts.push(`${label} ${acts.join(' · ')}`);
+      const oneLine = `${label} ${acts.join(' · ')}`;
+      // Long lineups read better stacked than shrunk onto one line.
+      subParts.push(oneLine.length > 48 ? [label, ...acts].join('\n') : oneLine);
     }
     if (subParts.length) {
       const v = subParts.join('\n');

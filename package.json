@@ -8,7 +8,10 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs generator",
+    "test:e2e:braille": "node tests/e2e/run.mjs braille",
+    "test:e2e:desktop": "node tests/e2e/run.mjs desktop"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -23,6 +26,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
+    "puppeteer-core": "^24.43.1",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
     "vitest": "^5.1.0"

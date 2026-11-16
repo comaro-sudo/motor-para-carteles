@@ -25,6 +25,7 @@ export const emptyShow = (): ShowInfo => ({
   state: '',
   headliner: '',
   headlinerOrigin: '',
+  bandLogoId: null,
   supportLabel: '',
   support: [],
   tickets: '',
@@ -99,6 +100,7 @@ export function makeImage(asset: Asset, partial: Partial<ImageElement> = {}): Im
 /** Asset ids referenced by the show info or by any element. */
 export function usedAssetIds(show: ShowInfo, docs: { elements: FlyerDoc['elements'] }[]): Set<string> {
   const used = new Set<string>([...show.photoIds, ...show.logoIds]);
+  if (show.bandLogoId) used.add(show.bandLogoId);
   for (const d of docs) for (const el of d.elements) if (el.type === 'image') used.add(el.assetId);
   return used;
 }
