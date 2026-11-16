@@ -1,0 +1,84 @@
+import { create } from 'zustand';
+import { fontBytes, listFonts, type FontFaceInfo } from './backend';
+
+export interface FontFamily {
+  name: string;
+  faces: FontFaceInfo[];
+}
+
+/** Used in the browser (no Tauri), where we can't enumerate local fonts. */
+const WEB_FALLBACK = ['Arial', 'Arial Black', 'Courier New', 'Georgia', 'Impact', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
+
+interface FontStore {
+  families: FontFamily[];
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  error: string | null;
+  /** Bumped whenever a family finishes loading, so text nodes re-measure. */
+  version: number;
+  init: () => Promise<void>;
+}
+
+const loading = new Map<string, Promise<void>>();
+
+export const useFonts = create<FontStore>((set, get) => ({
+  families: [],
+  status: 'idle',
+  error: null,
+  version: 0,
+  init: async () => {
+    if (get().status !== 'idle') return;
+    set({ status: 'loading' });
+    try {
+      const faces = await listFonts();
+      const byName = new Map<string, FontFaceInfo[]>();
+      for (const f of faces) {
+        const list = byName.get(f.family) ?? [];
+        list.push(f);
+        byName.set(f.family, list);
+      }
+      let families = [...byName].map(([name, faces]) => ({ name, faces }));
+      if (families.length === 0) families = WEB_FALLBACK.map((name) => ({ name, faces: [] }));
+      set({ families, status: 'ready' });
+    } catch (e) {
+      set({ families: WEB_FALLBACK.map((name) => ({ name, faces: [] })), status: 'error', error: String(e) });
+    }
+  },
+}));
+
+/**
+ * Registers every face of a family with the FontFace API, once.
+ * Resolves when the faces are usable by canvas text.
+ */
+export function ensureFamily(name: string): Promise<void> {
+  const existing = loading.get(name);
+  if (existing) return existing;
+  const family = useFonts.getState().families.find((f) => f.name === name);
+  if (!family || family.faces.length === 0) return Promise.resolve();
+
+  const p = Promise.all(
+    family.faces.map(async (face) => {
+      try {
+        const buf = await fontBytes(face.id);
+        const ff = new FontFace(name, buf, {
+          weight: String(face.weight),
+          style: face.italic ? 'italic' : 'normal',
+        });
+        await ff.load();
+        document.fonts.add(ff);
+      } catch (e) {
+        console.warn(`Font face failed: ${name} ${face.style}`, e);
+      }
+    }),
+  ).then(() => {
+    useFonts.setState((s) => ({ version: s.version + 1 }));
+  });
+  loading.set(name, p);
+  return p;
+}
+
+/** Weights available for a family (both styles), for the inspector. */
+export function familyWeights(families: FontFamily[], name: string): number[] {
+  const fam = families.find((f) => f.name === name);
+  if (!fam || fam.faces.length === 0) return [400, 700];
+  return [...new Set(fam.faces.map((f) => f.weight))].sort((a, b) => a - b);
+}
