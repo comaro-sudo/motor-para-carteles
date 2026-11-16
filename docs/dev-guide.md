@@ -1,0 +1,64 @@
+# Developer Guide
+
+Everything needed to build, run, test and ship the app on Windows 11.
+
+## Toolchain (verified 2026-11-15)
+- Node 26, npm 11
+- Rust/Cargo 1.98 (MSVC target), WebView2 (preinstalled on Windows 11)
+- Python 3.12 + Pillow, only for generating test images
+- Microsoft Edge, used for headless end-to-end tests
+
+## Everyday commands
+
+| What | Command |
+|---|---|
+| Install dependencies | `npm install` |
+| Desktop app, hot reload | `npm run tauri dev` |
+| Browser only (no system fonts; save/export become downloads) | `npm run dev` → http://localhost:1420 |
+| Unit tests (model) | `npm test` (Vitest, `src/**/*.test.ts`) |
+| Type-check + web build | `npm run build` |
+| Rust tests | `cd src-tauri; cargo test --lib` |
+| Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
+| Release installer | `npm run tauri build` → `src-tauri\target\release\bundle\` |
+| Restore reference repos | `.\scripts\clone-reference-repos.ps1` |
+
+**Shortcut:** `Flyer Engine.lnk` in the project root points to the release exe. It's created by `scripts\make-shortcut.ps1` and git-ignored. Re-run the script if the exe moves. Rebuild the release exe (`npx tauri build --no-bundle`) after code changes, or the shortcut keeps launching the old build.
+
+## Testing
+
+**Unit tests** cover the pure model:
+- `showLayout.test.ts`: dates, prices, merging
+- `generator.test.ts`: planning, determinism, density, every template's geometry
+- `doc.test.ts`: migrations, serialization, colour
+
+Shared fixtures are in `__tests__/helpers.ts`, with a fake `measure` (0.55 em per character).
+
+**End-to-end tests** are not in the repo yet; see `todo.md`. They were run from the session scratchpad:
+1. `npm run build`, then `npx vite preview --port 4173 --strictPort`
+2. A Node script with `puppeteer-core` drives headless Edge (`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`).
+3. The app exposes `window.__flyer = { useProject, useDoc }` (see `src/main.tsx`), so tests can read state.
+4. Downloads are intercepted by overriding `URL.createObjectURL` and `HTMLAnchorElement.prototype.click`.
+5. Use **real mouse clicks** (`page.click`), not DOM `.click()`. That's how the overlapping-cards layout bug was caught.
+
+**Testing the real desktop exe:**
+```powershell
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+Start-Process src-tauri\target\debug\flyer-engine.exe
+# then puppeteer.connect({ browserURL: 'http://127.0.0.1:9222' })
+```
+Native dialogs (save/open/export) block automation. Test the Rust side with `cargo test` (`files.rs` has tests for name validation, the assets folder and pruning) and check dialogs by hand.
+
+## Troubleshooting
+
+- **`vitest` hangs:** it was scanning `reference/repos/` (thousands of third-party tests). `vite.config.ts` limits it to `src/**/*.test.ts`. Keep it that way.
+- **"Permission denied" moving folders under `reference/`:** VS Code's git extension or the TypeScript server keeps handles on the nested repos. Close them, or re-clone (the repos are shallow and small).
+- **Port 4173/1420 busy:** a leftover `vite preview` is running. Find it with `Get-CimInstance Win32_Process -Filter "Name='node.exe'"` and stop that PID.
+- **Fonts look wrong in `npm run dev`:** expected. The browser fallback only knows 8 web-safe families. Use `npm run tauri dev` to get real system fonts.
+- **A `.ttc` font shows only one style:** the FontFace API can't select faces inside a collection; only face 0 is used (`todo.md`).
+- **Cards overlapping in the gallery:** the thumbnail button must keep `flex: none`, and the grid needs `grid-auto-rows: max-content` (`App.css`).
+
+## Conventions
+- Docs live in `docs/`, in English. Finished tasks move from `todo.md` to `done.md` with the date.
+- Before calling a phase done: `npm run build`, `npm test` and `cargo test --lib` all pass, plus an end-to-end run.
+- Commit only when asked. Commit messages end with the co-author line.
+- Never import from `reference/`.

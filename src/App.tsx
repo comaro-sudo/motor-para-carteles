@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import './App.css';
 import { FlyerStage } from './canvas/FlyerStage';
+import { Gallery } from './components/Gallery';
 import { Inspector } from './components/Inspector';
 import { LayerPanel } from './components/LayerPanel';
 import { ShowDialog } from './components/ShowDialog';
@@ -9,6 +10,7 @@ import { actions, setNotifier } from './lib/actions';
 import { useFonts } from './lib/fonts';
 import { useUi } from './store/uiStore';
 import { useDoc } from './store/docStore';
+import { useProject } from './store/projectStore';
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -25,14 +27,16 @@ function useShortcuts() {
       if (ctrl && k === 's') return e.preventDefault(), void actions.save(e.shiftKey);
       if (ctrl && k === 'o') return e.preventDefault(), void actions.open();
       if (ctrl && k === 'n') return e.preventDefault(), void actions.newFile();
-      if (ctrl && k === 'e') return e.preventDefault(), void actions.exportPng();
+      const editing = useProject.getState().view === 'editor';
+      if (ctrl && k === 'e') return e.preventDefault(), void (editing ? actions.exportPng() : actions.exportStarred());
 
       if (isTyping(e.target)) return;
+      if (!editing) return; // the rest are editor shortcuts
 
       if (ctrl && k === 'z' && !e.shiftKey) return e.preventDefault(), s.undo();
       if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) return e.preventDefault(), s.redo();
       if (!ctrl && k === 't') return e.preventDefault(), s.addText();
-      if (k === 'escape') return s.select(null);
+      if (k === 'escape') return s.selectedId ? s.select(null) : actions.backToGallery();
 
       const id = s.selectedId;
       if (!id) return;
@@ -75,7 +79,7 @@ export default function App() {
   useEffect(() => {
     void initFonts();
     // Start every new session by asking for the show details.
-    if (useDoc.getState().doc.elements.length === 0) useUi.getState().openShowDialog('create');
+    if (useProject.getState().variants.length === 0) useUi.getState().openShowDialog('create');
     setNotifier((msg, kind = 'ok') => setToast({ msg, kind }));
   }, [initFonts]);
 
@@ -86,15 +90,22 @@ export default function App() {
   }, [toast]);
 
   useShortcuts();
+  const view = useProject((s) => s.view);
 
   return (
-    <div className="app">
+    <div className={`app view-${view}`}>
       <Toolbar />
-      <LayerPanel />
-      <main className="canvas-area">
-        <FlyerStage />
-      </main>
-      <Inspector />
+      {view === 'editor' ? (
+        <>
+          <LayerPanel />
+          <main className="canvas-area">
+            <FlyerStage />
+          </main>
+          <Inspector />
+        </>
+      ) : (
+        <Gallery />
+      )}
       <ShowDialog />
       {toast && <div className={`toast ${toast.kind}`}>{toast.msg}</div>}
     </div>

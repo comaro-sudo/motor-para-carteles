@@ -1,0 +1,95 @@
+# The Flyer Generator
+
+The main workflow: **event info + a pool of main-band photos → a batch of different flyers to choose from.** The code is in `src/model/generator.ts` and `src/model/templates/`, and it's driven by `src/lib/actions.ts`.
+
+## Flow
+
+1. **Show details dialog** (`ShowDialog.tsx`). The user enters the event and drops in any number of band photos (files or a whole folder). Required: ≥1 photo, date, venue, and main band *or* event name.
+2. **`actions.applyShow(show, assets, 'create')`:**
+   - `buildEnv()`: waits for the font scan, resolves font pairs against installed fonts, and loads those fonts.
+   - `planRecipes({count: 24, seed: now})` chooses 24 recipes.
+   - `buildFlyer(recipe, show, assets, env)` turns each recipe into a `FlyerDoc`.
+   - Thumbnails render one by one (`renderThumbnail`).
+3. **Gallery:**
+   - star / reject
+   - **⟳ More like this**: 4 with the same template + photo and a new style, plus 4 with the same template and any photo, inserted next to the source card
+   - **Generate more**: 12 new, never repeating an existing recipe
+   - click a card to edit it
+4. **Export starred** renders each starred flyer at full size into one folder.
+
+## Recipes
+
+```ts
+Recipe { templateId, photoId, seed, style: Style }
+Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, accent,
+         duotone: [dark, light], fontPairId, align: 'left'|'center', density: 'minimal'|'full' }
+```
+
+- A recipe fully describes a variant. `buildFlyer` is **pure and deterministic**: the same recipe, show and fonts always give the same flyer. Unit tests check this.
+- When the show info changes:
+  - **untouched variants** are rebuilt from their recipe
+  - **edited variants** keep their layout and styling; only the text of their bound layers is replaced (`applyShowToDoc`, using the recipe's fresh output as the source of text)
+
+## Style axes
+
+| Axis | Values | How it's chosen (`pickStyle`) |
+|---|---|---|
+| Template | poster, house, editorial | Round-robin across the batch (random start) so every batch mixes them |
+| Photo | any pool photo | Shuffled round-robin; changes every *N templates* steps so template × photo pairs spread out |
+| Treatment | colour / B&W / duotone | Weighted per template (`template.treatments`) |
+| Duotone inks | from the photo's dominant colour, or a classic pair | 50/50; classic pairs: red, green, blue, yellow, purple, newsprint |
+| Background | — | Poster: black behind the photo. House: a shade of a photo colour. Editorial: paper white/cream or a very light photo tint |
+| Text colour | black or white | House/editorial: best contrast against the background (`textOn`). Poster: from the photo's brightness, top and bottom block separately |
+| Font pair | from `fontPairs.ts` | Random among pairs whose kind the template wants; the first installed family in each pair's candidate list is used |
+| Alignment | left / centre | Poster: 30% left |
+| **Info density** | minimal / full | 50/50. Minimal = band, date, venue, city, support only (`showForDensity`). **Not tied to language/region:** any venue can get a minimal flyer. |
+
+Duplicates are avoided with a key of template + photo + treatment + font pair + background + duotone + density.
+
+## Legibility rules (current)
+
+- The photo analysis measures brightness per third in the centre 70% of the width, where centred text sits.
+- Poster: the top text colour comes from `lumaTop`, the bottom text colour from `lumaBottom`. White text gets a soft drop shadow (`shadow: true`).
+- House/editorial: text sits on a solid colour, and `textOn()` picks black or white by WCAG contrast.
+- **Planned** (`todo.md` 2b): scrims/gradients behind text, real contrast checks per text box, subject detection.
+
+## Templates
+
+See `templates.md` for the catalogue. A template is:
+
+```ts
+interface Template {
+  id: string; name: string; description: string;
+  fontKinds: FontKind[];                 // which font pairs suit it
+  placements: Placement[];               // 'full' | 'inset'
+  treatments: Partial<Record<Treatment, number>>;  // weights
+  build(ctx: BuildCtx): { background: string; elements: FlyerElement[] };
+}
+BuildCtx { artboard, show, assets, photo, style, fonts, measure, locale, rng }
+```
+
+### Adding a template
+
+1. Create `src/model/templates/<name>.ts` exporting a `Template`. Use the helpers in `templates/common.ts`:
+   - `writer(ctx)` → `fit()` (font size to fill a width), `lines()` (wrapped line count), `widest()`, `text()` (makes a bound text element in the safe area)
+   - `photoBox(ctx, box)` → photo element cropped to cover a box, with the style's treatment
+   - `logoStrip(ctx, bottomPx)` → logo row + where to continue stacking above it
+   - `frameOf(artboard)` → safe area in px
+   - `headlineOf(show)` (in `showLayout.ts`) → main band, or event name for themed nights
+2. Give every generated element a **`bind`** (`'headliner'`, `'date'`, …) so show edits can refresh it.
+3. Register it in `templates/index.ts`.
+4. The test suite in `__tests__/generator.test.ts` automatically runs every template through:
+   - core lines present
+   - text inside the artboard
+   - crop inside the source
+   - event-name headline fallback
+   - minimal density
+
+   Add template-specific tests if it has special logic.
+5. Add it to `templates.md`, and have the style picker handle its colours (`pickStyle` branches on `template.id` for background/foreground).
+
+## Performance
+
+- 24 flyers + thumbnails take about 2 s in headless Edge with 6 photos.
+- Thumbnails render sequentially at 320 px wide (JPEG data URLs, runtime only).
+- Imported photos are capped at 2560 px, so decoding many photos stays cheap.

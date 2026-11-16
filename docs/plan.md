@@ -30,7 +30,7 @@ Design rules:
 - **Diversity.** A batch avoids repeating the same template + photo pair and spreads across templates.
 - **Edits stay local.** Opening a variant in the editor detaches it ("edited" badge). Regenerating the batch doesn't overwrite edited variants.
 
-## Core data model (schema v3; v4 planned for the generator)
+## Core data model (schema v4)
 ```ts
 FlyerDoc { schemaVersion: 3, artboard, show: ShowInfo, assets: Record<id, Asset>, elements: Element[] }
 ShowInfo { eventName, presenter, date, doorsTime, showTime, ageLimit, venue, address, city, state,
@@ -51,16 +51,13 @@ Variant  { id, templateId, photoId, style: Style, seed, starred, rejected, edite
 ### Phase 1 — MVP canvas ✅
 Tauri window. Konva stage with artboard presets. Windows system font loader. Text and image layers (drag and drop, transform, reorder, delete). Inspector. Undo/redo. Save/load `.flyer` JSON. PNG export at the artboard's real size.
 
-### Phase 2 — Flyer Generator ★ (started)
-- ✅ Show details dialog with every field the research found, and one auto-layout (template A) based on `flyer-research.md`.
-- Next, in order (see `todo.md`):
-  1. photo pool
-  2. template interface + style axes
-  3. variant generator + gallery
-  4. batch export
-  5. photo analysis for text placement and palette
-  6. more templates (H, F, C, J, I…)
-  7. regional MX/US profile and venue presets
+### Phase 2 — Flyer Generator ★ (core done)
+- ✅ Photo pool, templates as pure functions (poster, house, editorial), recipes + style axes (incl. info density), gallery (star/reject/more like this/generate more), editor round-trip, export starred, images stored as files. See `generator.md`.
+- Next (see `todo.md`):
+  1. smarter legibility and photo analysis (2b)
+  2. more templates (C, J, I…)
+  3. gallery follow-ups (format picker, multi-select)
+  4. language override, venue presets
 
 ### Phase 2+ — Editor features the templates need
 House templates / brand kits, fit-to-width stretched text, text labels, text on a path, badges, band logos (Vault at `Documents\FlyerEngine\Vault\`), multi-artboard variants (Story / Square / Print).

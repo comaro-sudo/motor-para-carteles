@@ -1,0 +1,141 @@
+/**
+ * A — Photo poster (flyer-research.md §2 A).
+ *
+ *   top      presenter                                       age limit
+ *            event / tour name   (if the headline is the band)
+ *            HEADLINE (huge)
+ *            headliner origin
+ *   bottom   support label · support acts · date · VENUE / TIME
+ *            address · tickets · logo strip
+ *   behind   the photo, full bleed
+ */
+import {
+  addressText,
+  headlineOf,
+  supportText,
+  ticketsText,
+  venueText,
+  formatShowDate,
+} from '../showLayout';
+import type { FlyerElement, Style, TextElement } from '../types';
+import { logoStrip, photoBox, writer, type Template } from './common';
+
+const TRACK = 0.12; // em, fine print
+
+export const posterTemplate: Template = {
+  id: 'poster',
+  name: 'Photo poster',
+  description: 'Full-bleed photo, huge band name on top, info stacked at the bottom.',
+  fontKinds: ['condensed', 'heavy'],
+  placements: ['full'],
+  treatments: { bw: 4, color: 3, duotone: 3 },
+
+  build(ctx) {
+    const w = writer(ctx);
+    const { f, copy } = w;
+    const { show, fonts, style } = ctx;
+    const { display, meta } = fonts;
+    // Top text colour comes from the style; the bottom block is checked against the bottom of the photo.
+    const dark = style.fg !== '#111111';
+    const bottomFg = textColorOver(ctx.photo?.analysis?.lumaBottom, style);
+    const bottomDark = bottomFg !== '#111111';
+    const metaStyle: Partial<TextElement> = { letterSpacing: TRACK, shadow: dark };
+    const bottomMeta: Partial<TextElement> = { letterSpacing: TRACK, shadow: bottomDark, fill: bottomFg };
+
+    const photos: FlyerElement[] = [];
+    const top: FlyerElement[] = [];
+    const bottom: FlyerElement[] = []; // collected bottom-up
+
+    const p = photoBox(ctx, { x: 0, y: 0, w: f.W, h: f.H });
+    if (p) photos.push(p);
+
+    // --- Top block ---------------------------------------------------------------
+    let y = f.sy;
+    if (show.ageLimit.trim()) {
+      top.push(
+        w.text('ageLimit', 'meta', 'Age limit', show.ageLimit.trim().toUpperCase(), meta, f.sw * 0.035, f.sy, {
+          ...metaStyle,
+          align: 'right',
+          x: (f.sx + f.sw * 0.7) / f.W,
+          w: (f.sw * 0.3) / f.W,
+        }),
+      );
+    }
+    if (show.presenter.trim()) {
+      const v = `${show.presenter.trim()} ${copy.presents}`.toUpperCase();
+      const px = w.fit(v, meta, TRACK, f.sw * 0.6, f.sw * 0.03, f.sw * 0.02);
+      top.push(w.text('presenter', 'meta', 'Presenter', v, meta, px, y, metaStyle));
+      y += px + f.gap * 0.6;
+    }
+    const head = headlineOf(show);
+    if (head.bind === 'headliner' && show.eventName.trim()) {
+      const v = show.eventName.trim().toUpperCase();
+      const px = w.fit(v, meta, TRACK, f.sw * 0.7, f.sw * 0.06, f.sw * 0.03);
+      top.push(w.text('eventName', 'meta', 'Event name', v, meta, px, y, metaStyle));
+      y += px * w.lines(v, meta, px, TRACK) + f.gap * 0.6;
+    }
+    let headPx = f.sw * 0.15;
+    if (head.text) {
+      headPx = w.fit(head.text, display, 0, f.sw * 0.92, f.sw * 0.24, f.sw * 0.07);
+      top.push(w.text(head.bind, 'headliner', 'Headline', head.text, display, headPx, y, { shadow: dark }));
+      y += headPx * w.lines(head.text, display, headPx) + f.gap * 0.4;
+    }
+    if (show.headlinerOrigin.trim() && head.bind === 'headliner') {
+      const px = f.sw * 0.03;
+      top.push(w.text('headlinerOrigin', 'meta', 'Main band origin', show.headlinerOrigin.trim().toUpperCase(), meta, px, y, metaStyle));
+    }
+
+    // --- Bottom block ------------------------------------------------------------
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    let cursor = logos.top;
+
+    const small = (bind: 'tickets' | 'address', name: string, value: string) => {
+      if (!value) return;
+      const px = w.fit(value, meta, TRACK, f.sw * 0.95, f.sw * 0.03, f.sw * 0.02);
+      cursor -= px * w.lines(value, meta, px, TRACK);
+      bottom.push(w.text(bind, 'meta', name, value, meta, px, cursor, bottomMeta));
+      cursor -= f.gap * 0.5;
+    };
+    small('tickets', 'Tickets', ticketsText(show, copy));
+    small('address', 'Address', addressText(show));
+
+    const venue = venueText(show, copy);
+    if (venue) {
+      const px = w.fit(venue, meta, TRACK, f.sw * 0.9, f.sw * 0.045, f.sw * 0.025);
+      cursor -= px * w.lines(venue, meta, px, TRACK);
+      bottom.push(w.text('venue', 'meta', 'Venue', venue, meta, px, cursor, bottomMeta));
+      cursor -= f.gap * 0.6;
+    }
+    const date = formatShowDate(show.date, ctx.locale, 'dots');
+    if (date) {
+      const px = w.fit(date, meta, TRACK, f.sw * 0.6, f.sw * 0.06, f.sw * 0.03);
+      cursor -= px;
+      bottom.push(w.text('date', 'meta', 'Date', date, meta, px, cursor, bottomMeta));
+      cursor -= f.gap * 2;
+    }
+    const sup = supportText(show.support);
+    if (sup) {
+      const px = w.fit(sup, display, 0, f.sw * 0.8, headPx * 0.45, f.sw * 0.04);
+      cursor -= px * w.lines(sup, display, px);
+      bottom.push(w.text('support', 'support', 'Support acts', sup, display, px, cursor, { shadow: bottomDark, fill: bottomFg }));
+      cursor -= f.gap * 0.5;
+      if (show.supportLabel.trim()) {
+        const lpx = f.sw * 0.028;
+        cursor -= lpx;
+        bottom.push(w.text('supportLabel', 'meta', 'Support label', show.supportLabel.trim().toUpperCase(), meta, lpx, cursor, bottomMeta));
+      }
+    }
+
+    return {
+      background: '#000000',
+      elements: [...photos, ...top, ...bottom.reverse(), ...logos.elements],
+    };
+  },
+};
+
+/** Black or white text over a photo area of the given brightness (after the treatment). */
+function textColorOver(luma: number | undefined, style: Style): string {
+  const l = luma ?? 0.3;
+  const effective = style.treatment === 'duotone' ? (l + 0.5) / 2 : l;
+  return effective > 0.58 ? '#111111' : '#ffffff';
+}

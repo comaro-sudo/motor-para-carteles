@@ -4,8 +4,10 @@ import {
   type Asset,
   type FlyerDoc,
   type ImageElement,
+  type ProjectFile,
   type ShowInfo,
   type TextElement,
+  type Variant,
 } from './types';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -28,23 +30,23 @@ export const emptyShow = (): ShowInfo => ({
   tickets: '',
   pricePresale: '',
   priceDoor: '',
-  mainPhotoId: null,
   photoIds: [],
   logoIds: [],
 });
 
-export function newDoc(): FlyerDoc {
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    artboard: artboardFromPreset(DEFAULT_PRESET_ID),
-    show: emptyShow(),
-    assets: {},
-    elements: [],
-  };
+export function newDoc(presetId = DEFAULT_PRESET_ID): FlyerDoc {
+  return { artboard: artboardFromPreset(presetId), show: emptyShow(), assets: {}, elements: [] };
 }
 
-export function makeAsset(src: string, aspect: number, name: string): Asset {
-  return { id: uid(), src, aspect, name };
+/** Metadata-only asset (pixels are registered separately in lib/assets.ts). */
+export function makeAsset(partial: Partial<Asset> & Pick<Asset, 'width' | 'height'>): Asset {
+  return {
+    id: uid(),
+    name: 'Image',
+    mime: 'image/jpeg',
+    aspect: partial.height / partial.width,
+    ...partial,
+  };
 }
 
 export function makeText(partial: Partial<TextElement> = {}): TextElement {
@@ -94,29 +96,82 @@ export function makeImage(asset: Asset, partial: Partial<ImageElement> = {}): Im
   };
 }
 
+/** Asset ids referenced by the show info or by any element. */
+export function usedAssetIds(show: ShowInfo, docs: { elements: FlyerDoc['elements'] }[]): Set<string> {
+  const used = new Set<string>([...show.photoIds, ...show.logoIds]);
+  for (const d of docs) for (const el of d.elements) if (el.type === 'image') used.add(el.assetId);
+  return used;
+}
+
+// --- File format -------------------------------------------------------------
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/** v1 → v2: image `src` moves into `assets`; show info added. */
+
+const mimeOfDataUrl = (src: unknown) =>
+  typeof src === 'string' && src.startsWith('data:') ? src.slice(5, src.indexOf(';')) || 'image/png' : 'image/jpeg';
+
+/** Fills fields older files lack. */
+function normalizeAsset(a: any): Asset {
+  const aspect = typeof a.aspect === 'number' && a.aspect > 0 ? a.aspect : 1;
+  const width = typeof a.width === 'number' ? a.width : 1000;
+  return {
+    ...a,
+    aspect,
+    width,
+    height: typeof a.height === 'number' ? a.height : Math.round(width * aspect),
+    mime: a.mime ?? mimeOfDataUrl(a.src),
+    name: a.name ?? 'Image',
+  };
+}
+
+/** v1 → v2: image `src` moves into `assets`. */
 function migrateV1(raw: any): any {
-  const assets: Record<string, Asset> = {};
+  const assets: Record<string, any> = {};
   const elements = raw.elements.map((el: any) => {
     if (el.type !== 'image' || typeof el.src !== 'string') return el;
     const { src, ...rest } = el;
-    const asset = makeAsset(src, el.aspect, el.name ?? 'Image');
-    assets[asset.id] = asset;
-    return { ...rest, assetId: asset.id };
+    const id = uid();
+    assets[id] = { id, name: el.name ?? 'Image', src, aspect: el.aspect };
+    return { ...rest, assetId: id };
   });
-  return { ...raw, schemaVersion: 2, elements, assets, show: emptyShow() };
+  return { ...raw, schemaVersion: 2, elements, assets, show: {} };
 }
 
-/** v2 → v3: support acts become {name, origin}; new optional show fields. */
+/** v2 → v3: support acts become {name, origin}. */
 function migrateV2(raw: any): any {
   const old = raw.show ?? {};
   const support = (old.support ?? []).map((a: any) => (typeof a === 'string' ? { name: a, origin: '' } : a));
-  return { ...raw, schemaVersion: 3, show: { ...emptyShow(), ...old, support } };
+  return { ...raw, schemaVersion: 3, show: { ...old, support } };
 }
 
-/** Parses a .flyer file and upgrades older schema versions. Throws on invalid input. */
-export function parseDoc(json: string): FlyerDoc {
+/** v3 single flyer → v4 project with one (edited) variant; main + extra photos become the pool. */
+function migrateV3(raw: any): ProjectFile {
+  const old = raw.show ?? {};
+  const photoIds = [old.mainPhotoId, ...(old.photoIds ?? [])].filter(Boolean);
+  const { mainPhotoId: _drop, ...rest } = old;
+  void _drop;
+  const show: ShowInfo = { ...emptyShow(), ...rest, photoIds, logoIds: old.logoIds ?? [] };
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    presetId: raw.artboard.presetId ?? DEFAULT_PRESET_ID,
+    show,
+    assets: raw.assets ?? {},
+    variants: [
+      {
+        id: uid(),
+        recipe: null,
+        starred: false,
+        rejected: false,
+        edited: true,
+        artboard: raw.artboard,
+        elements: raw.elements,
+      },
+    ],
+  };
+}
+
+/** Parses any .flyer file version into a v4 project. Throws on invalid input. */
+export function parseProject(json: string): ProjectFile {
   let raw = JSON.parse(json);
   if (!raw || typeof raw !== 'object' || typeof raw.schemaVersion !== 'number') {
     throw new Error('Not a flyer project file.');
@@ -124,20 +179,54 @@ export function parseDoc(json: string): FlyerDoc {
   if (raw.schemaVersion > SCHEMA_VERSION) {
     throw new Error(`File was made with a newer version (schema ${raw.schemaVersion}).`);
   }
-  if (!raw.artboard || !Array.isArray(raw.elements)) throw new Error('Project file is incomplete.');
-  if (raw.schemaVersion < 2) raw = migrateV1(raw);
-  if (raw.schemaVersion < 3) raw = migrateV2(raw);
-  return raw as FlyerDoc;
+  if (raw.schemaVersion < 4) {
+    if (!raw.artboard || !Array.isArray(raw.elements)) throw new Error('Project file is incomplete.');
+    if (raw.schemaVersion < 2) raw = migrateV1(raw);
+    if (raw.schemaVersion < 3) raw = migrateV2(raw);
+    raw = migrateV3(raw);
+  }
+  if (!raw.show || !Array.isArray(raw.variants)) throw new Error('Project file is incomplete.');
+  const assets: Record<string, Asset> = {};
+  for (const [id, a] of Object.entries(raw.assets ?? {})) assets[id] = normalizeAsset({ ...(a as any), id });
+  return { ...raw, show: { ...emptyShow(), ...raw.show }, assets } as ProjectFile;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** Drops assets that nothing references any more. */
-export function pruneAssets(doc: FlyerDoc): FlyerDoc {
-  const used = new Set<string>([...doc.show.photoIds, ...doc.show.logoIds]);
-  if (doc.show.mainPhotoId) used.add(doc.show.mainPhotoId);
-  for (const el of doc.elements) if (el.type === 'image') used.add(el.assetId);
-  const assets = Object.fromEntries(Object.entries(doc.assets).filter(([id]) => used.has(id)));
-  return { ...doc, assets };
+/** Builds the JSON for a project. `ref` decides how each asset's pixels are referenced (file or embedded src). */
+export function serializeProject(
+  p: { presetId: string; show: ShowInfo; assets: Record<string, Asset>; variants: Variant[] },
+  ref: (a: Asset) => { file?: string; src?: string },
+): string {
+  const used = usedAssetIds(p.show, p.variants.map((v) => v.doc));
+  const assets: Record<string, Asset> = {};
+  for (const [id, a] of Object.entries(p.assets)) {
+    if (!used.has(id)) continue;
+    const { file: _f, src: _s, ...meta } = a;
+    void _f;
+    void _s;
+    assets[id] = { ...meta, ...ref(a) };
+  }
+  const file: ProjectFile = {
+    schemaVersion: SCHEMA_VERSION,
+    presetId: p.presetId,
+    show: p.show,
+    assets,
+    variants: p.variants.map((v) => ({
+      id: v.id,
+      recipe: v.recipe,
+      starred: v.starred,
+      rejected: v.rejected,
+      edited: v.edited,
+      artboard: v.doc.artboard,
+      elements: v.doc.elements,
+    })),
+  };
+  return JSON.stringify(file);
 }
 
-export const serializeDoc = (doc: FlyerDoc) => JSON.stringify(pruneAssets(doc));
+/** File name for an asset inside the project's assets folder. */
+export function assetFileName(a: Asset): string {
+  const ext =
+    { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/webp': 'webp', 'image/gif': 'gif' }[a.mime] ?? 'jpg';
+  return `${a.id}.${ext}`;
+}

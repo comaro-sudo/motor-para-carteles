@@ -13,9 +13,11 @@ reference/repos/
 # Third-party flyer screenshots (other people's artwork). Learnings live in docs/flyer-research.md
 reference/flyers/
 
-# --- User projects & exports ------------------------------------------------
+# --- User projects, exports, local shortcuts ---------------------------------
 *.flyer
+*.assets/
 exports/
+*.lnk
 
 # --- Environment / secrets --------------------------------------------------
 .env

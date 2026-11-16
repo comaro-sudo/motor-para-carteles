@@ -1,0 +1,86 @@
+# .flyer File Format
+
+A project is saved as JSON in a `.flyer` file. Current version: **schema 4**. Types: `src/model/types.ts` (`ProjectFile`); code: `src/model/doc.ts` (`parseProject`, `serializeProject`).
+
+## On disk (desktop)
+
+```
+Night Static.flyer          ← JSON (show, asset metadata, variants)
+Night Static.assets/        ← one file per image: <assetId>.jpg | .png | .svg | .webp | .gif
+    k3j9x0aa.jpg
+    p02mzz1q.png
+```
+
+- Saving writes only the image files the folder doesn't have yet, then the JSON, then **deletes files in the folder that are no longer used**.
+- "Save As" to a new place writes every image again.
+- Opening reads the JSON, then each image file through the `read_project_asset` command (file name only, validated in Rust).
+
+## In the browser (`npm run dev`)
+
+There's no folder. Images are **embedded** as data URLs in each asset's `src`, and the project downloads as one self-contained file. `parseProject` accepts both forms.
+
+## Schema 4
+
+```jsonc
+{
+  "schemaVersion": 4,
+  "presetId": "ig-3x4",                     // format used for new variants
+  "show": {                                  // ShowInfo: the event, entered once
+    "eventName": "", "presenter": "", "date": "2026-11-27", "doorsTime": "20:00", "showTime": "",
+    "ageLimit": "", "venue": "Paper Tiger", "address": "", "city": "San Antonio", "state": "TX",
+    "headliner": "Night Static", "headlinerOrigin": "", "supportLabel": "",
+    "support": [{ "name": "Glass Teeth", "origin": "" }],
+    "tickets": "", "pricePresale": "$15", "priceDoor": "$20",
+    "photoIds": ["k3j9x0aa", "…"],           // the photo pool
+    "logoIds": []
+  },
+  "assets": {
+    "k3j9x0aa": {
+      "id": "k3j9x0aa", "name": "band1", "mime": "image/jpeg",
+      "width": 1920, "height": 2560, "aspect": 1.333,
+      "analysis": { "avg": "#5a3b40", "palette": ["#cc3344"], "lumaTop": 0.42, "lumaMid": 0.3, "lumaBottom": 0.12 },
+      "file": "k3j9x0aa.jpg"                 // desktop; or "src": "data:image/jpeg;base64,…" (browser/legacy)
+    }
+  },
+  "variants": [
+    {
+      "id": "sa99qoe1",
+      "recipe": { "templateId": "house", "photoId": "k3j9x0aa", "seed": 123, "style": { /* Style */ } },
+      "starred": true, "rejected": false, "edited": false,
+      "artboard": { "presetId": "ig-3x4", "width": 1080, "height": 1440, "bleed": 0, "safe": {…}, "background": "#c0553a" },
+      "elements": [ /* FlyerElement[] */ ]
+    }
+  ]
+}
+```
+
+- `recipe: null` marks a hand-made flyer (from "Skip — blank canvas", or migrated from an old single-flyer file).
+- Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
+- Unused assets (not in the photo pool, logos or any element) are dropped on save.
+
+## Elements
+
+```jsonc
+// text
+{ "id", "type": "text", "name", "role", "bind"?, "x", "y", "w", "rotation", "opacity", "visible", "locked",
+  "text", "fontFamily", "fontWeight", "italic", "fontSize", "fill", "align", "lineHeight",
+  "letterSpacing", "stroke", "strokeWidth", "stretch"?, "shadow"? }
+// image
+{ …common, "type": "image", "assetId", "aspect", "crop"?: { "x","y","w","h" },
+  "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"] }
+```
+
+Units: `x`, `w` and `fontSize` are fractions of the artboard width; `y` is a fraction of its height. `letterSpacing` and `strokeWidth` are in em. `crop` is in fractions of the source image. `aspect` is the frame's height/width.
+
+`bind` links a layer to a show field: `mainPhoto`, `presenter`, `eventName`, `ageLimit`, `headliner`, `headlinerOrigin`, `supportLabel`, `support`, `date`, `venue`, `address`, `tickets`, `logo:N`.
+
+## Migrations (all in `parseProject`)
+
+| From | Change |
+|---|---|
+| v1 | Image elements had an inline `src` → moved into `assets` |
+| v2 | `show.support` was `string[]` → `{name, origin}[]` |
+| v3 | A single flyer → a v4 project with **one edited variant**. `mainPhotoId` + `photoIds` (extras) → the photo pool `photoIds` |
+| any | Assets missing `width`/`height`/`mime` get defaults (`mime` from the data URL) |
+
+**Rule:** bump `SCHEMA_VERSION` only when old files need converting, add a migration step, and add a test in `__tests__/doc.test.ts`.

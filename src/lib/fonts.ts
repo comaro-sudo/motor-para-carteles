@@ -20,13 +20,25 @@ interface FontStore {
 
 const loading = new Map<string, Promise<void>>();
 
-export const useFonts = create<FontStore>((set, get) => ({
+export const useFonts = create<FontStore>(() => ({
   families: [],
   status: 'idle',
   error: null,
   version: 0,
-  init: async () => {
-    if (get().status !== 'idle') return;
+  init: () => {
+    initPromise ??= doInit();
+    return initPromise;
+  },
+}));
+
+let initPromise: Promise<void> | null = null;
+
+/** Resolves once the installed fonts are known (starts the scan if needed). */
+export const whenFontsReady = () => useFonts.getState().init();
+
+async function doInit() {
+  const set = useFonts.setState;
+  {
     set({ status: 'loading' });
     try {
       const faces = await listFonts();
@@ -42,8 +54,8 @@ export const useFonts = create<FontStore>((set, get) => ({
     } catch (e) {
       set({ families: WEB_FALLBACK.map((name) => ({ name, faces: [] })), status: 'error', error: String(e) });
     }
-  },
-}));
+  }
+}
 
 /**
  * Registers every face of a family with the FontFace API, once.

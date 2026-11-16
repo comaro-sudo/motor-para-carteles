@@ -11,8 +11,14 @@ pub fn run() {
             fonts::list_fonts,
             fonts::font_bytes,
             files::export_png,
-            files::save_project,
+            files::pick_export_dir,
+            files::write_export,
+            files::choose_project_path,
+            files::list_project_assets,
+            files::write_project_asset,
+            files::write_project,
             files::open_project,
+            files::read_project_asset,
             files::new_project,
         ])
         .run(tauri::generate_context!())

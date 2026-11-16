@@ -1,38 +1,41 @@
-import Konva from 'konva';
+import type Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { Image as KImage, Text } from 'react-konva';
+import { getImage, useAssetUrls } from '../lib/assets';
 import { ensureFamily, useFonts } from '../lib/fonts';
-import { loadImageElement } from '../lib/images';
 import type { Artboard, FlyerElement, ImageElement, TextElement } from '../model/types';
 import { useDoc } from '../store/docStore';
+import { imageAttrs, isFiltered, textAttrs } from './attrs';
 
 type KEvt = Konva.KonvaEventObject<Event>;
 
 const MIN_PX = 10;
 
-function useHtmlImage(src: string) {
+/** Decoded image for an asset; re-resolves when its pixels arrive. */
+function useAssetImage(assetId: string) {
+  const url = useAssetUrls((s) => s.urls[assetId]);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   useEffect(() => {
     let alive = true;
-    if (!src) return setImg(null);
-    loadImageElement(src).then((i) => alive && setImg(i), () => alive && setImg(null));
+    if (!url) {
+      setImg(null);
+      return;
+    }
+    getImage(assetId).then(
+      (i) => alive && setImg(i),
+      () => alive && setImg(null),
+    );
     return () => {
       alive = false;
     };
-  }, [src]);
+  }, [assetId, url]);
   return img;
 }
 
-function useCommon(el: FlyerElement, ab: Artboard) {
+function useHandlers(el: FlyerElement, ab: Artboard) {
   const select = useDoc((s) => s.select);
   const updateElement = useDoc((s) => s.updateElement);
   return {
-    id: el.id,
-    x: el.x * ab.width,
-    y: el.y * ab.height,
-    rotation: el.rotation,
-    opacity: el.opacity,
-    visible: el.visible,
     draggable: !el.locked,
     onMouseDown: () => select(el.id),
     onTap: () => select(el.id),
@@ -46,8 +49,8 @@ function useCommon(el: FlyerElement, ab: Artboard) {
 function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
   const version = useFonts((s) => s.version);
   const updateElement = useDoc((s) => s.updateElement);
-  const common = useCommon(el, ab);
-  const fontPx = el.fontSize * ab.width;
+  const handlers = useHandlers(el, ab);
+  const stretch = el.stretch && el.stretch > 0 ? el.stretch : 1;
 
   useEffect(() => {
     void ensureFamily(el.fontFamily);
@@ -57,36 +60,25 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
     <Text
       // Remount when fonts finish loading so Konva re-measures the glyphs.
       key={version}
-      {...common}
+      {...textAttrs(el, ab)}
+      {...handlers}
       name="element"
-      width={el.w * ab.width}
-      text={el.text}
-      fontSize={fontPx}
-      fontFamily={el.fontFamily}
-      fontStyle={`${el.italic ? 'italic ' : ''}${el.fontWeight}`}
-      fill={el.fill}
-      align={el.align}
-      lineHeight={el.lineHeight}
-      letterSpacing={el.letterSpacing * fontPx}
-      stroke={el.strokeWidth > 0 ? el.stroke : undefined}
-      strokeWidth={el.strokeWidth * fontPx}
-      fillAfterStrokeEnabled
       onTransform={(e: KEvt) => {
-        // Side handles: change wrap width instead of stretching glyphs.
+        // Side handles: change wrap width instead of stretching glyphs further.
         const n = e.target as Konva.Text;
         if (Math.abs(n.scaleY() - 1) < 1e-6) {
-          n.setAttrs({ width: Math.max(MIN_PX, n.width() * n.scaleX()), scaleX: 1 });
+          n.setAttrs({ width: Math.max(MIN_PX, n.width() * (n.scaleX() / stretch)), scaleX: stretch });
         }
       }}
       onTransformEnd={(e: KEvt) => {
         const n = e.target as Konva.Text;
-        const sx = n.scaleX();
+        const sx = n.scaleX() / stretch;
         const sy = n.scaleY();
-        n.setAttrs({ scaleX: 1, scaleY: 1 });
+        n.setAttrs({ scaleX: stretch, scaleY: 1 });
         const patch: Partial<TextElement> = {
           x: n.x() / ab.width,
           y: n.y() / ab.height,
-          w: Math.max(MIN_PX, n.width() * sx) / ab.width,
+          w: Math.max(MIN_PX, n.width() * sx * stretch) / ab.width,
           rotation: n.rotation(),
         };
         if (Math.abs(sy - 1) > 1e-6) patch.fontSize = el.fontSize * sy;
@@ -97,33 +89,28 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
 }
 
 function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
-  const src = useDoc((s) => s.doc.assets[el.assetId]?.src ?? '');
-  const img = useHtmlImage(src);
+  const img = useAssetImage(el.assetId);
   const updateElement = useDoc((s) => s.updateElement);
-  const common = useCommon(el, ab);
-  const w = el.w * ab.width;
+  const handlers = useHandlers(el, ab);
   const ref = useRef<Konva.Image>(null);
-  const filtered = !!el.grayscale || !!el.contrast;
+  const filtered = isFiltered(el);
+  const w = el.w * ab.width;
 
-  // Konva filters only apply to cached nodes; re-cache whenever pixels or size change.
+  // Konva filters only apply to cached nodes; re-cache whenever pixels, size or filters change.
   useEffect(() => {
     const n = ref.current;
     if (!n || !img) return;
     if (filtered) n.cache();
     else n.clearCache();
     n.getLayer()?.batchDraw();
-  }, [img, filtered, el.grayscale, el.contrast, w, el.aspect]);
+  }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], w, el.aspect, el.crop]);
 
   return (
     <KImage
       ref={ref}
-      {...common}
-      filters={filtered ? imageFilters(el) : []}
-      contrast={el.contrast ?? 0}
+      {...imageAttrs(el, ab, img)}
+      {...handlers}
       name="element"
-      image={img ?? undefined}
-      width={w}
-      height={w * el.aspect}
       onTransformEnd={(e: KEvt) => {
         const n = e.target as Konva.Image;
         const s = n.scaleX();
@@ -138,13 +125,6 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
       }}
     />
   );
-}
-
-function imageFilters(el: ImageElement) {
-  const f = [];
-  if (el.grayscale) f.push(Konva.Filters.Grayscale);
-  if (el.contrast) f.push(Konva.Filters.Contrast);
-  return f;
 }
 
 export function ElementNode({ el, ab }: { el: FlyerElement; ab: Artboard }) {

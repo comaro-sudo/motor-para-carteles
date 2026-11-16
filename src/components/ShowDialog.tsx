@@ -1,93 +1,120 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { actions } from '../lib/actions';
-import { isImageFile, readImageFile } from '../lib/images';
-import { makeAsset } from '../model/doc';
+import { actions, BATCH_SIZE } from '../lib/actions';
+import { assetUrl, importImageFiles, useAssetUrls } from '../lib/assets';
 import type { Act, Asset, ShowInfo } from '../model/types';
-import { useDoc } from '../store/docStore';
+import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 
-type TextFields = Omit<ShowInfo, 'support' | 'mainPhotoId' | 'photoIds' | 'logoIds'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds'>;
 
 interface Form extends TextFields {
   support: Act[];
-  mainPhoto: Asset | null;
   photos: Asset[];
   logos: Asset[];
 }
 
-const REQUIRED = ['mainPhoto', 'date', 'venue', 'headliner'] as const;
-type Required = (typeof REQUIRED)[number];
+type Required = 'photos' | 'date' | 'venue' | 'headline';
 
-async function filesToAssets(files: FileList | File[]): Promise<Asset[]> {
-  const out: Asset[] = [];
-  for (const f of [...files].filter(isImageFile)) {
-    const img = await readImageFile(f);
-    out.push(makeAsset(img.src, img.aspect, img.name));
-  }
-  return out;
-}
-
-function PhotoDrop({
+function DropZone({
   label,
-  multiple,
   testId,
   onFiles,
+  folder,
+  className = '',
   children,
 }: {
   label: string;
-  multiple?: boolean;
   testId: string;
   onFiles: (assets: Asset[]) => void;
+  folder?: boolean;
+  className?: string;
   children?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const dirInput = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [loading, setLoading] = useState(0);
+
+  const take = async (files: FileList | File[]) => {
+    const list = [...files];
+    setLoading(list.length);
+    try {
+      onFiles(await importImageFiles(list));
+    } finally {
+      setLoading(0);
+    }
+  };
+
   return (
     <div
-      className={`photo-drop${over ? ' over' : ''}`}
+      className={`photo-drop ${className}${over ? ' over' : ''}`}
       onClick={() => input.current?.click()}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
       }}
       onDragLeave={() => setOver(false)}
-      onDrop={async (e) => {
+      onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        const assets = await filesToAssets(e.dataTransfer.files);
-        if (assets.length) onFiles(multiple ? assets : assets.slice(0, 1));
+        void take(e.dataTransfer.files);
       }}
     >
-      {children ?? <span>{label}</span>}
+      {loading ? <span>Importing {loading} image(s)…</span> : (children ?? <span>{label}</span>)}
+      {folder && (
+        <button
+          type="button"
+          className="folder-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            dirInput.current?.click();
+          }}
+        >
+          Choose a folder…
+        </button>
+      )}
       <input
         ref={input}
         type="file"
         accept="image/*"
-        multiple={multiple}
+        multiple
         hidden
         data-testid={testId}
-        onChange={async (e) => {
-          if (e.target.files) onFiles(await filesToAssets(e.target.files));
+        onChange={(e) => {
+          if (e.target.files) void take(e.target.files);
           e.target.value = '';
         }}
       />
+      {folder && (
+        <input
+          ref={dirInput}
+          type="file"
+          hidden
+          // @ts-expect-error non-standard but supported by WebView2/Chromium
+          webkitdirectory=""
+          onChange={(e) => {
+            if (e.target.files) void take(e.target.files);
+            e.target.value = '';
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function Thumbs({ items, onRemove, onAdd, testId, contain }: { items: Asset[]; onRemove: (i: number) => void; onAdd: (a: Asset[]) => void; testId: string; contain?: boolean }) {
+function Thumbs({ items, onRemove, contain }: { items: Asset[]; onRemove: (i: number) => void; contain?: boolean }) {
+  useAssetUrls((s) => s.urls); // re-render when pixels arrive
   return (
-    <div className="photo-row">
+    <>
       {items.map((p, i) => (
         <div key={p.id} className={`thumb${contain ? ' contain' : ''}`}>
-          <img src={p.src} alt={p.name} />
+          <img src={assetUrl(p.id)} alt={p.name} />
           <button type="button" className="thumb-x" title="Remove" onClick={() => onRemove(i)}>
             ✕
           </button>
         </div>
       ))}
-      <PhotoDrop label="+ Add" multiple testId={testId} onFiles={onAdd} />
-    </div>
+    </>
   );
 }
 
@@ -106,22 +133,19 @@ export function ShowDialog() {
   const mode = useUi((s) => s.showDialog);
   const close = useUi((s) => s.closeShowDialog);
   const [form, setForm] = useState<Form | null>(null);
-  const [relayout, setRelayout] = useState(false);
   const [touched, setTouched] = useState(false);
 
   // Load the current show info whenever the dialog opens.
   useEffect(() => {
     if (!mode) return setForm(null);
-    const { show, assets } = useDoc.getState().doc;
-    const { mainPhotoId, photoIds, logoIds, support, ...textFields } = show;
+    const { show, assets } = useProject.getState();
+    const { photoIds, logoIds, support, ...textFields } = show;
     setForm({
       ...textFields,
       support: support.length ? support : [{ name: '', origin: '' }],
-      mainPhoto: mainPhotoId ? (assets[mainPhotoId] ?? null) : null,
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
     });
-    setRelayout(mode === 'create');
     setTouched(false);
   }, [mode]);
 
@@ -129,25 +153,27 @@ export function ShowDialog() {
 
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
   const errors: Record<Required, boolean> = {
-    mainPhoto: !form.mainPhoto,
+    photos: form.photos.length === 0,
     date: !form.date,
     venue: !form.venue.trim(),
-    headliner: !form.headliner.trim(),
+    headline: !form.headliner.trim() && !form.eventName.trim(),
   };
   const valid = !Object.values(errors).some(Boolean);
   const err = (k: Required) => (touched && errors[k] ? 'invalid' : '');
 
-  /** Plain text input bound to a string field of the form. */
-  const input = (key: keyof TextFields, placeholder = '', extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <input
-      name={key}
-      placeholder={placeholder}
-      value={form[key]}
-      className={(REQUIRED as readonly string[]).includes(key) ? err(key as Required) : ''}
-      onChange={(e) => set({ [key]: e.target.value } as Partial<Form>)}
-      {...extra}
-    />
-  );
+  const input = (key: keyof TextFields, placeholder = '', extra: React.InputHTMLAttributes<HTMLInputElement> & { req?: Required } = {}) => {
+    const { req, ...rest } = extra;
+    return (
+      <input
+        name={key}
+        placeholder={placeholder}
+        value={form[key]}
+        className={req ? err(req) : ''}
+        onChange={(e) => set({ [key]: e.target.value } as Partial<Form>)}
+        {...rest}
+      />
+    );
+  };
 
   const setAct = (i: number, patch: Partial<Act>) =>
     set({ support: form.support.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
@@ -155,17 +181,16 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { mainPhoto, photos, logos, support, ...textFields } = form;
+    const { photos, logos, support, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, v.trim()])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
       support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim() })).filter((a) => a.name),
-      mainPhotoId: mainPhoto!.id,
       photoIds: photos.map((p) => p.id),
       logoIds: logos.map((p) => p.id),
     };
     close();
-    await actions.applyShow(show, [mainPhoto!, ...photos, ...logos], mode === 'create' || relayout);
+    await actions.applyShow(show, [...photos, ...logos], mode);
   };
 
   return (
@@ -178,34 +203,71 @@ export function ShowDialog() {
         }}
         onKeyDown={(e) => e.key === 'Escape' && close()}
       >
-        <h2>{mode === 'create' ? 'New show flyer' : 'Show details'}</h2>
-        <p className="hint">Fields marked * are required. Everything else is optional and left off the flyer when empty.</p>
+        <h2>{mode === 'create' ? 'New show' : 'Show details'}</h2>
+        <p className="hint">
+          Fill in the event once and add as many photos of the main band as you like. The engine creates {BATCH_SIZE} different
+          flyers to choose from. Fields marked * are required; the rest are optional.
+        </p>
 
         {/* ---- Photos ---- */}
         <fieldset>
-          <legend>Photos</legend>
-          <div className="field">
+          <legend>Band photos</legend>
+          <div className={`field photo-pool ${err('photos')}`}>
             <span className="field-label">
-              Main photo <em>*</em>
+              Photos of the main band <em>*</em> <span className="count">{form.photos.length ? `${form.photos.length} added` : ''}</span>
             </span>
-            <div className={`photo-main ${err('mainPhoto')}`}>
-              <PhotoDrop
-                label="Drop the main photo here or click to choose"
-                testId="main-photo-input"
-                onFiles={([a]) => a && set({ mainPhoto: a })}
-              >
-                {form.mainPhoto ? <img src={form.mainPhoto.src} alt={form.mainPhoto.name} /> : undefined}
-              </PhotoDrop>
+            <div className="photo-row">
+              <Thumbs items={form.photos} onRemove={(i) => set({ photos: form.photos.filter((_, j) => j !== i) })} />
+              <DropZone
+                label="+ Drop photos or click"
+                testId="photos-input"
+                folder
+                className="pool-drop"
+                onFiles={(as) => set({ photos: [...form.photos, ...as] })}
+              />
             </div>
           </div>
+        </fieldset>
+
+        {/* ---- Lineup ---- */}
+        <fieldset>
+          <legend>Lineup</legend>
+          <div className="grid-band gap">
+            <Field label="Main band" required>
+              {input('headliner', 'Headliner', { req: 'headline' })}
+            </Field>
+            <Field label="Origin">{input('headlinerOrigin', 'e.g. Atlanta, EU')}</Field>
+          </div>
+          <Field label="Support acts label">
+            {input('supportLabel', 'e.g. Invitados especiales, with special guests', { list: 'support-labels' })}
+          </Field>
+          <datalist id="support-labels">
+            <option value="Invitados especiales" />
+            <option value="Bandas invitadas" />
+            <option value="Junto a" />
+            <option value="With special guests" />
+            <option value="With support from" />
+          </datalist>
           <div className="field">
-            <span className="field-label">Additional photos</span>
-            <Thumbs
-              items={form.photos}
-              testId="extra-photos-input"
-              onRemove={(i) => set({ photos: form.photos.filter((_, j) => j !== i) })}
-              onAdd={(as) => set({ photos: [...form.photos, ...as] })}
-            />
+            <span className="field-label">Support acts</span>
+            {form.support.map((a, i) => (
+              <div key={i} className="support-row">
+                <input name={`support-${i}`} placeholder={`Support act ${i + 1}`} value={a.name} onChange={(e) => setAct(i, { name: e.target.value })} />
+                <input
+                  name={`support-origin-${i}`}
+                  className="origin"
+                  placeholder="Origin (optional)"
+                  value={a.origin}
+                  onChange={(e) => setAct(i, { origin: e.target.value })}
+                />
+                <button type="button" title="Remove" onClick={() => set({ support: form.support.filter((_, j) => j !== i) })}>
+                  ✕
+                </button>
+              </div>
+            ))}
+            <button type="button" className="add-support" onClick={() => set({ support: [...form.support, { name: '', origin: '' }] })}>
+              + Add support act
+            </button>
           </div>
         </fieldset>
 
@@ -213,12 +275,13 @@ export function ShowDialog() {
         <fieldset>
           <legend>Event</legend>
           <div className="grid2 gap">
-            <Field label="Tour / event name">{input('eventName', 'e.g. Space Wave Tour 2026, Re-Vuelo 003')}</Field>
-            <Field label="Presented by">{input('presenter', 'e.g. Negative Days')}</Field>
+            <Field label="Tour / event name">{input('eventName', 'e.g. Fall Tour 2026, Emo Nite', { req: 'headline' })}</Field>
+            <Field label="Presented by">{input('presenter', 'e.g. Resound, Negative Days')}</Field>
           </div>
+          <p className="hint">No main band (themed night, party)? Leave it empty and fill in the event name: it becomes the headline.</p>
           <div className="grid4 gap">
             <Field label="Date" required>
-              {input('date', '', { type: 'date' })}
+              {input('date', '', { type: 'date', req: 'date' })}
             </Field>
             <Field label="Doors">{input('doorsTime', '', { type: 'time' })}</Field>
             <Field label="Show">{input('showTime', '', { type: 'time' })}</Field>
@@ -227,6 +290,7 @@ export function ShowDialog() {
           <datalist id="age-limits">
             <option value="+18" />
             <option value="+21" />
+            <option value="All ages" />
             <option value="Todas las edades" />
           </datalist>
         </fieldset>
@@ -236,65 +300,11 @@ export function ShowDialog() {
           <legend>Venue</legend>
           <div className="grid2 gap">
             <Field label="Venue" required>
-              {input('venue', 'e.g. Nodriza Estudio')}
+              {input('venue', 'e.g. Nodriza Estudio, Paper Tiger', { req: 'venue' })}
             </Field>
-            <Field label="Address">{input('address', 'e.g. C. Mariano Matamoros 534, Centro')}</Field>
-            <Field label="City">{input('city', 'e.g. Monterrey')}</Field>
-            <Field label="State">{input('state', 'e.g. N.L.')}</Field>
-          </div>
-        </fieldset>
-
-        {/* ---- Lineup ---- */}
-        <fieldset>
-          <legend>Lineup</legend>
-          <div className="grid-band gap">
-            <Field label="Main band" required>
-              {input('headliner', 'Headliner')}
-            </Field>
-            <Field label="Origin">{input('headlinerOrigin', 'e.g. Atlanta, EU')}</Field>
-          </div>
-          <Field label="Support acts label">
-            {input('supportLabel', 'e.g. Invitados especiales, Junto a', { list: 'support-labels' })}
-          </Field>
-          <datalist id="support-labels">
-            <option value="Invitados especiales" />
-            <option value="Bandas invitadas" />
-            <option value="Junto a" />
-            <option value="Con" />
-          </datalist>
-          <div className="field">
-            <span className="field-label">Support acts</span>
-            {form.support.map((a, i) => (
-              <div key={i} className="support-row">
-                <input
-                  name={`support-${i}`}
-                  placeholder={`Support act ${i + 1}`}
-                  value={a.name}
-                  onChange={(e) => setAct(i, { name: e.target.value })}
-                />
-                <input
-                  name={`support-origin-${i}`}
-                  className="origin"
-                  placeholder="Origin (optional)"
-                  value={a.origin}
-                  onChange={(e) => setAct(i, { origin: e.target.value })}
-                />
-                <button
-                  type="button"
-                  title="Remove"
-                  onClick={() => set({ support: form.support.filter((_, j) => j !== i) })}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="add-support"
-              onClick={() => set({ support: [...form.support, { name: '', origin: '' }] })}
-            >
-              + Add support act
-            </button>
+            <Field label="Address">{input('address', 'e.g. 2410 N St Mary’s St')}</Field>
+            <Field label="City">{input('city', 'e.g. Monterrey, San Antonio')}</Field>
+            <Field label="State">{input('state', 'e.g. N.L., TX')}</Field>
           </div>
         </fieldset>
 
@@ -302,43 +312,48 @@ export function ShowDialog() {
         <fieldset>
           <legend>Tickets</legend>
           <div className="grid3 gap">
-            <Field label="Where to buy">{input('tickets', 'e.g. Passline, nodrizaestudio.com')}</Field>
+            <Field label="Where to buy">{input('tickets', 'e.g. Passline, resoundpresents.com')}</Field>
             <Field label="Presale price">{input('pricePresale', 'e.g. $150')}</Field>
             <Field label="Door price">{input('priceDoor', 'e.g. $200')}</Field>
           </div>
-          <p className="hint">Only a door price → printed as "COVER". Presale + door → "PREVENTA … / TAQUILLA …".</p>
         </fieldset>
 
         {/* ---- Logos ---- */}
         <fieldset>
           <legend>Logos</legend>
           <div className="field">
-            <span className="field-label">Promoter, sponsor and ticketing logos (shown in a strip at the bottom)</span>
-            <Thumbs
-              items={form.logos}
-              contain
-              testId="logos-input"
-              onRemove={(i) => set({ logos: form.logos.filter((_, j) => j !== i) })}
-              onAdd={(as) => set({ logos: [...form.logos, ...as] })}
-            />
+            <span className="field-label">Promoter, sponsor and ticketing logos (strip at the bottom, on fuller flyers)</span>
+            <div className="photo-row">
+              <Thumbs items={form.logos} contain onRemove={(i) => set({ logos: form.logos.filter((_, j) => j !== i) })} />
+              <DropZone label="+ Add" testId="logos-input" onFiles={(as) => set({ logos: [...form.logos, ...as] })} />
+            </div>
           </div>
         </fieldset>
 
-        {mode === 'edit' && (
-          <label className="relayout">
-            <input type="checkbox" checked={relayout} onChange={(e) => setRelayout(e.target.checked)} />
-            Re-do layout (moves generated layers back to their default positions and sizes)
-          </label>
+        {touched && !valid && (
+          <p className="form-error">
+            Required: {[errors.photos && 'at least one photo', errors.headline && 'main band or event name', errors.date && 'date', errors.venue && 'venue'].filter(Boolean).join(', ')}.
+          </p>
         )}
 
-        {touched && !valid && <p className="form-error">Fill in the required fields marked *.</p>}
-
         <div className="modal-actions">
-          <button type="button" onClick={close}>
-            {mode === 'create' ? 'Skip — blank canvas' : 'Cancel'}
-          </button>
+          {mode === 'create' ? (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                actions.startBlank();
+              }}
+            >
+              Skip — blank canvas
+            </button>
+          ) : (
+            <button type="button" onClick={close}>
+              Cancel
+            </button>
+          )}
           <button type="submit" className="primary">
-            {mode === 'create' ? 'Create flyer' : 'Apply'}
+            {mode === 'create' ? `Generate ${BATCH_SIZE} flyers` : 'Apply to all flyers'}
           </button>
         </div>
       </form>

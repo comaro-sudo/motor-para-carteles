@@ -87,3 +87,36 @@
   - gaps in the current engine
 - [x] Set the product direction: the **Flyer Generator** (event info + a pool of main-band photos → a batch of flyer variants to pick from) is the main workflow. Documented in `docs/plan.md` ("Main workflow") and made Phase 2 in `docs/todo.md`.
 
+## 2026-11-15 — Flyer Generator (steps 0–5)
+- [x] **0.** Committed the previous work (`6608ab7`).
+- [x] **1. Images stored as files.**
+  - Photos are downscaled to 2560 px on import and analysed (dominant colours, brightness per third).
+  - Pixels are held as Blobs, not in state or JSON.
+  - The desktop save writes `<name>.assets/` next to the `.flyer`: only missing files, unused ones pruned. Open reads them back via a validated file name.
+  - The browser fallback embeds data URLs.
+  - New Rust commands: `choose_project_path`, `list_project_assets`, `write_project_asset`, `write_project`, `read_project_asset`, `pick_export_dir`, `write_export`.
+- [x] **2. Photo pool.**
+  - "Band photos" takes any number of files or a whole folder.
+  - Required: ≥1 photo, date, venue, and **main band or event name** (themed nights).
+- [x] **3. Generator core.**
+  - Templates are pure functions.
+  - Recipes (template × photo × style + seed) are deterministic.
+  - Style axes: treatment (colour/B&W/duotone), font pair, palette-based background, alignment, **info density (minimal/full, independent of region)**.
+  - Duplicate recipes are avoided.
+  - Project model v4 (show + assets + variants); v1–v3 files migrate.
+- [x] **4. Gallery.**
+  - Thumbnail grid with All/Starred/Rejected tabs.
+  - Star, reject, ⟳ more like this (8, inserted next to the card), generate more (12).
+  - Click to edit; ← Gallery syncs back with an "edited" badge.
+  - Show-detail changes rebuild untouched flyers and update only the bound text of edited ones.
+  - Export starred → one folder.
+- [x] **5. Templates:** `poster` (A), `house` (H, stretched edge-to-edge name), `editorial` (F).
+- [x] Canvas: shared element→Konva attributes (editor = thumbnails = export), image crop, text stretch, text shadow, duotone filter. The offscreen renderer is used for thumbnails and export.
+- [x] Fixed: gallery cards overlapping (thumbnail squashed by the flex column). Caught by a real-mouse-click end-to-end test.
+- [x] Fixed: poster text over bright photo areas (separate text colour for the bottom block; brightness measured in the centre band).
+- [x] Docs: `CLAUDE.md`, `docs/architecture.md`, `docs/generator.md`, `docs/templates.md`, `docs/file-format.md`, `docs/dev-guide.md`.
+- [x] Release exe + `Flyer Engine.lnk` shortcut in the project root (`scripts/make-shortcut.ps1`).
+- [x] Verified:
+  - `npm test` 37/37, `cargo test --lib` 4/4, `npm run build` ✓
+  - Headless Edge end-to-end 17/17: 6 JPEG photos → 24 flyers + thumbnails in ~2 s, all 3 templates, star/reject, more like this, edit + back, show edit keeps edited layers, export 2 starred at 1080×1440, save v4 (32 variants), reopen
+

@@ -1,6 +1,11 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { useDoc } from "./store/docStore";
+import { useProject } from "./store/projectStore";
+
+// Read-only handle for automated end-to-end tests and debugging in devtools.
+(window as unknown as { __flyer: unknown }).__flyer = { useProject, useDoc };
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

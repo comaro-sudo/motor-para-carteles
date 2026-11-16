@@ -2,10 +2,8 @@ import type Konva from 'konva';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
 import { useFonts } from '../lib/fonts';
-import { isImageFile, readImageFile } from '../lib/images';
-import { makeAsset } from '../model/doc';
+import { importImageFile, isImageFile } from '../lib/assets';
 import { useDoc } from '../store/docStore';
-import { artboardNode } from './exporter';
 import { ElementNode } from './ElementNode';
 
 const PAD = 40;
@@ -47,13 +45,6 @@ export function FlyerStage() {
 
   const selected = doc.elements.find((e) => e.id === selectedId);
 
-  useEffect(() => {
-    artboardNode.current = groupRef.current;
-    return () => {
-      artboardNode.current = null;
-    };
-  });
-
   // Attach the transformer to the selected node (re-run when nodes remount).
   useEffect(() => {
     const tr = trRef.current;
@@ -73,10 +64,10 @@ export function FlyerStage() {
     const py = (e.clientY - rect.top - offY) / zoom;
     for (const [i, file] of files.entries()) {
       try {
-        const img = await readImageFile(file);
+        const asset = await importImageFile(file);
         const w = 0.5;
-        const hFrac = (w * ab.width * img.aspect) / ab.height;
-        addImage(makeAsset(img.src, img.aspect, img.name), {
+        const hFrac = (w * ab.width * asset.aspect) / ab.height;
+        addImage(asset, {
           w,
           x: px / ab.width - w / 2 + i * 0.02,
           y: py / ab.height - hFrac / 2 + i * 0.02,

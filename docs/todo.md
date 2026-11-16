@@ -3,31 +3,25 @@
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
 
-**2a. Generator core**
-- [ ] Photo pool in the Show details dialog: many main-band photos (drag a whole folder), replacing "main photo + additional photos"
-- [ ] Template interface: `(show, photo, style, fonts, measure) → elements`. Port today's layout as template **A — photo poster**.
-- [ ] Style axes: image treatment (colour / B&W / duotone), photo placement (full bleed / inset frame), palette (from the photo), font pairing, text alignment/position
-- [ ] Variant generator: template × photo × style, deterministic seed per variant, de-duplicated; first batch of 24
-- [ ] Project model: one show + photo pool + a list of variants (each variant = a FlyerDoc + its recipe); schema v4
-- [ ] Gallery view: thumbnail grid, star/reject, "more like this" (same template or photo, new style), "generate more", open a variant in the editor
-- [ ] Batch export: selected variants (or all starred) to PNG in one folder
+**2a. Generator core** ✅ done (see done.md). Follow-ups:
+- [ ] Gallery: format picker (generate for Story / Square / Print as well as 3:4), select several cards for export
+- [ ] Gallery: drag a card's photo onto another template; "lock" a style axis
+- [ ] Keep end-to-end tests in the repo (`tests/e2e/`, puppeteer-core + Edge) instead of the scratchpad
+- [ ] Inspector controls for the new properties: duotone colours, crop/pan inside the frame, text stretch, shadow
 
 **2b. Smarter choices**
 - [ ] Photo analysis: orientation, brightness/contrast, where the empty space is → choose the text position and colour (legibility check of text against the area behind it)
-- [ ] Background colour suggestions from the photo palette (Resound-style solid backgrounds)
+- [x] ~~Background colour from the photo palette~~ (house + editorial use it). Next: let the user pick from the palette.
 - [ ] Rank variants (legibility, photo fit, diversity) so the best show first
 
 **2c. More templates** (from `flyer-research.md` §2)
-- [ ] H — house template (big stretched name / inset photo / support / date+venue / footer)
-- [ ] F — minimal editorial
 - [ ] C — typographic lineup (equal billing)
 - [ ] J — themed night (event name as the headline, "for fans of" list)
 - [ ] I — tour admat (finished artwork + date/venue block, tour date list)
 - [ ] B, D, E, G — illustration centerpiece, modular grid, portrait collage, promo badge
 
 **2d. Show info fixes found in the 140-flyer research**
-- [ ] Require *main band **or** event name* (themed nights have no headliner)
-- [ ] Regional profile MX / US: date order (D/M vs M/D), ordinals, printed words (`W/`, `ADV/DOS`, `FREE W/ RSVP` vs `PRESENTA`, `PREVENTA/TAQUILLA`), which optional fields show first
+- [ ] Language override (today it follows the system language): date order, ordinals, printed words. **Not** tied to info density; density is already a separate generator axis (minimal/full).
 - [ ] Room/stage field (Side Room, Small Room, Main Stage)
 - [ ] "Free with RSVP" price option; release note; extras (VIP, matinee, costume contest)
 - [ ] Venue presets (name, room, address, city, state): Nodriza Estudio, Paper Tiger
@@ -50,7 +44,6 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Edit text directly on the canvas (double-click → textarea overlay)
 - [ ] Snapping + alignment guides (center, safe-area edges, other elements)
 - [ ] Multi-select (shift-click, marquee)
-- [ ] Store images as files next to the project instead of data URLs. **Needed for the generator:** a photo pool of 30+ images as data URLs makes `.flyer` files huge.
 - [ ] `.ttc` collections: only face 0 is usable (FontFace API limitation). Consider extracting faces in Rust.
 - [ ] App icon (replace the default Tauri icons)
 - [ ] Unit tests for the store (undo merge, reorder)
