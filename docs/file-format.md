@@ -76,7 +76,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 
 Units: `x`, `w` and `fontSize` are fractions of the artboard width; `y` is a fraction of its height. `letterSpacing` and `strokeWidth` are in em. `crop` is in fractions of the source image. `aspect` is the frame's height/width.
 
-`bind` links a layer to a show field: `mainPhoto`, `presenter`, `eventName`, `ageLimit`, `headliner`, `headlinerOrigin`, `supportLabel`, `support`, `date`, `venue`, `address`, `tickets`, `logo:N`.
+`bind` links a layer to a show field: `mainPhoto`, `presenter`, `eventName`, `ageLimit`, `headliner`, `headlinerOrigin`, `supportLabel`, `support` (joined) or `support:N` (one act) + `origin:N` (its city), `date`, `venue`, `address`, `tickets`, `logo:N`.
 
 ## Migrations (all in `parseProject`)
 

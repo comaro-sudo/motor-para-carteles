@@ -20,7 +20,7 @@ import {
   timeText,
 } from '../showLayout';
 import type { FlyerElement } from '../types';
-import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
+import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
 const TRACK = 0.18;
 
@@ -61,22 +61,31 @@ export const editorialTemplate: Template = {
       top.push(w.text(head.bind, 'headliner', 'Headline', head.text, display, px, y, { ...center, lineHeight: 1.05 }));
       y += px * 1.05 * w.lines(head.text, display, px) + f.gap * 0.8;
     }
-    const subParts: string[] = [];
-    if (head.bind === 'headliner' && show.eventName.trim()) subParts.push(show.eventName.trim());
+    const smallPx = f.sw * 0.03;
+    if (head.bind === 'headliner' && show.eventName.trim()) {
+      const v = show.eventName.trim();
+      const px = w.fit(v, display, 0, f.sw * 0.8, smallPx, f.sw * 0.022);
+      top.push(w.text('eventName', 'meta', 'Event name', v, display, px, y, { ...center }));
+      y += px * 1.3;
+    }
     const acts = supportActs(show.support);
     if (acts.length) {
       const label = show.supportLabel.trim() || (copy.with === 'W/' ? 'with' : 'con');
       const oneLine = `${label} ${acts.join(' · ')}`;
-      // Long lineups read better stacked than shrunk onto one line.
-      subParts.push(oneLine.length > 48 ? [label, ...acts].join('\n') : oneLine);
+      if (oneLine.length <= 48) {
+        const px = w.fit(oneLine, display, 0, f.sw * 0.8, smallPx, f.sw * 0.022);
+        top.push(w.text('support', 'support', 'Support acts', oneLine, display, px, y, { ...center }));
+        y += px * 1.3;
+      } else {
+        // Long lineups stack: label, then each act with its city smaller in a lighter font.
+        top.push(w.text('supportLabel', 'meta', 'Support label', label, display, smallPx * 0.85, y, { ...center }));
+        y += smallPx * 1.25;
+        const block = actLines(ctx, w, show.support, display, y, { targetW: f.sw * 0.7, maxPx: smallPx * 1.15, minPx: f.sw * 0.022, align: 'center', fill: style.fg, lineHeight: 1.3 });
+        top.push(...block.elements);
+        y += block.height;
+      }
     }
-    if (subParts.length) {
-      const v = subParts.join('\n');
-      const px = w.fit(v, display, 0, f.sw * 0.8, f.sw * 0.034, f.sw * 0.022);
-      top.push(w.text('support', 'support', 'Support acts', v, display, px, y, { ...center, lineHeight: 1.3, italic: false }));
-      y += px * 1.3 * w.lines(v, display, px) + f.gap;
-    }
-    y += f.gap;
+    y += f.gap * 2;
 
     // --- Bottom (stacked upwards) ---------------------------------------------------------
     const logos = logoStrip(ctx, f.sy + f.sh);

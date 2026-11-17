@@ -34,9 +34,9 @@ Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, a
 
 | Axis | Values | How it's chosen (`pickStyle`) |
 |---|---|---|
-| Template | poster, house, editorial | Round-robin across the batch (random start) so every batch mixes them |
+| Template | poster, house, editorial, lineup, night | Round-robin across the templates that **apply** to the show (`template.applies`: lineup needs support acts, night needs an event name), random start |
 | Photo | any pool photo | **Weighted fair share** per template: `photoWeight` (blur penalty, blown-highlight penalty, fit to `template.photoAspect`) ÷ (times used + 1). In pools of 6+, photos below 45% of the template's best are skipped |
-| Treatment | colour / B&W / duotone | Weighted per template (`template.treatments`); **no B&W for very dark photos** (mean brightness < 0.2) |
+| Treatment | colour / B&W / duotone | Weighted per template (`template.treatments`); **very dark photos (mean brightness < 0.2) always keep their colours** (B&W and duotone turn them near-black) |
 | Duotone inks | from the photo's dominant colour, or a classic pair | 50/50; classic pairs: red, green, blue, yellow, purple, newsprint |
 | Background | — | Poster: black behind the photo. House: a shade of a photo colour. Editorial: paper white/cream or a very light photo tint |
 | Text colour | black or white | House/editorial: best contrast against the background (`textOn`). Poster: from the photo's brightness, top and bottom block separately |

@@ -39,12 +39,14 @@ Shared fixtures are in `__tests__/helpers.ts`, with a fake `measure` (0.55 em pe
 |---|---|
 | `npm run test:e2e` | Main workflow on the web build with the fixtures in `tests/e2e/fixtures/`: dialog, 24 flyers, band logo, star/reject, more like this, edit round trip, show edit, export, save, reopen |
 | `npm run test:e2e:braille` | The real BRAILLE show from `reference/test-shows/braille/` (skipped if absent). Spanish (`--lang=es-MX`). Writes the 24 flyers to `…/output/` for visual review |
+| `npm run test:e2e:braille-open` | Opens `output/braille.flyer` and opens card 8 in the editor (the "edit it myself" path) |
 | `npm run test:e2e:desktop` | The release exe with real system fonts (build it first) |
 
 - `run.mjs` builds the app, starts `vite preview` on :4173, runs the test and kills the server tree.
 - The app exposes `window.__flyer = { useProject, useDoc, actions, renderPng }` (`src/main.tsx`) so tests can read state and render PNGs.
 - Downloads are intercepted (`URL.createObjectURL`, `HTMLAnchorElement.prototype.click`).
 - Use **real mouse clicks** (`page.click`), not DOM `.click()`. That's how the overlapping-cards layout bug was caught.
+- **Test shows are reproducible:** the BRAILLE test pins `window.__flyerSeed`, so `output/NN-*.png` always match card NN of `output/braille.flyer`. It only replaces its own files in `output/`. The user's exports saved there are safe.
 - **Adding a test show:** put files in `reference/test-shows/<band>/source/`, copy `braille.e2e.mjs`, and add an npm script.
 
 **Testing the real desktop exe:**

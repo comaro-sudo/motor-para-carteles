@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildFlyer, planRecipes, showForDensity, type BuildEnv } from '../generator';
 import { TEMPLATES } from '../templates';
 import type { FlyerDoc, Recipe, Style, TextElement } from '../types';
-import { fixture, fullInfo, measure, pairs } from './helpers';
+import { act, fixture, fullInfo, measure, pairs } from './helpers';
 
 const env = (locale = 'en-US'): BuildEnv => ({ presetId: 'ig-3x4', fontPairs: pairs, measure, locale });
 
@@ -34,7 +34,9 @@ describe('planRecipes', () => {
   it('spreads across every template and every photo', () => {
     const { assets, info } = fixture({}, 4);
     const r = planRecipes({ show: info, assets, fontPairs: pairs, count: 24, seed: 7, existing: [] });
-    expect(new Set(r.map((x) => x.templateId))).toEqual(new Set(TEMPLATES.map((t) => t.id)));
+    const fitting = TEMPLATES.filter((t) => !t.applies || t.applies(info)).map((t) => t.id);
+    expect(fitting).not.toContain('night'); // no event name
+    expect(new Set(r.map((x) => x.templateId))).toEqual(new Set(fitting));
     expect(new Set(r.map((x) => x.photoId)).size).toBe(4);
   });
 
@@ -167,7 +169,7 @@ describe('band logo', () => {
       expect(head.assetId).toBe('logo1');
       expect(head.crop).toEqual({ x: 0, y: 0.35, w: 1, h: 0.3 });
       expect(head.aspect).toBeCloseTo(0.3, 5); // trimmed box, not the square file
-      expect(head.tint).toEqual({ color: t.id === 'poster' || t.id === 'house' ? '#ffffff' : '#ffffff', key: 'light' });
+      expect(head.tint?.key).toBe('light');
     });
   }
 
@@ -181,5 +183,70 @@ describe('band logo', () => {
     const n = r.filter((x) => x.style.useLogo).length;
     expect(n).toBeGreaterThan(12);
     expect(n).toBeLessThan(24);
+  });
+});
+
+describe('template applicability', () => {
+  const { assets, info, photos } = fixture();
+  it('themed night only with an event name; lineup only with support acts', () => {
+    const plan = (show: typeof info) => new Set(planRecipes({ show, assets, fontPairs: pairs, count: 30, seed: 3, existing: [] }).map((r) => r.templateId));
+    expect(plan({ ...info, eventName: 'Emo Nite' }).has('night')).toBe(true);
+    expect(plan(info).has('night')).toBe(false);
+    expect(plan({ ...info, support: [] }).has('lineup')).toBe(false);
+    expect(plan(info).has('lineup')).toBe(true);
+  });
+
+  it('lineup puts every act on its own stretched line', () => {
+    const d = buildFlyer({ templateId: 'lineup', photoId: photos[0].id, seed: 1, style: style({ fg: '#ffffff', accent: '#ff3355' }) }, info, assets, env());
+    const lines = d.elements.filter((e): e is TextElement => e.type === 'text' && (e.bind === 'headliner' || !!e.bind?.startsWith('support:')));
+    expect(lines.map((l) => l.text)).toEqual(['NIGHT STATIC', 'GLASS TEETH', 'LOW ORBIT']);
+    for (const l of lines) expect(l.stretch).toBeGreaterThan(0);
+    expect(lines[1].fill).not.toBe(lines[0].fill); // alternating colours
+    expect(lines[0].fontSize).toBeGreaterThan(lines[1].fontSize * 0.9);
+  });
+
+  it('night makes the event name the headline and lists the band below', () => {
+    const d = buildFlyer({ templateId: 'night', photoId: photos[0].id, seed: 1, style: style() }, { ...info, eventName: 'Braille y amigos' }, assets, env('es-MX'));
+    expect(textOf(d, 'eventName')?.replace(/\n/g, ' ')).toBe('BRAILLE Y AMIGOS');
+    expect(textOf(d, 'headliner')).toBe('Night Static');
+    const photo = d.elements.find((e) => e.bind === 'mainPhoto');
+    expect(Math.abs(photo?.rotation ?? 0)).toBeLessThanOrEqual(3);
+  });
+});
+
+
+describe('support act cities (from the user\'s BRAILLE v3 edit)', () => {
+  const { assets, info, photos } = fixture();
+  const show = { ...info, support: [act('213 Quintas'), act('Imperio', 'Monclova'), act('Funeral Hymn', 'Altamira')] };
+  const withNote = pairs.map((p) => ({ ...p, note: { family: 'Segoe UI', weight: 400 } }));
+  const d = buildFlyer({ templateId: 'poster', photoId: photos[0].id, seed: 1, style: style() }, show, assets, { ...env(), fontPairs: withNote });
+  const el = (b: string) => d.elements.find((e) => e.bind === b) as TextElement;
+
+  it('one layer per act name, one per city', () => {
+    expect([el('support:0').text, el('support:1').text, el('support:2').text]).toEqual(['213 Quintas', 'Imperio', 'Funeral Hymn']);
+    expect(el('origin:0')).toBeUndefined(); // no city → name only
+    expect(el('origin:1').text).toBe('(monclova)');
+    expect(el('origin:2').text).toBe('(altamira)');
+  });
+
+  it('city is smaller, in the lighter note font, on the same baseline, right after the name', () => {
+    const name = el('support:1');
+    const city = el('origin:1');
+    expect(city.fontFamily).toBe('Segoe UI');
+    expect(city.fontSize / name.fontSize).toBeCloseTo(0.48, 2);
+    const H = d.artboard.height;
+    const W = d.artboard.width;
+    const baseline = (t: TextElement) => t.y * H + t.fontSize * W * 0.75;
+    expect(baseline(city)).toBeCloseTo(baseline(name), 0);
+    expect(city.x).toBeGreaterThan(name.x + name.w * 0.9);
+  });
+
+  it('each name + city pair is centred together', () => {
+    const W = d.artboard.width;
+    const name = el('support:1');
+    const city = el('origin:1');
+    const left = name.x * W;
+    const right = (city.x + city.w / 1.1) * W;
+    expect((left + right) / 2).toBeCloseTo(W / 2, -1);
   });
 });

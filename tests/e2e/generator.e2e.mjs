@@ -38,7 +38,7 @@ export default async function () {
   await page.waitForFunction(() => document.querySelectorAll('.card img').length === 24, { timeout: 120000 });
   check('24 flyers with thumbnails', true, `${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
   const labels = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
-  check('all 3 templates in the batch', new Set(labels).size === 3, JSON.stringify([...new Set(labels)]));
+  check('every applicable template in the batch (4: no event name → no themed night)', new Set(labels).size === 4, JSON.stringify([...new Set(labels)]));
   const v = await state(() => window.__flyer.useProject.getState().variants);
   check('band logo used on most flyers', v.filter((x) => x.recipe.style.useLogo).length > 12);
   const logoAsset = await state(() => {

@@ -12,6 +12,7 @@
 import {
   addressText,
   headlineOf,
+  STACK_MAX,
   supportText,
   ticketsText,
   venueText,
@@ -19,7 +20,7 @@ import {
 } from '../showLayout';
 import { regionLuma, textColorForLuma, treatedLuma } from '../photoMetrics';
 import type { FlyerElement, TextElement } from '../types';
-import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
+import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
 const TRACK = 0.12; // em, fine print
 
@@ -125,12 +126,21 @@ export const posterTemplate: Template = {
       bottom.push(w.text('date', 'meta', 'Date', date, meta, px, cursor, bottomMeta));
       cursor -= f.gap * 2;
     }
+    const listed = show.support.filter((a) => a.name.trim());
     const sup = supportText(show.support);
-    if (sup) {
+    if (listed.length && listed.length <= STACK_MAX) {
+      // One act per line: band name, plus its city smaller in a lighter font.
+      const block = actLines(ctx, w, listed, display, 0, { targetW: f.sw * 0.8, maxPx: headPx * 0.45, minPx: f.sw * 0.04, align: style.align, fill: bottomFg, shadow: bottomDark });
+      cursor -= block.height;
+      for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
+      cursor -= f.gap * 0.5;
+    } else if (sup) {
       const px = w.fit(sup, display, 0, f.sw * 0.8, headPx * 0.45, f.sw * 0.04);
       cursor -= px * w.lines(sup, display, px);
       bottom.push(w.text('support', 'support', 'Support acts', sup, display, px, cursor, { shadow: bottomDark, fill: bottomFg }));
       cursor -= f.gap * 0.5;
+    }
+    if (listed.length) {
       if (show.supportLabel.trim()) {
         const lpx = f.sw * 0.028;
         cursor -= lpx;

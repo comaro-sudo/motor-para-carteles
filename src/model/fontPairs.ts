@@ -14,6 +14,8 @@ export interface FontRef {
 export interface LayoutFonts {
   display: FontRef;
   meta: FontRef;
+  /** Light secondary face for asides like a band's city: "Imperio (monclova)". Falls back to meta. */
+  note?: FontRef;
 }
 
 export interface FontPair extends LayoutFonts {
@@ -64,6 +66,9 @@ export function resolveFontPairs(families: AvailableFamily[]): FontPair[] {
       meta: { family: m.name, weight: nearest(m.weights, s.metaWeight) },
     });
   }
+  // One light sans for asides, shared by every pair.
+  const note = pick(['Segoe UI', 'Calibri', 'Helvetica Neue', 'Helvetica', 'Arial']);
+  if (note) for (const p of out) p.note = { family: note.name, weight: nearest(note.weights, 400) };
   if (!out.length) {
     out.push({ id: 'fallback', kind: 'heavy', display: { family: 'Arial', weight: 700 }, meta: { family: 'Arial', weight: 400 } });
   }

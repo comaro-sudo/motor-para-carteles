@@ -60,11 +60,11 @@ describe('photo ranking', () => {
     expect(photoWeight(a, [a, b], 1.33)).toBeCloseTo(photoWeight(b, [a, b], 1.33));
   });
 
-  it('very dark photos never get the B&W treatment', () => {
+  it('very dark photos keep their colours (no B&W, no duotone)', () => {
     const d = photo('dark', 0.02, 900, 1200, 0, 0.08);
     const show = { ...emptyShow(), headliner: 'X', date: '2027-01-16', venue: 'V', photoIds: [d.id] };
     const r = planRecipes({ show, assets: { [d.id]: d }, fontPairs: pairs, count: 30, seed: 4, existing: [] });
-    expect(r.some((x) => x.style.treatment === 'bw')).toBe(false);
+    expect(r.every((x) => x.style.treatment === 'color')).toBe(true);
   });
 
   it('planner gives strong photos more flyers and drops weak ones in big pools', () => {

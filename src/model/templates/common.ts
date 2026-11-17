@@ -6,6 +6,7 @@ import { makeImage, makeText } from '../doc';
 import type { FontKind, FontRef, LayoutFonts } from '../fontPairs';
 import { copyFor, type Copy, type Measure } from '../showLayout';
 import type {
+  Act,
   Artboard,
   Asset,
   Binding,
@@ -45,6 +46,8 @@ export interface Template {
   placements: Placement[];
   /** Typical photo frame shape (h/w) on a 3:4 flyer; used to rank photos for this template. */
   photoAspect: number;
+  /** Whether this layout suits the show (e.g. needs an event name or several bands). Default: always. */
+  applies?: (show: ShowInfo) => boolean;
   /** Treatments with relative weights. */
   treatments: Partial<Record<Treatment, number>>;
   build(ctx: BuildCtx): TemplateResult;
@@ -260,4 +263,99 @@ export function logoHeadline(
     tint: { color, key: keyOf(logo) },
   });
   return { el, h: w * aspect };
+}
+
+// --- Stretched lines -------------------------------------------------------------------------
+
+export const MIN_STRETCH = 0.5;
+export const MAX_STRETCH = 2.0;
+
+/**
+ * Font size + horizontal stretch so `text` spans exactly `targetW` px:
+ * keeps `px` when the stretch stays within [MIN, MAX]; otherwise shrinks the font.
+ */
+export function fitStretch(w: Writer, text: string, font: FontRef, px: number, targetW: number): { px: number; stretch: number } {
+  const natural = w.widest(text, font) * px;
+  if (natural <= 0) return { px, stretch: 1 };
+  let stretch = targetW / natural;
+  if (stretch < MIN_STRETCH) {
+    px *= stretch / MIN_STRETCH;
+    stretch = MIN_STRETCH;
+  }
+  return { px, stretch: Math.min(MAX_STRETCH, stretch) * 0.99 };
+}
+
+/** Splits a name into two lines of similar length at a space. */
+export function balanceLines(text: string): string {
+  const words = text.split(/\s+/);
+  if (words.length < 2) return text;
+  let best = text;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
+    const d = Math.abs(a.length - b.length);
+    if (d < bestDiff) {
+      bestDiff = d;
+      best = `${a}\n${b}`;
+    }
+  }
+  return best;
+}
+
+// --- Support acts with their city -------------------------------------------------------------
+
+/** City size relative to the band name (from the user's own BRAILLE edit, "Imperio (monclova)"). */
+export const ORIGIN_SCALE = 0.48;
+
+const originText = (a: Act) => (a.origin.trim() ? `(${a.origin.trim().toLowerCase()})` : '');
+
+/**
+ * Support acts stacked one per line. Each act is its band name in `font` plus,
+ * when it has one, its city in the light note font at ~half size, on the same
+ * baseline, the pair centred together. Font size fits the widest pair into
+ * `targetW`, clamped to [minPx, maxPx].
+ */
+export function actLines(
+  ctx: BuildCtx,
+  w: Writer,
+  acts: Act[],
+  font: FontRef,
+  y: number,
+  o: { targetW: number; maxPx: number; minPx: number; align: 'left' | 'center'; fill: string; shadow?: boolean; lineHeight?: number },
+): { elements: TextElement[]; height: number; px: number } {
+  const { f } = w;
+  const note = ctx.fonts.note ?? ctx.fonts.meta;
+  const list = acts.filter((a) => a.name.trim());
+  if (!list.length) return { elements: [], height: 0, px: 0 };
+  const m = (t: string, fr: FontRef) => ctx.measure(t, fr.family, fr.weight, false);
+  // Width of each pair at 1px: name + gap + city at ORIGIN_SCALE.
+  const unit = list.map((a) => {
+    const o2 = originText(a);
+    return m(a.name.trim(), font) + (o2 ? 0.25 + m(o2, note) * ORIGIN_SCALE * 1.3 : 0); // ×1.3: room for the minimum size
+  });
+  const px = Math.max(o.minPx, Math.min(o.maxPx, o.targetW / Math.max(...unit)));
+  const lh = o.lineHeight ?? 1.02;
+  const elements: TextElement[] = [];
+  list.forEach((a, i) => {
+    const name = a.name.trim();
+    const city = originText(a);
+    const nameW = m(name, font) * px;
+    // Half size, but never below a readable minimum (small layouts would make it microscopic).
+    const opx = Math.min(px * 0.8, Math.max(px * ORIGIN_SCALE, f.sw * 0.021));
+    const cityW = city ? m(city, note) * opx : 0;
+    const gap = city ? px * 0.25 : 0;
+    const total = nameW + gap + cityW;
+    const x0 = o.align === 'center' ? f.sx + (f.sw - total) / 2 : f.sx;
+    const ly = y + i * px * lh;
+    const common = { align: 'left' as const, shadow: o.shadow, fill: o.fill };
+    elements.push(w.text(`support:${i}`, 'support', `Support ${i + 1}`, name, font, px, ly, { ...common, x: x0 / f.W, w: (nameW * 1.04) / f.W }));
+    if (city) {
+      // Same baseline: shift the smaller text down by the difference in cap height (~0.75 em).
+      elements.push(
+        w.text(`origin:${i}`, 'meta', `Support ${i + 1} city`, city, note, opx, ly + (px - opx) * 0.75, { ...common, x: (x0 + nameW + gap) / f.W, w: (cityW * 1.1) / f.W }),
+      );
+    }
+  });
+  return { elements, height: list.length * px * lh, px };
 }

@@ -18,6 +18,9 @@ import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
 import { measureText } from './measure';
 
 export const BATCH_SIZE = 24;
+
+/** Seed for a new batch. Tests can pin it (window.__flyerSeed) so a run is reproducible. */
+const newSeed = () => (globalThis as { __flyerSeed?: number }).__flyerSeed ?? Date.now() % 2 ** 31;
 export const MORE_SIZE = 12;
 export const SIMILAR_SIZE = 8;
 
@@ -47,7 +50,7 @@ async function buildEnv(): Promise<BuildEnv> {
     families.map((f) => ({ name: f.name, weights: f.faces.length ? familyWeights(families, f.name) : [] })),
   );
   // Make sure every family the generator may use is loaded before measuring text.
-  await Promise.all(fontPairs.flatMap((p) => [ensureFamily(p.display.family), ensureFamily(p.meta.family)]));
+  await Promise.all(fontPairs.flatMap((p) => [ensureFamily(p.display.family), ensureFamily(p.meta.family), ...(p.note ? [ensureFamily(p.note.family)] : [])]));
   await document.fonts.ready;
   return { presetId: useProject.getState().presetId, fontPairs, measure: measureText, locale: navigator.language };
 }
@@ -133,7 +136,7 @@ export const actions = {
         busy(`Generating ${BATCH_SIZE} flyers…`);
         useProject.setState({ view: 'gallery', editingId: null, thumbs: {}, variants: useProject.getState().variants.filter((v) => v.edited) });
         const env = await buildEnv();
-        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: Date.now() % 2 ** 31, existing: [] });
+        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [] });
         await addGenerated(recipes);
         notify(`Generated ${recipes.length} flyers`);
       } else {
@@ -158,7 +161,7 @@ export const actions = {
       busy(`Generating ${MORE_SIZE} more…`);
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
-      const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: Date.now() % 2 ** 31, existing });
+      const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: newSeed(), existing });
       await addGenerated(recipes);
     }),
 
@@ -172,7 +175,7 @@ export const actions = {
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
       const half = SIMILAR_SIZE / 2;
-      const seed = Date.now() % 2 ** 31;
+      const seed = newSeed();
       const a = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed, existing, lock: { templateId: src.recipe.templateId, photoId: src.recipe.photoId } });
       const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId } });
       await addGenerated([...a, ...b], id);

@@ -38,7 +38,9 @@ export type Binding =
   | 'address' // address, city, state
   | 'tickets' // ticket platform + prices
   | `photo:${number}`
-  | `logo:${number}`;
+  | `logo:${number}`
+  | `support:${number}` // one act per line
+  | `origin:${number}`; // that act's city, set smaller in a lighter font
 
 interface BaseElement {
   id: string;

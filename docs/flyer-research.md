@@ -117,6 +117,17 @@ Patterns:
 4. The fine print (address, tickets, URL, logos) sits in the bottom ~10%.
 5. Presenter credits are small and sit at the very top.
 
+## 7b. Learned from the user's own edits
+
+The user edits generated flyers in the app, and those edits are the most direct design feedback. They're kept in `reference/test-shows/<band>/` (e.g. `braille/user-v3.png`).
+
+| Edit (BRAILLE v3, 2026-11-16) | Rule now in the engine |
+|---|---|
+| **The support act's city** is set apart from the name: a **lighter, regular-weight sans** next to the heavy condensed name, at **about half the size**, **lowercase in parentheses**, **on the same baseline**, and the name + city pair **centred together**: `Imperio (monclova)`. A band without a city is just its name. | `actLines()` in `templates/common.ts`: one layer per name (`support:N`) and one per city (`origin:N`) in the pair's `note` font (Segoe UI → Calibri → Arial) at 0.48× (never below 2.1% of the width), baseline-aligned, centred as a unit. Used by poster and editorial (stacked lineups). |
+| Logo removed, only the event name kept on top | Not a rule (one example). Variants already include typed-name and event-name-only headlines; watch for more edits like this. |
+| B&W photo | Already a treatment. |
+| Lineup reordered (213 Quintas first) and data corrected ("Imperio", Funeral Hymn from **Altamira**) | Data, not design: the BRAILLE test show uses the corrected lineup. |
+
 ## 8. What this means for the engine
 
 > **Main workflow (decided 2026-11-15):** the user enters the event info once and drops in many photos of the main band, and the engine generates **a batch of different flyers** to choose from. The archetypes in §2 are the generator's **templates**. The treatments in §6 and the type looks in §5 are its **style axes**. See `plan.md` → "Main workflow".

@@ -64,6 +64,6 @@ export function photoWeight(photo: Asset, pool: Asset[], frameAspect: number): n
   // Blown highlights hurt; crushed blacks are normal on stage.
   const exposure = 1 - Math.min(0.6, Math.max(0, (q?.blown ?? 0) - 0.05) * 2);
   const ratio = Math.min(photo.aspect, frameAspect) / Math.max(photo.aspect, frameAspect);
-  const fit = 0.35 + 0.65 * ratio;
+  const fit = 0.6 + 0.4 * ratio; // frame shape matters, but cropping a good photo beats a bad one that fits
   return (0.35 + 0.65 * s) * exposure * fit;
 }

@@ -5,7 +5,7 @@
  * planRecipes()  chooses template × photo × style for N new variants
  * buildFlyer()   turns one recipe into a FlyerDoc
  */
-import { shade, textOn, hexToHsl } from './color';
+import { contrast, shade, textOn, hexToHsl } from './color';
 import { findPair, type FontPair } from './fontPairs';
 import { photoWeight } from './photoMetrics';
 import { artboardFromPreset } from './presets';
@@ -67,11 +67,21 @@ function photoColors(photo: Asset | undefined): string[] {
   return pal.length ? pal : FALLBACK_COLORS;
 }
 
+/** A vivid version of `base` that reads on `bg` (contrast ≥ 3.5), else the text colour. */
+function readableAccent(base: string, bg: string, fg: string): string {
+  const darkBg = hexToHsl(bg).l < 0.5;
+  for (const l of darkBg ? [0.6, 0.7, 0.8] : [0.4, 0.3, 0.22]) {
+    const c = shade(base, l, 0.85);
+    if (contrast(c, bg) >= 3.5) return c;
+  }
+  return fg;
+}
+
 /** Picks the visual style for one variant. */
 export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false): Style {
-  // Very dark photos turn into near-black flyers in B&W: give them colour or duotone instead.
+  // Very dark photos turn near-black in B&W or duotone (dark ink): keep their own colours.
   const dark = (photo?.analysis?.quality?.mean ?? 0.3) < 0.2;
-  const weights = dark ? { ...template.treatments, bw: 0 } : template.treatments;
+  const weights = dark ? { color: 1 } : template.treatments;
   const treatment = pickWeighted(rng, Object.values(weights).some((w) => w) ? weights : { color: 1 });
   const placement = pickOne(rng, template.placements);
   const colors = photoColors(photo);
@@ -96,6 +106,15 @@ export function pickStyle(template: Template, photo: Asset | undefined, pairs: F
     bg = shade(base, pickOne(rng, [0.5, 0.6, 0.7, 0.8]), pickOne(rng, [0.45, 0.6, 0.75]));
     fg = textOn(bg);
     accent = fg;
+  } else if (template.id === 'lineup') {
+    // Dark stage or light paper, with a contrasting accent for every other line.
+    bg = rng() < 0.55 ? pickOne(rng, ['#0d0d0d', shade(base, 0.1, 0.5)]) : pickOne(rng, ['#f2ece0', shade(base, 0.88, 0.5)]);
+    fg = textOn(bg);
+    accent = readableAccent(base, bg, fg);
+  } else if (template.id === 'night') {
+    bg = shade(base, pickOne(rng, [0.08, 0.12, 0.16]), 0.6);
+    fg = '#ffffff';
+    accent = readableAccent(pickOne(rng, colors), bg, fg);
   } else {
     bg = rng() < 0.5 ? pickOne(rng, ['#f6f1e7', '#ffffff', '#efece6']) : shade(base, 0.93, 0.35);
     fg = '#1a1a1a';
@@ -118,7 +137,10 @@ const WEAK_PHOTO = 0.45;
  * to the frame shape), so strong photos get more flyers and weak ones few or none.
  */
 export function planRecipes(input: PlanInput): Recipe[] {
-  const templates = input.templates ?? TEMPLATES;
+  // Only layouts that suit this show (e.g. themed night needs an event name).
+  const all = input.templates ?? TEMPLATES;
+  const fitting = all.filter((t) => !t.applies || t.applies(input.show));
+  const templates = fitting.length ? fitting : all;
   const rng = rngFrom(input.seed);
   const photos = input.show.photoIds.filter((id) => input.assets[id]);
   const seen = new Set(input.existing.map(recipeKey));

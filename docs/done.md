@@ -146,3 +146,19 @@
 - [x] Very dark photos (mean brightness < 0.2) never get the B&W treatment (they turned into near-black flyers).
 - [x] Verified: `npm test` 49/49, `npm run test:e2e` PASS, BRAILLE re-run reviewed. The drummer clutter photo dropped from 3 flyers to 2, and the dark drum-kit shot now gets colour/duotone.
 
+## 2026-11-16 — Two more templates: typographic lineup + themed night
+- [x] Committed previous work (`5f3c7b9`).
+- [x] `lineup` (C): every act on its own stretched line, alternating colours, photo strip, heavy stretched date/venue. Applies when there are support acts.
+- [x] `night` (J): the event name as the stretched headline, tilted framed photo, band (or logo) + lineup below. Applies when there's an event name.
+- [x] Templates declare `applies(show)`; the generator only rotates through templates that fit the show.
+- [x] Shared helpers `fitStretch` and `balanceLines`; per-act binds `support:N`; `readableAccent` (accent colour with contrast ≥ 3.5).
+- [x] Photo ranking: frame-shape fit softened (0.6–1.0); very dark photos keep their colours (no B&W/duotone).
+- [x] Verified: `npm test` 62/62, BRAILLE re-run reviewed (5 layouts, the lineup and night ones read like real flyers).
+
+## 2026-11-16 — Editing a generated flyer + learning from the user's edit
+- [x] BRAILLE test uses a fixed seed and also saves `output/braille.flyer`, so `NN-*.png` = card NN when the project is opened in the app (File → Open). New test `npm run test:e2e:braille-open` opens it and opens card 8 in the editor.
+- [x] **Learned from the user's own edit (BRAILLE v3):** support acts are now name + city pairs. The city is in a lighter note font at about half size, lowercase in parentheses, on the same baseline, the pair centred (`actLines`, binds `support:N` / `origin:N`). Font pairs gained a `note` face. Documented in `flyer-research.md` §7b.
+- [x] BRAILLE test data corrected from the user's edit: 213 Quintas, Imperio (Monclova), Funeral Hymn (Altamira). The user's v3 is kept as `reference/test-shows/braille/user-v3.png`.
+- [x] **Fixed a data-loss risk:** the BRAILLE test used to empty `output/` before writing. Now it only replaces its own `NN-*.png` and `braille.flyer`. (A run before the fix may have deleted other user files saved in `output/`; v3 was copied first and restored.)
+- [x] Verified: `npm test` 65/65, BRAILLE re-run reviewed against the user's v3.
+

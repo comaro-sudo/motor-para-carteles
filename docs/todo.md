@@ -20,9 +20,9 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [x] ~~Background colour from the photo palette~~ (house + editorial use it). Next: let the user pick from the palette.
 - [ ] Rank variants (legibility, photo fit, diversity) so the best show first
 
-**2c. More templates** (from `flyer-research.md` §2)
-- [ ] C — typographic lineup (equal billing)
-- [ ] J — themed night (event name as the headline, "for fans of" list)
+**2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
+- [ ] Lineup strip still often picks the one wide photo (BRAILLE: the cluttered drummer shot). Needs subject detection, or a per-photo "don't use" toggle
+- [ ] J+ — "for fans of" artist lists / logo walls on themed nights
 - [ ] I — tour admat (finished artwork + date/venue block, tour date list)
 - [ ] B, D, E, G — illustration centerpiece, modular grid, portrait collage, promo badge
 

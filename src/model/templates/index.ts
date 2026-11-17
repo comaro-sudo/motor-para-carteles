@@ -1,10 +1,12 @@
 import type { Template } from './common';
 import { editorialTemplate } from './editorial';
 import { houseTemplate } from './house';
+import { lineupTemplate } from './lineup';
+import { nightTemplate } from './night';
 import { posterTemplate } from './poster';
 
 /** Every template the generator can use (see docs/templates.md). */
-export const TEMPLATES: Template[] = [posterTemplate, houseTemplate, editorialTemplate];
+export const TEMPLATES: Template[] = [posterTemplate, houseTemplate, editorialTemplate, lineupTemplate, nightTemplate];
 
 export const getTemplate = (id: string): Template | undefined => TEMPLATES.find((t) => t.id === id);
 
