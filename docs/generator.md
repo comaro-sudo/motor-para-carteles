@@ -54,7 +54,7 @@ Duplicates are avoided with a key of template + photo + treatment + font pair + 
 ## Legibility rules (current)
 
 - On import, each photo gets a 12×16 brightness grid (`analysis.grid`).
-- **White text always gets a very thin black outline** (~2.5% of the letter size, min ~1.2 px; `withSubtleOutline`) for contrast over photos (user request 2026-11-16). **Every other text gets an even thinner white outline** (~1.2%, min ~0.7 px).
+- **White text always gets a very thin black outline** (~2.5% of the letter size, min ~1.2 px; `withSubtleOutline`) for contrast over photos (user request 2026-11-16). **Every other text gets an even thinner white outline** (~0.6%, min ~0.4 px).
 - **Faces are never covered** (plan P4, `model/faceLayout.ts`): the poster tries layouts in order of least change (zoom/move the crop, move the whole top block above the lineup, shrink the headline/logo) and keeps the first one where no text or logo box touches a face. If none is clean, the least-covering one is kept and the gallery marks it "⚠ covers a face".
 - Poster: `regionLuma(analysis, crop, region)` measures the **visible, cropped** area behind the top block (3–32% of the height) and the bottom block (60–97%). `treatedLuma` applies the treatment (duotone inks), and `textColorForLuma` picks black or white. White text gets a soft drop shadow. The same colour tints the band logo.
 - House/editorial: text sits on a solid colour, and `textOn()` picks black or white by WCAG contrast.

@@ -9,6 +9,7 @@ import type { Crop } from '../model/types';
 const W = 320;
 const H = 240;
 const MIN_SCORE = 0.75;
+const RETRY_SCORE = 0.8;
 const NMS_IOU = 0.3;
 
 let session: Promise<InferenceSession | null> | null = null;
@@ -45,6 +46,54 @@ const iou = (a: Crop, b: Crop) => {
  * Returns [] when nothing is found or the detector can't load (crops then fall back to the old rule).
  */
 export async function detectFaces(src: CanvasImageSource, w: number, h: number): Promise<Crop[]> {
+  // Two downscales see different faces (the direct one keeps small sharp faces, the stepped one
+  // dim ones), so both run and their faces are merged.
+  let found = [...(await detectPass(src, w, h, { stepped: false, stretch: false, minScore: MIN_SCORE })), ...(await detectPass(src, w, h, { stepped: true, stretch: false, minScore: MIN_SCORE }))];
+  // Nothing found: try again on a grayscale, contrast-stretched copy (dark stage photos with
+  // coloured light, e.g. BRAILLE's magenta-lit singer). Stricter score, since it is a retry.
+  if (!found.length) found = await detectPass(src, w, h, { stepped: true, stretch: true, minScore: RETRY_SCORE });
+  // Non-maximum suppression.
+  found.sort((a, b) => b.score - a.score);
+  const keep: Crop[] = [];
+  for (const f of found) if (keep.every((k) => iou(k, f.box) < NMS_IOU)) keep.push(f.box);
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return keep
+    .sort((a, b) => b.w * b.h - a.w * a.h)
+    .slice(0, 12)
+    .map((b) => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) }));
+}
+
+interface Pass {
+  /** Halve the image step by step before the final draw (a CPU canvas aliases big downscales and hides dim faces). */
+  stepped: boolean;
+  /** Grayscale + contrast stretch (see stretchLevels). */
+  stretch: boolean;
+  minScore: number;
+}
+
+/** Grayscale, stretched to the 1st–99.5th percentile, gamma 0.7 (lifts dark faces). In place. */
+function stretchLevels(px: Uint8ClampedArray) {
+  const n = px.length / 4;
+  const hist = new Uint32Array(256);
+  const g = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    g[i] = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]);
+    hist[g[i]]++;
+  }
+  const pct = (p: number) => {
+    let acc = 0;
+    for (let v = 0; v < 256; v++) if ((acc += hist[v]) >= n * p) return v;
+    return 255;
+  };
+  const lo = pct(0.01);
+  const span = Math.max(1, pct(0.995) - lo);
+  for (let i = 0; i < n; i++) {
+    const v = Math.round(Math.pow(Math.min(1, Math.max(0, (g[i] - lo) / span)), 0.7) * 255);
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+  }
+}
+
+async function detectPass(src: CanvasImageSource, w: number, h: number, pass: Pass): Promise<{ box: Crop; score: number }[]> {
   const s = await getSession();
   if (!s || !ortModule) return [];
   // Letterbox into 320×240 so faces keep their shape.
@@ -55,10 +104,26 @@ export async function detectFaces(src: CanvasImageSource, w: number, h: number):
   const oy = (H - dh) / 2;
   const c = new OffscreenCanvas(W, H);
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  let img: CanvasImageSource = src;
+  let iw = w;
+  let ih = h;
+  while (pass.stepped && iw > dw * 2) {
+    const nw = Math.round(iw / 2);
+    const nh = Math.round(ih / 2);
+    const step = new OffscreenCanvas(nw, nh);
+    const sc = step.getContext('2d')!;
+    sc.imageSmoothingQuality = 'high';
+    sc.drawImage(img, 0, 0, iw, ih, 0, 0, nw, nh);
+    img = step;
+    iw = nw;
+    ih = nh;
+  }
+  if (pass.stepped) ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(src, 0, 0, w, h, ox, oy, dw, dh);
+  ctx.drawImage(img, 0, 0, iw, ih, ox, oy, dw, dh);
   const px = ctx.getImageData(0, 0, W, H).data;
+  if (pass.stretch) stretchLevels(px);
   const input = new Float32Array(3 * W * H);
   for (let i = 0; i < W * H; i++) {
     input[i] = (px[i * 4] - 127) / 128;
@@ -71,7 +136,7 @@ export async function detectFaces(src: CanvasImageSource, w: number, h: number):
   const found: { box: Crop; score: number }[] = [];
   for (let i = 0; i < scores.length / 2; i++) {
     const score = scores[i * 2 + 1];
-    if (score < MIN_SCORE) continue;
+    if (score < pass.minScore) continue;
     // Undo the letterbox → fractions of the original image.
     const x1 = (boxes[i * 4] * W - ox) / dw;
     const y1 = (boxes[i * 4 + 1] * H - oy) / dh;
@@ -80,13 +145,5 @@ export async function detectFaces(src: CanvasImageSource, w: number, h: number):
     const box = { x: Math.max(0, x1), y: Math.max(0, y1), w: Math.min(1, x2) - Math.max(0, x1), h: Math.min(1, y2) - Math.max(0, y1) };
     if (box.w > 0.005 && box.h > 0.005) found.push({ box, score });
   }
-  // Non-maximum suppression.
-  found.sort((a, b) => b.score - a.score);
-  const keep: Crop[] = [];
-  for (const f of found) if (keep.every((k) => iou(k, f.box) < NMS_IOU)) keep.push(f.box);
-  const r = (v: number) => Math.round(v * 1000) / 1000;
-  return keep
-    .sort((a, b) => b.w * b.h - a.w * a.h)
-    .slice(0, 12)
-    .map((b) => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) }));
+  return found;
 }

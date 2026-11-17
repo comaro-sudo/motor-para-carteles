@@ -239,9 +239,9 @@ export function writer(ctx: BuildCtx): Writer {
 /** Outline width for white text: ~2.5% of the letter size, at least ~1.2 px so small text gets one too. */
 export const SUBTLE_OUTLINE_EM = 0.025;
 const SUBTLE_OUTLINE_MIN_PX = 1.2;
-/** White outlines (on dark/coloured text) are even subtler (user, 2026-11-16): about half. */
-export const SUBTLE_WHITE_OUTLINE_EM = 0.012;
-const SUBTLE_WHITE_OUTLINE_MIN_PX = 0.7;
+/** White outlines (on dark/coloured text) are even subtler (user, 2026-11-16): about a quarter (made subtler again 2026-11-17). */
+export const SUBTLE_WHITE_OUTLINE_EM = 0.006;
+const SUBTLE_WHITE_OUTLINE_MIN_PX = 0.4;
 
 /**
  * Every text gets a very thin outline in the opposite tone, for separation from

@@ -21,23 +21,30 @@ export default async function () {
   await page.waitForSelector('[data-testid=missing-banner]', { timeout: 30000 });
   const missing = await ev(() => window.__flyer.useProject.getState().missing.length);
   check('missing photos are reported', missing === photos.length, `${missing} missing`);
+  // Grayscale pixels of flyer 0 (small), to compare before/after the relink.
+  const pixels = () =>
+    ev(async () => {
+      const { useProject, renderPng } = window.__flyer;
+      const bm = await createImageBitmap(await renderPng(useProject.getState().variants[0].doc));
+      const c = new OffscreenCanvas(90, 120);
+      const g = c.getContext('2d');
+      g.drawImage(bm, 0, 0, 90, 120);
+      const d = g.getImageData(0, 0, 90, 120).data;
+      const out = [];
+      for (let i = 0; i < d.length; i += 4) out.push((d[i] + d[i + 1] + d[i + 2]) / 3);
+      return out;
+    });
+  const without = await pixels();
 
   // Relink: pick the folder (the browser build uses a folder input).
   const [chooser] = await Promise.all([page.waitForFileChooser(), page.click('[data-testid=missing-banner] button')]);
   await chooser.accept([FIXTURES]); // a folder input takes the folder itself
   await page.waitForFunction(() => window.__flyer.useProject.getState().missing.length === 0 && !document.querySelector('[data-testid=missing-banner]'), { timeout: 60000 }).catch(async () => console.log('DEBUG', await ev(() => JSON.stringify({ missing: window.__flyer.useProject.getState().missing.length, busy: window.__flyer.useProject.getState().busy, toast: document.querySelector('.toast')?.textContent }))));
   check('relinked: nothing missing', (await ev(() => window.__flyer.useProject.getState().missing.length)) === 0);
-  const renders = await ev(async () => {
-    const { useProject, renderPng } = window.__flyer;
-    const b = await renderPng(useProject.getState().variants[0].doc);
-    const bm = await createImageBitmap(b);
-    const c = new OffscreenCanvas(bm.width, bm.height);
-    const g = c.getContext('2d');
-    g.drawImage(bm, 0, 0);
-    const d = g.getImageData(bm.width / 2, bm.height / 2, 1, 1).data;
-    return [...d.slice(0, 3)];
-  });
-  check('flyer renders its photo again', renders.some((v) => v > 20), JSON.stringify(renders));
+  // The photo is back if a real share of the flyer changed (one pixel can land on a black area of the photo).
+  const withPhoto = await pixels();
+  const changed = withPhoto.filter((v, i) => Math.abs(v - without[i]) > 8).length / withPhoto.length;
+  check('flyer renders its photo again', changed > 0.1, `${Math.round(changed * 100)}% of pixels changed`);
   check('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();
   return failed();
