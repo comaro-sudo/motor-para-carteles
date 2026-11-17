@@ -97,17 +97,23 @@ export async function fillShow(page, { photos = [], logos = [], bandLogo, acts =
 
 /** Renders every variant at full size inside the page and returns [{name, png: Buffer}]. */
 export async function renderAll(page) {
-  const out = await page.evaluate(async () => {
-    const { useProject, renderPng } = window.__flyer;
-    const res = [];
-    for (const v of useProject.getState().variants) {
+  // One call per flyer: big batches (190+) would exceed the protocol timeout in a single call.
+  const n = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const o = await page.evaluate(async (k) => {
+      const { useProject, renderPng } = window.__flyer;
+      const v = useProject.getState().variants[k];
       const buf = new Uint8Array(await (await renderPng(v.doc)).arrayBuffer());
       let s = '';
       for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       const r = v.recipe;
-      res.push({ name: r ? `${r.templateId}-${r.style.treatment}-${r.style.density}${r.style.useLogo ? '-logo' : ''}` : 'custom', photo: r?.photoId, data: btoa(s) });
-    }
-    return res;
-  });
-  return out.map((o) => ({ name: o.name, photo: o.photo, png: Buffer.from(o.data, 'base64') }));
+      const name = r
+        ? `${r.templateId}-${r.style.treatment}-${r.style.density}${r.style.hideBandName ? '-noband' : r.style.useLogo ? '-logo' : ''}`
+        : 'custom';
+      return { name, photo: r?.photoId, data: btoa(s) };
+    }, k);
+    out.push({ name: o.name, photo: o.photo, png: Buffer.from(o.data, 'base64') });
+  }
+  return out;
 }

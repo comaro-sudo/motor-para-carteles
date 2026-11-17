@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { actions } from '../lib/actions';
+import { faceOverlaps } from '../model/faceLayout';
 import type { Treatment, Variant } from '../model/types';
+import { measureText } from '../lib/measure';
 import { getTemplate } from '../model/templates';
 import { useProject, visibleVariants, type GalleryFilter } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
@@ -75,6 +77,7 @@ export function Gallery() {
   const setP = useProject((s) => s.set);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const autoVar = useProject((s) => s.autoVariations);
+  const missing = useProject((s) => s.missing);
 
   const list = visibleVariants(variants, filter);
   const starred = variants.filter((v) => v.starred && !v.rejected).length;
@@ -111,6 +114,14 @@ export function Gallery() {
       </div>
 
       {busy && <div className="busy">{busy}</div>}
+      {missing.length > 0 && !busy && (
+        <div className="missing-banner" data-testid="missing-banner">
+          {missing.length} photo{missing.length === 1 ? ' is' : 's are'} missing from this project.
+          <button className="primary" onClick={actions.relink}>
+            Relink… (pick the folder with the photos)
+          </button>
+        </div>
+      )}
 
       {variants.length === 0 && !busy ? (
         <div className="empty">
@@ -136,6 +147,12 @@ export function Gallery() {
                     {t?.name ?? 'Custom'}
                     {v.recipe && <em> · {treatmentLabel(v.recipe.style.treatment)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
                     {v.edited && <em className="edited"> · edited</em>}
+                    {faceOverlaps(v.doc, measureText).length > 0 && (
+                      <em className="covers-face" title="Text or the logo covers a face on this flyer" data-testid="covers-face">
+                        {' '}
+                        · ⚠ covers a face
+                      </em>
+                    )}
                   </span>
                   {v.recipe && (
                     <button className="icon" onClick={() => actions.moreLikeThis(v.id)} title="More like this" disabled={!!busy}>

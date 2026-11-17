@@ -42,6 +42,16 @@ export default async function () {
       }, fs.readFileSync(group).toString('base64'));
       check('face detection works in the desktop app', faces >= 2, `${faces} faces in the band photo`);
     }
+    // P1: a .flyer with embedded photos (saved by the web build / tests) must open WITH its photos in the desktop app.
+    const embedded = path.join(ROOT, 'reference/test-shows/braille/output/braille.flyer');
+    if (fs.existsSync(embedded)) {
+      const res = await page.evaluate(async (json) => {
+        await window.__flyer.openFromJson('braille.flyer', json);
+        const p = window.__flyer.useProject.getState();
+        return { missing: p.missing.length, assets: Object.keys(p.assets).length };
+      }, fs.readFileSync(embedded, 'utf8'));
+      check('embedded .flyer opens with all its photos (P1)', res.missing === 0 && res.assets > 0, JSON.stringify(res));
+    }
     check('no page errors', errors.length === 0, errors.join(' | '));
     await browser.disconnect();
   } finally {

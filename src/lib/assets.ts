@@ -63,8 +63,49 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
 
 export const isImageFile = (f: File) => f.type.startsWith('image/');
 
+/**
+ * Embedded image (data: URL) → Blob, decoded directly. Not via fetch(): the desktop
+ * app's Content Security Policy blocks fetching data: URLs, which made every embedded
+ * photo "missing" when a web-saved .flyer was opened (todo P1).
+ */
 export async function dataUrlToBlob(src: string): Promise<Blob> {
-  return (await fetch(src)).blob();
+  return decodeDataUrl(src);
+}
+
+export function decodeDataUrl(src: string): Blob {
+  const comma = src.indexOf(',');
+  if (!src.startsWith('data:') || comma < 0) throw new Error('Not a data: URL');
+  const meta = src.slice(5, comma);
+  const payload = src.slice(comma + 1);
+  const mime = meta.split(';')[0] || 'application/octet-stream';
+  if (meta.endsWith(';base64')) {
+    const bin = atob(payload);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+  return new Blob([decodeURIComponent(payload)], { type: mime });
+}
+
+/** Re-attaches pixels to an existing asset from a file (same id, same metadata), downscaled like an import. */
+export async function relinkAsset(id: string, file: Blob): Promise<void> {
+  let blob: Blob = file;
+  if (file.type !== 'image/svg+xml') {
+    const bmp = await createImageBitmap(file);
+    try {
+      const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+      if (scale < 1) {
+        const c = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
+        const ctx = c.getContext('2d')!;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bmp, 0, 0, c.width, c.height);
+        blob = await c.convertToBlob({ type: file.type === 'image/png' ? 'image/png' : 'image/jpeg', quality: 0.92 });
+      }
+    } finally {
+      bmp.close();
+    }
+  }
+  registerBlob(id, blob);
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {

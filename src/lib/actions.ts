@@ -7,12 +7,13 @@ import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
 import { autoVariations, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf } from '../model/showLayout';
 import type { Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
-import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, importImageFiles, registerBlob } from './assets';
+import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, importImageFiles, registerBlob, relinkAsset } from './assets';
 import * as backend from './backend';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
 import { measureText } from './measure';
@@ -137,11 +138,14 @@ export const actions = {
         useProject.setState({ view: 'gallery', editingId: null, thumbs: {}, variants: useProject.getState().variants.filter((v) => v.edited) });
         const env = await buildEnv();
         // First batch: every photo in every layout that fits the show.
-        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every' });
+        // When the event name already has the band's name ("BRAILLE y amigos"), also make every flyer without the band name.
+        const withoutBand = bandInEventName(show);
+        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand });
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
-        busy(`Rendering ${recipes.length} flyers (${show.photoIds.length} photos × ${layouts} layouts)…`);
+        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''}`;
+        busy(`Rendering ${recipes.length} flyers (${how})…`);
         await addGenerated(recipes);
-        notify(`Generated ${recipes.length} flyers: ${show.photoIds.length} photos × ${layouts} layouts`);
+        notify(`Generated ${recipes.length} flyers: ${how}`);
       } else {
         busy('Updating flyers…');
         await rebuildAll(await buildEnv());
@@ -255,30 +259,25 @@ export const actions = {
       if (!confirmDiscard()) return;
       const res = await backend.openProject();
       if (!res) return;
-      busy('Opening…');
-      const file = parseProject(res.json);
-      clearAssets();
-      const missing: string[] = [];
-      for (const a of Object.values(file.assets)) {
-        try {
-          if (a.src) registerBlob(a.id, await dataUrlToBlob(a.src));
-          else if (a.file && backend.inTauri) registerBlob(a.id, await backend.readProjectAsset(a.file, a.mime));
-          else missing.push(a.name);
-        } catch {
-          missing.push(a.name);
-        }
-      }
-      const assets = Object.fromEntries(Object.entries(file.assets).map(([id, a]) => [id, { ...a, src: undefined }]));
-      const variants: Variant[] = file.variants.map((v) => ({
-        id: v.id,
-        recipe: v.recipe,
-        starred: v.starred,
-        rejected: v.rejected,
-        edited: v.edited,
-        doc: { artboard: v.artboard, elements: v.elements, show: file.show, assets },
-      }));
-      useProject.setState({ ...initialProject(), presetId: file.presetId, show: file.show, assets, variants, fileName: res.name });
-      notify(missing.length ? `Opened ${res.name}, ${missing.length} image(s) missing` : `Opened ${res.name}`, missing.length ? 'error' : 'ok');
+      await openFromJson(res.name, res.json);
+    }),
+
+  /**
+   * Missing photos → pick the folder that has them. Files are matched to the
+   * missing images by name (then by shape when exactly one file fits) and re-attached.
+   */
+  relink: () =>
+    run('Relink', async () => {
+      const files = await backend.pickImageFolder();
+      if (!files) return;
+      const { missing, assets, variants } = useProject.getState();
+      busy(`Relinking ${missing.length} photos…`);
+      const { matched, still } = await relinkFromFiles(missing.map((id) => assets[id]).filter(Boolean), files);
+      useProject.setState({ missing: still });
+      notify(
+        still.length ? `Relinked ${matched} photo(s); ${still.length} still missing` : `Relinked ${matched} photo(s)`,
+        still.length ? 'error' : 'ok',
+      );
       await refreshThumbs(variants.map((v) => v.id));
     }),
 
@@ -350,6 +349,66 @@ export const actions = {
       }
     }),
 };
+
+/** Opens a project from its JSON (the file dialog is in `actions.open`; tests call this directly). */
+export async function openFromJson(name: string, json: string) {
+  busy('Opening…');
+  const file = parseProject(json);
+  clearAssets();
+  const missing: string[] = [];
+  for (const a of Object.values(file.assets)) {
+    try {
+      if (a.src) registerBlob(a.id, await dataUrlToBlob(a.src));
+      else if (a.file && backend.inTauri) registerBlob(a.id, await backend.readProjectAsset(a.file, a.mime));
+      else missing.push(a.id);
+    } catch {
+      missing.push(a.id);
+    }
+  }
+  const assets = Object.fromEntries(Object.entries(file.assets).map(([id, a]) => [id, { ...a, src: undefined }]));
+  const variants: Variant[] = file.variants.map((v) => ({
+    id: v.id,
+    recipe: v.recipe,
+    starred: v.starred,
+    rejected: v.rejected,
+    edited: v.edited,
+    doc: { artboard: v.artboard, elements: v.elements, show: file.show, assets },
+  }));
+  useProject.setState({ ...initialProject(), presetId: file.presetId, show: file.show, assets, variants, fileName: name, missing });
+  notify(missing.length ? `Opened ${name}: ${missing.length} photo(s) missing. Use Relink… to find them.` : `Opened ${name}`, missing.length ? 'error' : 'ok');
+  await refreshThumbs(variants.map((v) => v.id));
+}
+
+const baseName = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();
+
+/** Matches folder files to missing assets and re-attaches their pixels. */
+export async function relinkFromFiles(missing: Asset[], files: backend.FolderImage[]) {
+  const used = new Set<number>();
+  let matched = 0;
+  const still: string[] = [];
+  const byName = new Map(files.map((f, i) => [baseName(f.name), i]));
+  for (const a of missing) {
+    let i = byName.get(a.name.toLowerCase());
+    if (i === undefined || used.has(i)) {
+      // Renamed file: accept a unique file with the same shape (aspect within 1%).
+      const fits: number[] = [];
+      for (const [k, f] of files.entries()) {
+        if (used.has(k)) continue;
+        const dims = await f.dimensions();
+        if (dims && Math.abs(dims.h / dims.w - a.aspect) / a.aspect < 0.01) fits.push(k);
+      }
+      i = fits.length === 1 ? fits[0] : undefined;
+    }
+    if (i === undefined) {
+      still.push(a.id);
+      continue;
+    }
+    used.add(i);
+    await relinkAsset(a.id, await files[i].read());
+    matched++;
+  }
+  return { matched, still };
+}
 
 function exportBase(doc: FlyerDoc): string {
   const head = headlineOf(doc.show).text || useProject.getState().fileName?.replace(/\.flyer$/i, '') || 'flyer';

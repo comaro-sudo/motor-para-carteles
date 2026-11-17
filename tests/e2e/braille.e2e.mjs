@@ -45,7 +45,18 @@ export default async function () {
   await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
   const n = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
   const layouts = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.map((v) => v.recipe.templateId)).size);
-  check('every photo in every layout', n === photos.length * layouts, `${n} flyers = ${photos.length} photos × ${layouts} layouts`);
+  // "Braille y amigos" contains BRAILLE → every flyer also comes without the band name (plan P3).
+  const without = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.hideBandName).length);
+  check('every photo in every layout, with and without the band name', n === photos.length * layouts * 2 && without === n / 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2`);
+
+  // Plan P4: how many flyers still put text or the logo on a face (per layout).
+  const covering = await page.evaluate(() => {
+    const by = {};
+    for (const v of window.__flyer.useProject.getState().variants) if (window.__flyer.coversFace(v.doc)) by[v.recipe.templateId] = (by[v.recipe.templateId] ?? 0) + 1;
+    return by;
+  });
+  const coverCount = Object.values(covering).reduce((s, x) => s + x, 0);
+  check('flyers that still cover a face', true, `${coverCount} of ${n} ${JSON.stringify(covering)}`);
 
   const out = process.env.FLYER_SEED ? path.join(SHOW, 'output', `batch-${seed}`) : path.join(SHOW, 'output');
   fs.mkdirSync(out, { recursive: true });

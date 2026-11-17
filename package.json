@@ -15,7 +15,9 @@
     "test:e2e:braille-open": "node tests/e2e/run.mjs braille-open",
     "test:e2e:braille-variations": "node tests/e2e/run.mjs braille-variations",
     "predev": "node scripts/copy-ort.mjs",
-    "prebuild": "node scripts/copy-ort.mjs"
+    "prebuild": "node scripts/copy-ort.mjs",
+    "test:e2e:relink": "node tests/e2e/run.mjs relink",
+    "test:e2e:from-folder": "node tests/e2e/run.mjs from-folder"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

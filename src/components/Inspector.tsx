@@ -2,6 +2,9 @@ import { familyWeights, useFonts } from '../lib/fonts';
 import { PRESETS } from '../model/presets';
 import type { FlyerElement, ImageElement, Role, TextElement } from '../model/types';
 import { useDoc, useSelected } from '../store/docStore';
+import { useUi } from '../store/uiStore';
+import { faceOverlaps } from '../model/faceLayout';
+import { measureText } from '../lib/measure';
 import { ColorField, NumberField, Row } from './fields';
 import { FontPicker } from './FontPicker';
 
@@ -11,6 +14,8 @@ function ArtboardSection() {
   const ab = useDoc((s) => s.doc.artboard);
   const setPreset = useDoc((s) => s.setPreset);
   const updateArtboard = useDoc((s) => s.updateArtboard);
+  const showFaces = useUi((s) => s.showFaces);
+  const setShowFaces = useUi((s) => s.setShowFaces);
   return (
     <section>
       <h3>Artboard</h3>
@@ -33,8 +38,20 @@ function ArtboardSection() {
       <p className="hint">
         {ab.width}×{ab.height}px{ab.bleed > 0 ? ` incl. ${ab.bleed}px bleed (red line = trim)` : ''}. Cyan = safe area.
       </p>
+      <Row label="Faces">
+        <input type="checkbox" checked={showFaces} onChange={(e) => setShowFaces(e.target.checked)} data-testid="show-faces" />
+        <span className="hint" style={{ marginLeft: 6 }}>outline faces (green)</span>
+      </Row>
     </section>
   );
+}
+
+/** Not blocking: the user may want a layer over a face; just say so. */
+function FaceWarning({ id }: { id: string }) {
+  const doc = useDoc((s) => s.doc);
+  const hit = faceOverlaps(doc, measureText).find((o) => o.elementId === id);
+  if (!hit) return null;
+  return <p className="hint face-warning">⚠ This layer covers {Math.round(hit.share * 100)}% of a face.</p>;
 }
 
 function CommonSection({ el }: { el: FlyerElement }) {
@@ -44,6 +61,7 @@ function CommonSection({ el }: { el: FlyerElement }) {
   return (
     <section>
       <h3>{el.type === 'text' ? 'Text layer' : 'Image layer'}</h3>
+      <FaceWarning id={el.id} />
       {el.bind && (
         <p className="hint bound">
           Linked to show details ({el.bind.startsWith('photo:') ? 'additional photo' : el.bind}). Edit the content

@@ -270,9 +270,9 @@ describe("'every' mode: every photo in every layout", () => {
   });
 });
 
-describe('white text outline (user request 2026-11-16)', () => {
+describe('subtle text outlines (user requests 2026-11-16)', () => {
   const { assets, info, photos } = fixture();
-  it('white text gets a very thin black outline; dark text does not', () => {
+  it('white text gets a very thin black outline; black and coloured text a very thin white one', () => {
     const d = buildFlyer({ templateId: 'poster', photoId: photos[0].id, seed: 1, style: style({ fg: '#ffffff' }) }, info, assets, env());
     const texts = d.elements.filter((e): e is TextElement => e.type === 'text');
     for (const t of texts) {
@@ -283,7 +283,13 @@ describe('white text outline (user request 2026-11-16)', () => {
       }
     }
     const light = buildFlyer({ templateId: 'editorial', photoId: photos[0].id, seed: 1, style: style({ fg: '#1a1a1a', bg: '#ffffff' }) }, info, assets, env());
-    for (const t of light.elements.filter((e): e is TextElement => e.type === 'text' && e.fill === '#1a1a1a')) expect(t.strokeWidth).toBe(0);
+    const dark = light.elements.filter((e): e is TextElement => e.type === 'text');
+    expect(dark.length).toBeGreaterThan(3);
+    for (const t of dark) {
+      if (t.fill === '#ffffff') continue;
+      expect(t.stroke, `${t.bind} ${t.fill}`).toBe('#ffffff');
+      expect(t.strokeWidth * t.fontSize * light.artboard.width, t.bind).toBeLessThan(Math.max(3, t.fontSize * light.artboard.width * 0.05));
+    }
   });
 });
 

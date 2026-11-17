@@ -42,6 +42,8 @@ export interface PlanInput {
    * 'sample' (default) = `count` flyers spread over templates and photos, favouring strong photos.
    */
   mode?: 'every' | 'sample';
+  /** In 'every' mode: also make each flyer without the band name (when the event name already has it). */
+  alsoWithoutBandName?: boolean;
   templates?: Template[];
 }
 
@@ -175,7 +177,9 @@ export function planRecipes(input: PlanInput): Recipe[] {
     for (const photoId of photos) {
       for (const template of templates) {
         const seed = Math.floor(rng() * 2 ** 31);
-        every.push({ templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo) });
+        const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo) };
+        every.push(r);
+        if (input.alsoWithoutBandName) every.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
       }
     }
     return every;

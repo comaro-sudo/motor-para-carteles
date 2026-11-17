@@ -35,57 +35,13 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Venue presets (name, room, address, city, state): Nodriza Estudio, Paper Tiger
 - [ ] Date style presets (weekday/year on-off, separator, long/short month, ordinals, case)
 
-## Planned (user asked: plan only, no code yet)
-
-### P1. Opening a .flyer shows layouts but no photos
-**Diagnosis (confirmed 2026-11-16 in the desktop exe):** files saved by the web build / the test scripts (e.g. `reference/test-shows/braille/output/braille.flyer`) embed photos as `data:` URLs. On open, `actions.open()` turns each one into a Blob with `fetch(dataUrl)`, but the desktop app's Content Security Policy (`connect-src 'self' ipc: http://ipc.localhost`) blocks `fetch` of `data:` URLs → every embedded photo is reported missing → layouts without photos. (Projects saved *by the desktop app* use the `<name>.assets/` folder and a different code path.)
-- [ ] Decode embedded images without `fetch` (base64 → bytes → Blob in `lib/assets.ts`), so no CSP change is needed
-- [ ] When photos are missing, say so clearly ("19 photos missing") and offer **Relink…**: pick a folder, match files by name/size, re-attach
-- [ ] On desktop open of an embedded (web-saved) file, offer to convert it to the normal `<name>.assets/` layout on next save
-- [ ] Test: desktop e2e opens an embedded `.flyer` and a folder-based `.flyer` and checks every image has pixels (needs a test-only open-by-path command in debug builds, since native dialogs can't be automated)
-
-### P2. Dark text gets a very subtle white perimeter
-Mirror of the white-text rule (done): **any text that isn't white** (black, accent colours) gets a very thin **white** outline for separation from busy photos.
-- [ ] In `withSubtleOutline` (`templates/common.ts`): luminance ≥ 0.75 → black outline (today); otherwise → white outline. Same width rule (~2.5% of the letter size, min ~1.2 px); maybe a slightly lower opacity for coloured text so it doesn't look like a sticker
-- [ ] Check it on light solid backgrounds (house/editorial/lineup on paper): a white outline on white paper is invisible, so it is harmless there
-- [ ] Unit test (every non-white text has a white outline) + visual check on BRAILLE posters with black logo/text over bright walls
-
-### P3. New project from the .exe: event info + a folder of pictures
-When a new project starts in the desktop app (startup or **New**), the engine asks for the event information and **one folder** that holds everything, then generates.
-- [ ] **Folder picker** (native, Rust): imports every image in the folder (jpg/png/webp; optionally subfolders). No file-by-file uploads.
-- [ ] **Recognise the band logo** in the folder: a file named `logo.*` (also `*logo*`, e.g. `braille-logo.png`) becomes the **Band logo**, not a photo. Fallback heuristic: mostly flat background + a small content box (`analysis.background` / `content`); ask before using it.
-- [ ] **Read the event info** from a text file in the folder if there is one (e.g. `event info.txt`: date, venue, event name, "Nos acompañan:" list with `(city)`, price). Pre-fill the dialog and let the user confirm or fix it. Otherwise the dialog is filled by hand as today.
-- [ ] Skip files that are clearly not photos (screenshots with app UI → flag them; see `image-cleanup-plan.md`).
-- [ ] **If the main band's name is in the event name** (e.g. "BRAILLE y amigos" contains "BRAILLE"; case- and accent-insensitive), the first batch **also** makes every flyer **without the band name**: no logo and no typed name (`style.hideBandName`), since the event name already shows it. So BRAILLE: 19 photos × 5 layouts × {with band name, without} = 190 flyers. Otherwise only the normal set.
-- [ ] Remember the folder in the project, so **Relink…** (P1) and **Add new photos from the folder** can re-scan it later.
-- [ ] Tests: unit for the event-info parser, the logo-file rule and the name-in-event rule; desktop e2e with a test-only open-folder-by-path hook (native dialogs can't be automated).
-
-### P4. Face-aware text blocks: never cover a face with text or the logo
-Faces are already detected at import (`analysis.faces`) and crops aim for them. Next: **no text block and no band-logo image may sit on a face.** Seen on BRAILLE: the logo or the event name over the band members' heads on full-bleed posters.
-
-**Where it matters:** layouts where text sits **on** the photo: the photo poster (full bleed) today, and any future full-bleed layout. House, editorial, lineup and night put text outside the photo frame. The night layout's tilted frame only needs a check that nothing is drawn over it.
-
-**1. Know where the faces are on the flyer** (pure, `model/`)
-- [ ] `facesOnFlyer(photoElement, analysis.faces)`: map each face from photo fractions → crop → frame → artboard px (respecting crop, rotation, the "ignore tiny faces" rule). Add a small safety margin (e.g. +15% around each face, more above for hair).
-- [ ] Every template already knows each block's box (x, y, width, height = font size × lines × line height; logo = its trimmed frame). Collect them as `TextBox[]`.
-
-**2. Resolve overlaps, cheapest first** (keeps the design; first strategy that leaves zero overlap wins)
-- [ ] **a. Move the photo, not the text:** slide the crop window within what the photo allows so faces land in the free band between the top block and the bottom block (poster: ~32–60% of the height). Search crop offsets, minimise overlap area. Often enough on its own.
-- [ ] **b. Move the block:** headline/logo top ⇄ bottom, alignment left ⇄ right (faces on the right → text left), lineup block above or below the faces.
-- [ ] **c. Shrink the block:** smaller logo (lower max height), headline on two lines, tighter support block, until it ends above or below the faces.
-- [ ] **d. Choose differently:** if nothing fits, the generator picks another layout/crop for that photo in sampled batches. In the "every photo × every layout" batch it keeps the flyer but marks the card **"covers a face"**, so the user can reject it.
-- [ ] Faces that may be covered: none by default. Optionally allow overlap with tiny/background faces (< ~1% of the flyer area, e.g. a crowd or a poster on a wall).
-
-**3. Same rule for the band logo .png**
-- [ ] The logo is a block like any other: use its trimmed box (`analysis.content`), not the full square file.
-
-**4. Editor**
-- [ ] Optional **face guides**: faint outlines on the faces of the selected photo.
-- [ ] A warning badge on any layer the user moves onto a face (not blocking: their choice).
-
-**5. Tests**
-- [ ] Unit: faces placed under the default headline/logo/bottom block → after layout, no `TextBox` intersects any face box; random-face property test across all templates and crops; tiny-face exception.
-- [ ] Visual: BRAILLE group photos (faces high in the frame) on posters with logo, with typed name, and with no band name; contact sheet before/after.
+## Follow-ups from P1–P4 (done 2026-11-16, see done.md)
+- [ ] P1: on desktop open of an embedded (web-saved) `.flyer`, offer to convert it to the `<name>.assets/` layout on next save
+- [ ] P3: remember the source folder in the project, so **Relink…** and **Add new photos from the folder** can re-scan it later
+- [ ] P3: logo fallback heuristic (flat background + small content box) when no file is named `logo.*`; ask before using it
+- [ ] P4: BRAILLE still has 5 of 190 posters with a small (1–3%) overlap between the bottom block and a face; try alignment left ⇄ right and a tighter lineup block
+- [ ] P4: in sampled batches, pick another layout/crop for a photo when the poster can't clear its faces
+- [ ] P4: random-face property test across all templates and crops
 
 ## Phase 2+ — Editor features the templates need
 - [ ] House templates / brand kits: save a layout + fonts + colours + footer and reuse it per show

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions } from '../lib/actions';
-import { assetUrl, importImageFiles, useAssetUrls } from '../lib/assets';
+import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
+import { pickSourceFolder } from '../lib/backend';
+import { isLogoFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
 import type { Act, Asset, ShowInfo } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
@@ -135,6 +137,8 @@ export function ShowDialog() {
   const close = useUi((s) => s.closeShowDialog);
   const [form, setForm] = useState<Form | null>(null);
   const [touched, setTouched] = useState(false);
+  const [folderNote, setFolderNote] = useState<string | null>(null);
+  const [folderBusy, setFolderBusy] = useState(false);
 
   // Load the current show info whenever the dialog opens.
   useEffect(() => {
@@ -149,11 +153,55 @@ export function ShowDialog() {
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
     });
     setTouched(false);
+    setFolderNote(null);
   }, [mode]);
 
   if (!mode || !form) return null;
 
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+
+  /** One folder → photos, band logo (logo.*) and event info (.txt) pre-filled for the user to check. */
+  const fromFolder = async () => {
+    const src = await pickSourceFolder();
+    if (!src) return;
+    setFolderBusy(true);
+    try {
+      const logoFile = src.images.find((f) => isLogoFileName(f.name));
+      const screenshots = src.images.filter((f) => isScreenshotFileName(f.name));
+      const photoFiles = src.images.filter((f) => f !== logoFile && !screenshots.includes(f));
+      const toFile = async (f: (typeof src.images)[number]) => {
+        const blob = await f.read();
+        return new File([blob], f.name, { type: blob.type });
+      };
+      const photos: Asset[] = [];
+      for (const f of photoFiles) photos.push(await importImageFile(await toFile(f)));
+      const bandLogo = logoFile ? await importImageFile(await toFile(logoFile)) : null;
+      const infoFile = src.texts.find((t) => /event|evento|info/i.test(t.name)) ?? src.texts[0];
+      const parsed = infoFile ? parseEventInfo(await infoFile.read()) : {};
+      const filled = Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined && v !== ''));
+      setForm((prev) =>
+        prev && {
+          ...prev,
+          ...filled,
+          support: parsed.support?.length ? parsed.support : prev.support,
+          photos: [...prev.photos, ...photos],
+          bandLogo: bandLogo ?? prev.bandLogo,
+        },
+      );
+      setFolderNote(
+        [
+          `From “${src.folder}”: ${photos.length} photo${photos.length === 1 ? '' : 's'}`,
+          bandLogo ? `band logo (${logoFile!.name})` : 'no logo.* file',
+          infoFile ? `event info from ${infoFile.name}` : 'no event info .txt',
+          screenshots.length ? `skipped ${screenshots.length} screenshot${screenshots.length === 1 ? '' : 's'} (app UI)` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') + '. Check the details below, then generate.',
+      );
+    } finally {
+      setFolderBusy(false);
+    }
+  };
   const errors: Record<Required, boolean> = {
     photos: form.photos.length === 0,
     date: !form.date,
@@ -211,6 +259,14 @@ export function ShowDialog() {
           Fill in the event once and add as many photos of the main band as you like. The engine puts every photo into every
           layout that fits the show, so you can pick from all of them. Fields marked * are required; the rest are optional.
         </p>
+
+        <div className="from-folder">
+          <button type="button" className="primary" onClick={fromFolder} disabled={folderBusy} data-testid="from-folder">
+            {folderBusy ? 'Reading the folder…' : 'Start from a folder…'}
+          </button>
+          <span className="hint">One folder with the band photos, <code>logo.png</code> and an event info <code>.txt</code>: everything gets filled in.</span>
+        </div>
+        {folderNote && <p className="folder-note" data-testid="folder-note">{folderNote}</p>}
 
         {/* ---- Photos ---- */}
         <fieldset>

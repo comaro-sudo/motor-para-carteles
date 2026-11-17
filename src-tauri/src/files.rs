@@ -23,6 +23,59 @@ pub struct ProjectState {
     pending: Mutex<Option<PathBuf>>,
     /// Folder chosen for batch export.
     export_dir: Mutex<Option<PathBuf>>,
+    /// Image files of a folder picked to relink missing photos (read by index, never by path).
+    relink_files: Mutex<Vec<PathBuf>>,
+    /// Text files (event info) of the folder picked for a new project.
+    folder_texts: Mutex<Vec<PathBuf>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderContents {
+    pub folder: String,
+    pub images: Vec<FolderImage>,
+    pub texts: Vec<FolderImage>,
+}
+
+/// Text files (.txt/.md) directly inside `dir`, sorted by name.
+pub fn list_texts(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
+    let mut out: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| p.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_ascii_lowercase().as_str(), "txt" | "md")).unwrap_or(false))
+        .collect();
+    out.sort();
+    out
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderImage {
+    pub index: usize,
+    pub name: String,
+    pub size: u64,
+}
+
+const IMAGE_EXTS: [&str; 6] = ["jpg", "jpeg", "png", "webp", "gif", "svg"];
+
+/// Image files directly inside `dir`, sorted by name.
+pub fn list_images(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return vec![] };
+    let mut out: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .map(|e| IMAGE_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+                .unwrap_or(false)
+        })
+        .collect();
+    out.sort();
+    out
 }
 
 #[derive(Serialize)]
@@ -195,6 +248,63 @@ pub async fn read_project_asset(state: tauri::State<'_, ProjectState>, name: Str
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+// --- Relink missing photos -------------------------------------------------------------
+
+/// Asks for a folder and lists its images. Returns None if cancelled.
+#[tauri::command]
+pub async fn pick_relink_dir(app: AppHandle, state: tauri::State<'_, ProjectState>) -> Result<Option<Vec<FolderImage>>, String> {
+    let Some(dir) = app.dialog().file().set_title("Folder with the project's photos").blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let dir = dir.into_path().map_err(|e| e.to_string())?;
+    let files = list_images(&dir);
+    let list = files
+        .iter()
+        .enumerate()
+        .map(|(index, p)| FolderImage { index, name: file_name(p), size: std::fs::metadata(p).map(|m| m.len()).unwrap_or(0) })
+        .collect();
+    *state.relink_files.lock().unwrap() = files;
+    Ok(Some(list))
+}
+
+/// New project from a folder: asks for it and lists its images and text files. None if cancelled.
+#[tauri::command]
+pub async fn pick_source_folder(app: AppHandle, state: tauri::State<'_, ProjectState>) -> Result<Option<FolderContents>, String> {
+    let Some(dir) = app.dialog().file().set_title("Folder with the band photos, logo and event info").blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let dir = dir.into_path().map_err(|e| e.to_string())?;
+    let describe = |files: &[PathBuf]| -> Vec<FolderImage> {
+        files
+            .iter()
+            .enumerate()
+            .map(|(index, p)| FolderImage { index, name: file_name(p), size: std::fs::metadata(p).map(|m| m.len()).unwrap_or(0) })
+            .collect()
+    };
+    let images = list_images(&dir);
+    let texts = list_texts(&dir);
+    let out = FolderContents { folder: file_name(&dir), images: describe(&images), texts: describe(&texts) };
+    *state.relink_files.lock().unwrap() = images;
+    *state.folder_texts.lock().unwrap() = texts;
+    Ok(Some(out))
+}
+
+/// One text file of the folder picked by `pick_source_folder` (UTF-8; other encodings decoded lossily).
+#[tauri::command]
+pub async fn read_folder_text(state: tauri::State<'_, ProjectState>, index: usize) -> Result<String, String> {
+    let path = state.folder_texts.lock().unwrap().get(index).cloned().ok_or("unknown file")?;
+    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Bytes of one image from the folder picked by `pick_relink_dir`, by its index in that list.
+#[tauri::command]
+pub async fn read_relink_file(state: tauri::State<'_, ProjectState>, index: usize) -> Result<tauri::ipc::Response, String> {
+    let path = state.relink_files.lock().unwrap().get(index).cloned().ok_or("unknown file")?;
+    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 pub fn new_project(state: tauri::State<'_, ProjectState>) {
     *state.current.lock().unwrap() = None;
@@ -218,6 +328,18 @@ mod tests {
     fn assets_dir_is_sibling() {
         let p = Path::new(r"C:\shows\Night Static.flyer");
         assert_eq!(assets_dir(p), Path::new(r"C:\shows\Night Static.assets"));
+    }
+
+    #[test]
+    fn list_images_filters_and_sorts() {
+        let dir = std::env::temp_dir().join(format!("flyer-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for n in ["b.JPG", "a.png", "notes.txt", "c.webp", "logo.svg"] {
+            std::fs::write(dir.join(n), b"x").unwrap();
+        }
+        let names: Vec<_> = list_images(&dir).iter().map(|p| file_name(p)).collect();
+        assert_eq!(names, vec!["a.png", "b.JPG", "c.webp", "logo.svg"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

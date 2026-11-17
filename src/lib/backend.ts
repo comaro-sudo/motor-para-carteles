@@ -120,3 +120,102 @@ export async function readProjectAsset(name: string, mime: string): Promise<Blob
 export async function newProject(): Promise<void> {
   if (inTauri) await invoke('new_project');
 }
+
+// --- Folder of images (relink missing photos) ---------------------------------------------
+
+export interface FolderImage {
+  name: string;
+  size: number;
+  read: () => Promise<Blob>;
+  /** Pixel size, decoded on demand (for matching renamed files by shape). */
+  dimensions: () => Promise<{ w: number; h: number } | null>;
+}
+
+const mimeOf = (name: string) =>
+  ({ png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' })[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/jpeg';
+
+function withDimensions(f: Omit<FolderImage, 'dimensions'>): FolderImage {
+  let dims: Promise<{ w: number; h: number } | null> | null = null;
+  return {
+    ...f,
+    dimensions: () =>
+      (dims ??= f
+        .read()
+        .then(createImageBitmap)
+        .then((b) => {
+          const d = { w: b.width, h: b.height };
+          b.close();
+          return d;
+        })
+        .catch(() => null)),
+  };
+}
+
+/** Lets the user pick a folder; returns its image files (null if cancelled). */
+export async function pickImageFolder(): Promise<FolderImage[] | null> {
+  if (inTauri) {
+    const list = await invoke<{ index: number; name: string; size: number }[] | null>('pick_relink_dir');
+    if (!list) return null;
+    return list.map((f) =>
+      withDimensions({
+        name: f.name,
+        size: f.size,
+        read: async () => new Blob([await invoke<ArrayBuffer>('read_relink_file', { index: f.index })], { type: mimeOf(f.name) }),
+      }),
+    );
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.setAttribute('webkitdirectory', '');
+    input.dataset.testid = 'relink-input';
+    input.onchange = () => {
+      const files = [...(input.files ?? [])].filter((f) => f.type.startsWith('image/'));
+      resolve(files.map((f) => withDimensions({ name: f.name, size: f.size, read: async () => f })));
+    };
+    input.click();
+  });
+}
+
+export interface SourceFolder {
+  folder: string;
+  images: FolderImage[];
+  texts: { name: string; read: () => Promise<string> }[];
+}
+
+/** New project from a folder: its images and text files (null if cancelled). */
+export async function pickSourceFolder(): Promise<SourceFolder | null> {
+  if (inTauri) {
+    type Entry = { index: number; name: string; size: number };
+    const r = await invoke<{ folder: string; images: Entry[]; texts: Entry[] } | null>('pick_source_folder');
+    if (!r) return null;
+    return {
+      folder: r.folder,
+      images: r.images.map((f) =>
+        withDimensions({
+          name: f.name,
+          size: f.size,
+          read: async () => new Blob([await invoke<ArrayBuffer>('read_relink_file', { index: f.index })], { type: mimeOf(f.name) }),
+        }),
+      ),
+      texts: r.texts.map((t) => ({ name: t.name, read: () => invoke<string>('read_folder_text', { index: t.index }) })),
+    };
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.setAttribute('webkitdirectory', '');
+    input.onchange = () => {
+      const all = [...(input.files ?? [])].filter((f) => !f.webkitRelativePath || f.webkitRelativePath.split('/').length <= 2);
+      const folder = all[0]?.webkitRelativePath?.split('/')[0] ?? 'folder';
+      resolve({
+        folder,
+        images: all.filter((f) => f.type.startsWith('image/')).map((f) => withDimensions({ name: f.name, size: f.size, read: async () => f })),
+        texts: all.filter((f) => /\.(txt|md)$/i.test(f.name)).map((f) => ({ name: f.name, read: () => f.text() })),
+      });
+    };
+    input.click();
+  });
+}

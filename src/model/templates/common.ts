@@ -107,15 +107,17 @@ export function frameOf(ab: Artboard): Frame {
  * Crop that fills a frame of aspect `frameAspect` (h/w) from a source of
  * aspect `srcAspect`, keeping faces (upper part) in view.
  */
-export function coverCrop(srcAspect: number, frameAspect: number, faces?: Crop[]): Crop {
-  // Size of the window (fractions of the source) that fills the frame.
+export function coverCrop(srcAspect: number, frameAspect: number, faces?: Crop[], opts: { zoom?: number; faceY?: number } = {}): Crop {
+  // Size of the window (fractions of the source) that fills the frame; zoom > 1 = tighter (more room to move).
   const tall = srcAspect > frameAspect;
-  const w = tall ? 1 : srcAspect / frameAspect;
-  const h = tall ? frameAspect / srcAspect : 1;
+  const zoom = Math.max(1, opts.zoom ?? 1);
+  const w = (tall ? 1 : srcAspect / frameAspect) / zoom;
+  const h = (tall ? frameAspect / srcAspect : 1) / zoom;
+  const faceY = opts.faceY ?? 0.4;
   const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
   if (!faces?.length) {
     // No faces known: upper-middle (where faces usually are) for tall photos, centre for wide ones.
-    return tall ? { x: 0, y: (1 - h) * 0.35, w, h } : { x: (1 - w) / 2, y: 0, w, h };
+    return tall ? { x: (1 - w) / 2, y: (1 - h) * 0.35, w, h } : { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
   }
   // Aim for the faces: every face at least a quarter the size of the biggest (ignores tiny background faces).
   const biggest = faces[0].w * faces[0].h;
@@ -134,8 +136,8 @@ export function coverCrop(srcAspect: number, frameAspect: number, faces?: Crop[]
   }
   const cx = (b.x0 + b.x1) / 2;
   const cy = (b.y0 + b.y1) / 2;
-  // Faces centred horizontally, a bit above the middle vertically (headroom above, bodies below).
-  return { x: clamp(cx - w / 2, 1 - w), y: clamp(cy - h * 0.4, 1 - h), w, h };
+  // Faces centred horizontally, at `faceY` of the window height (default a bit above the middle).
+  return { x: clamp(cx - w / 2, 1 - w), y: clamp(cy - h * faceY, 1 - h), w, h };
 }
 
 /** Image treatment from the style → element attributes. */
@@ -154,7 +156,12 @@ export function treatmentAttrs(style: Style): Partial<ImageElement> {
 }
 
 /** Photo element filling the box (px), cropped to cover. */
-export function photoBox(ctx: BuildCtx, box: { x: number; y: number; w: number; h: number }, bind: Binding = 'mainPhoto'): ImageElement | null {
+export function photoBox(
+  ctx: BuildCtx,
+  box: { x: number; y: number; w: number; h: number },
+  bind: Binding = 'mainPhoto',
+  cropOpts: { zoom?: number; faceY?: number } = {},
+): ImageElement | null {
   const { photo, artboard: ab, style } = ctx;
   if (!photo) return null;
   const frameAspect = box.h / box.w;
@@ -165,7 +172,7 @@ export function photoBox(ctx: BuildCtx, box: { x: number; y: number; w: number; 
     y: box.y / ab.height,
     w: box.w / ab.width,
     aspect: frameAspect,
-    crop: coverCrop(photo.aspect, frameAspect, photo.analysis?.faces),
+    crop: coverCrop(photo.aspect, frameAspect, photo.analysis?.faces, cropOpts),
     ...treatmentAttrs(style),
   });
 }
@@ -232,15 +239,22 @@ export function writer(ctx: BuildCtx): Writer {
 /** Outline width for white text: ~2.5% of the letter size, at least ~1.2 px so small text gets one too. */
 export const SUBTLE_OUTLINE_EM = 0.025;
 const SUBTLE_OUTLINE_MIN_PX = 1.2;
+/** White outlines (on dark/coloured text) are even subtler (user, 2026-11-16): about half. */
+export const SUBTLE_WHITE_OUTLINE_EM = 0.012;
+const SUBTLE_WHITE_OUTLINE_MIN_PX = 0.7;
 
 /**
- * White (or near-white) text gets a very thin black outline for contrast over
- * photos (user request 2026-11-16). Invisible on dark backgrounds, so it is safe
- * everywhere. Skipped when the template set its own outline.
+ * Every text gets a very thin outline in the opposite tone, for separation from
+ * busy photos (user requests 2026-11-16):
+ * - white (or near-white) text → black outline
+ * - black or any other colour → white outline
+ * The outline is invisible on a background of its own tone, so it is safe everywhere.
+ * Skipped when the template set its own outline.
  */
 export function withSubtleOutline(el: TextElement, px: number, explicit: boolean): TextElement {
-  if (explicit || luminance(el.fill) < 0.75) return el;
-  return { ...el, stroke: '#000000', strokeWidth: Math.max(SUBTLE_OUTLINE_EM, SUBTLE_OUTLINE_MIN_PX / px) };
+  if (explicit) return el;
+  if (luminance(el.fill) >= 0.75) return { ...el, stroke: '#000000', strokeWidth: Math.max(SUBTLE_OUTLINE_EM, SUBTLE_OUTLINE_MIN_PX / px) };
+  return { ...el, stroke: '#ffffff', strokeWidth: Math.max(SUBTLE_WHITE_OUTLINE_EM, SUBTLE_WHITE_OUTLINE_MIN_PX / px) };
 }
 
 /**

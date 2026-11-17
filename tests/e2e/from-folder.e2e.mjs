@@ -1,0 +1,31 @@
+/** New project from one folder (plan P3): photos + logo.png + event info.txt → pre-filled dialog → generate. */
+import path from 'node:path';
+import { check, failed, FIXTURES, openBrowser } from './lib.mjs';
+
+const FOLDER = path.join(FIXTURES, 'show-folder');
+
+export default async function () {
+  const { browser, page, errors } = await openBrowser({ lang: 'es-MX' });
+  const ev = (fn, ...a) => page.evaluate(fn, ...a);
+  await page.waitForSelector('[data-testid=from-folder]');
+  const [chooser] = await Promise.all([page.waitForFileChooser(), page.click('[data-testid=from-folder]')]);
+  await chooser.accept([FOLDER]);
+  await page.waitForSelector('[data-testid=folder-note]', { timeout: 60000 });
+  const note = await page.$eval('[data-testid=folder-note]', (e) => e.textContent);
+  check('folder read: 4 photos, logo, event info, screenshot skipped', /4 photos/.test(note) && /logo\.png/.test(note) && /event info\.txt/.test(note) && /skipped 1 screenshot/.test(note), note);
+  const val = (n) => page.$eval(`input[name=${n}]`, (e) => e.value);
+  const fields = { headliner: await val('headliner'), eventName: await val('eventName'), venue: await val('venue'), city: await val('city'), date: await val('date'), priceDoor: await val('priceDoor'), s0: await val('support-0'), o0: await val('support-origin-0') };
+  check('fields pre-filled from event info.txt', fields.headliner === 'NOCTURNA' && fields.eventName === 'NOCTURNA y amigos' && fields.venue === 'Nodriza Estudio' && fields.city === 'Monterrey' && /-01-16$/.test(fields.date) && fields.priceDoor === '$100 MXN' && fields.s0 === 'Imperio' && fields.o0 === 'monclova', JSON.stringify(fields));
+  check('band logo set from logo.png', !!(await page.$('.band-logo img')));
+
+  await page.click('.show-dialog button[type=submit]');
+  await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
+  const r = await ev(() => {
+    const vs = window.__flyer.useProject.getState().variants;
+    return { n: vs.length, without: vs.filter((v) => v.recipe.style.hideBandName).length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size };
+  });
+  check('band in event name → every flyer also without the band name', r.n === 4 * r.layouts * 2 && r.without === r.n / 2, JSON.stringify(r));
+  check('no page errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+  return failed();
+}

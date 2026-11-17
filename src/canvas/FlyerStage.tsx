@@ -4,6 +4,8 @@ import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
 import { useFonts } from '../lib/fonts';
 import { importImageFile, isImageFile } from '../lib/assets';
 import { useDoc } from '../store/docStore';
+import { useUi } from '../store/uiStore';
+import { facesOnFlyer } from '../model/faceLayout';
 import { ElementNode } from './ElementNode';
 
 const PAD = 40;
@@ -32,6 +34,7 @@ export function FlyerStage() {
   const select = useDoc((s) => s.select);
   const addImage = useDoc((s) => s.addImage);
   const fontsVersion = useFonts((s) => s.version);
+  const showFaces = useUi((s) => s.showFaces);
 
   const [containerRef, size] = useElementSize<HTMLDivElement>();
   const groupRef = useRef<Konva.Group>(null);
@@ -125,6 +128,10 @@ export function FlyerStage() {
 
           <Layer listening={false}>
             <Group x={offX} y={offY} scaleX={zoom} scaleY={zoom}>
+              {showFaces &&
+                facesOnFlyer(doc).map((r, i) => (
+                  <Rect key={`face${i}`} x={r.x} y={r.y} width={r.w} height={r.h} stroke="#a3e635" strokeWidth={2 / zoom} dash={[8 / zoom, 5 / zoom]} cornerRadius={6 / zoom} />
+                ))}
               <Rect width={ab.width} height={ab.height} stroke="#555" strokeWidth={hair} />
               {b > 0 && (
                 <Rect x={b} y={b} width={trimW} height={trimH} stroke="#ff3b5c" strokeWidth={hair} dash={dash} />

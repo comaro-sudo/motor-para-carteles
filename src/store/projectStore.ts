@@ -26,6 +26,8 @@ interface ProjectState {
   filter: GalleryFilter;
   /** Starring a flyer also makes its variations (other treatments, band-name options). */
   autoVariations: boolean;
+  /** Asset ids whose pixels could not be loaded when the project was opened (Relink… finds them). */
+  missing: string[];
 
   set: (patch: Partial<ProjectState>) => void;
   patchVariant: (id: string, patch: Partial<Variant>) => void;
@@ -45,6 +47,7 @@ export const initialProject = () => ({
   busy: null,
   filter: 'all' as GalleryFilter,
   autoVariations: true,
+  missing: [] as string[],
 });
 
 export const useProject = create<ProjectState>((set) => ({
