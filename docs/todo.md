@@ -60,6 +60,33 @@ When a new project starts in the desktop app (startup or **New**), the engine as
 - [ ] Remember the folder in the project, so **Relink…** (P1) and **Add new photos from the folder** can re-scan it later.
 - [ ] Tests: unit for the event-info parser, the logo-file rule and the name-in-event rule; desktop e2e with a test-only open-folder-by-path hook (native dialogs can't be automated).
 
+### P4. Face-aware text blocks: never cover a face with text or the logo
+Faces are already detected at import (`analysis.faces`) and crops aim for them. Next: **no text block and no band-logo image may sit on a face.** Seen on BRAILLE: the logo or the event name over the band members' heads on full-bleed posters.
+
+**Where it matters:** layouts where text sits **on** the photo: the photo poster (full bleed) today, and any future full-bleed layout. House, editorial, lineup and night put text outside the photo frame. The night layout's tilted frame only needs a check that nothing is drawn over it.
+
+**1. Know where the faces are on the flyer** (pure, `model/`)
+- [ ] `facesOnFlyer(photoElement, analysis.faces)`: map each face from photo fractions → crop → frame → artboard px (respecting crop, rotation, the "ignore tiny faces" rule). Add a small safety margin (e.g. +15% around each face, more above for hair).
+- [ ] Every template already knows each block's box (x, y, width, height = font size × lines × line height; logo = its trimmed frame). Collect them as `TextBox[]`.
+
+**2. Resolve overlaps, cheapest first** (keeps the design; first strategy that leaves zero overlap wins)
+- [ ] **a. Move the photo, not the text:** slide the crop window within what the photo allows so faces land in the free band between the top block and the bottom block (poster: ~32–60% of the height). Search crop offsets, minimise overlap area. Often enough on its own.
+- [ ] **b. Move the block:** headline/logo top ⇄ bottom, alignment left ⇄ right (faces on the right → text left), lineup block above or below the faces.
+- [ ] **c. Shrink the block:** smaller logo (lower max height), headline on two lines, tighter support block, until it ends above or below the faces.
+- [ ] **d. Choose differently:** if nothing fits, the generator picks another layout/crop for that photo in sampled batches. In the "every photo × every layout" batch it keeps the flyer but marks the card **"covers a face"**, so the user can reject it.
+- [ ] Faces that may be covered: none by default. Optionally allow overlap with tiny/background faces (< ~1% of the flyer area, e.g. a crowd or a poster on a wall).
+
+**3. Same rule for the band logo .png**
+- [ ] The logo is a block like any other: use its trimmed box (`analysis.content`), not the full square file.
+
+**4. Editor**
+- [ ] Optional **face guides**: faint outlines on the faces of the selected photo.
+- [ ] A warning badge on any layer the user moves onto a face (not blocking: their choice).
+
+**5. Tests**
+- [ ] Unit: faces placed under the default headline/logo/bottom block → after layout, no `TextBox` intersects any face box; random-face property test across all templates and crops; tiny-face exception.
+- [ ] Visual: BRAILLE group photos (faces high in the frame) on posters with logo, with typed name, and with no band name; contact sheet before/after.
+
 ## Phase 2+ — Editor features the templates need
 - [ ] House templates / brand kits: save a layout + fonts + colours + footer and reuse it per show
 - [ ] Fit-to-width text with horizontal stretch (`scaleX`), optionally running off the edge
