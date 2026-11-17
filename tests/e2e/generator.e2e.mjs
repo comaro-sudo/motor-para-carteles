@@ -1,4 +1,4 @@
-/** Main workflow in the web build: show details → 24 flyers → gallery actions → edit → export → save → reopen. */
+/** Main workflow in the web build: show details → every photo × layout (+ B&W twins) → gallery actions → edit → export → save → reopen. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,12 +35,16 @@ export default async function () {
   await page.click('.show-dialog button[type=submit]');
 
   // 3. Gallery
-  await page.waitForFunction(() => document.querySelectorAll('.card img').length === 24, { timeout: 120000 });
-  check('24 flyers with thumbnails', true, `${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
+  await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
+  const N0 = await cards();
+  // Every photo in the 4 layouts, plus a B&W twin of each one that isn't B&W (the twins are all B&W).
+  const nonBw = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.treatment !== 'bw').length);
+  check('every photo × layout + B&W twins, with thumbnails', N0 === photos.length * 4 + nonBw, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
   const labels = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('every applicable template in the batch (4: no event name → no themed night)', new Set(labels).size === 4, JSON.stringify([...new Set(labels)]));
   const v = await state(() => window.__flyer.useProject.getState().variants);
-  check('band logo used on most flyers', v.filter((x) => x.recipe.style.useLogo).length > 12);
+  check('band logo used on every flyer (typed name = a variation)', v.every((x) => x.recipe.style.useLogo));
+  check('B&W twin of every flyer that is not B&W', v.filter((x) => x.recipe.style.treatment !== 'bw').every((x) => v.some((o) => o.recipe.seed === x.recipe.seed && o.recipe.style.treatment === 'bw')));
   const logoAsset = await state(() => {
     const p = window.__flyer.useProject.getState();
     return p.assets[p.show.bandLogoId]?.analysis;
@@ -49,30 +53,51 @@ export default async function () {
   check('big photo downscaled to ≤2560', (await state(() => Object.values(window.__flyer.useProject.getState().assets).every((a) => Math.max(a.width, a.height) <= 2560))));
 
   // 4. Star / reject
-  const stars = await page.$$('.card .star');
-  const starredIds = await state(() => window.__flyer.useProject.getState().variants.filter((_, i) => i === 0 || i === 4).map((v) => v.id));
-  await stars[0].click();
-  await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length === 28, { timeout: 60000 });
-  await stars[4].click();
-  // Starring makes variations by itself: 3 other treatments + logo <-> typed name (no event name here) = 4 each.
-  await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length === 32 && !document.querySelector('.gallery .busy'), { timeout: 60000 });
+  const count = () => state(() => window.__flyer.useProject.getState().variants.length);
+  const settle = async () => {
+    // Wait until the gallery is idle and the count stops changing.
+    let last = -1;
+    for (;;) {
+      await page.waitForFunction(() => !document.querySelector('.gallery .busy'), { timeout: 60000 });
+      await new Promise((r) => setTimeout(r, 400));
+      const n = await count();
+      if (n === last) return n;
+      last = n;
+    }
+  };
+  // Star two flyers of different seeds (cards 0 and 1 are a flyer and its B&W twin).
+  const starredIds = await state(() => {
+    const vs = window.__flyer.useProject.getState().variants;
+    const a = vs[0];
+    const b = vs.find((x) => x.recipe.seed !== a.recipe.seed);
+    return [a.id, b.id];
+  });
+  for (const id of starredIds) {
+    await page.click(`.card[data-variant="${id}"] .star`);
+    await settle();
+  }
+  // Starring makes variations by itself: the other treatments + logo <-> typed name (no event name here),
+  // skipping ones that already exist (the B&W twin).
   const autoOk = await state((ids) => {
     const vs = window.__flyer.useProject.getState().variants;
     return ids.every((id) => {
-      const src = vs.find((v) => v.id === id).recipe;
-      const kids = vs.filter((v) => v.id !== id && v.recipe.seed === src.seed && v.recipe.photoId === src.photoId && v.recipe.templateId === src.templateId);
-      return kids.length === 4 && new Set(kids.map((k) => k.recipe.style.treatment + k.recipe.style.useLogo)).size === 4;
+      const src = vs.find((x) => x.id === id).recipe;
+      const same = vs.filter((x) => x.recipe.seed === src.seed && x.recipe.photoId === src.photoId && x.recipe.templateId === src.templateId);
+      const looks = new Set(same.map((k) => k.recipe.style.treatment + k.recipe.style.useLogo));
+      return ['color', 'bw', 'duotone', 'neon'].every((t) => looks.has(t + src.style.useLogo)) && looks.has(src.style.treatment + !src.style.useLogo);
     });
   }, starredIds);
-  check('starring adds 4 variations of each starred flyer (same layout + photo)', autoOk);
-  await (await page.$$('.card .reject'))[1].click();
+  check('starring adds the variations of each starred flyer (same layout + photo)', autoOk);
+  const N1 = await count();
+  const rejectId = await state((ids) => window.__flyer.useProject.getState().variants.find((x) => !ids.includes(x.id)).id, starredIds);
+  await page.click(`.card[data-variant="${rejectId}"] .reject`);
   check('starred count = 2', (await page.$eval('.gallery-bar .primary', (b) => b.textContent)).includes('(2)'));
-  check('rejected card hidden', (await cards()) === 31);
+  check('rejected card hidden', (await cards()) === N1 - 1);
 
   // 5. More like this
   const firstLabel = (await page.$$eval('.card-label', (l) => l.map((x) => x.textContent)))[0].split(' · ')[0];
   await (await page.$$('.card [title="More like this"]'))[0].click();
-  await page.waitForFunction(() => document.querySelectorAll('.card').length === 39, { timeout: 60000 });
+  await page.waitForFunction((k) => document.querySelectorAll('.card').length === k + 8, { timeout: 60000 }, N1 - 1);
   const after = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('more like this: 8 of the same template next to the card', after.slice(1, 9).every((x) => x === firstLabel));
 
@@ -118,7 +143,7 @@ export default async function () {
   await page.waitForFunction(() => window.__blobs.some(({ b }) => b.type === 'application/json'), { timeout: 30000 });
   const json = await state(async () => window.__blobs.filter(({ b }) => b.type === 'application/json').pop().b.text());
   const saved = JSON.parse(json);
-  check('saved v4 project', saved.schemaVersion === 4 && saved.variants.length === 40 && !!saved.show.bandLogoId);
+  check('saved v4 project', saved.schemaVersion === 4 && saved.variants.length === N1 + 8 && !!saved.show.bandLogoId);
   const tmp = path.join(os.tmpdir(), `flyer-e2e-${Date.now()}.flyer`);
   fs.writeFileSync(tmp, json);
   page.on('dialog', (d) => d.accept());
@@ -131,8 +156,8 @@ export default async function () {
     })(),
   ]);
   await chooser.accept([tmp]);
-  await page.waitForFunction(() => document.querySelectorAll('.card img').length >= 30, { timeout: 120000 });
-  check('reopened project', (await cards()) === 39);
+  await page.waitForFunction((k) => document.querySelectorAll('.card img').length >= k, { timeout: 180000 }, N1 + 7);
+  check('reopened project', (await cards()) === N1 + 7);
   fs.rmSync(tmp);
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

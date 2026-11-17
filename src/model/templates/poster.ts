@@ -12,7 +12,8 @@
  * Faces (plan P4): text and the logo never cover a face. The template tries
  * layouts in order of least change and keeps the first that covers no face:
  * move the photo (crop/zoom) so faces sit between the blocks, move the
- * headline/logo down to the bottom block, shrink it. If nothing is clean,
+ * headline/logo down to the bottom block, set a block in a half-width column
+ * beside the faces (e.g. over a shirt), shrink it. If nothing is clean,
  * the one covering the least face area wins (the gallery then marks it).
  */
 import { coveredFaceArea } from '../faceLayout';
@@ -40,41 +41,76 @@ interface PosterOptions {
   zoom: number;
   /** Where the faces sit in the photo window, as a fraction of its height (0.4 = a bit above the middle). */
   faceY: number;
+  /** Top / bottom block across the safe area, or in a column on one side (faces on the other side). */
+  topCol: Column;
+  bottomCol: Column;
 }
 
-const DEFAULT: PosterOptions = { headAtBottom: false, headScale: 1, zoom: 1, faceY: 0.4 };
+type Column = 'full' | 'left' | 'right';
+/** Width of a side column, as a share of the safe area. */
+const COLUMN_W = 0.56;
+
+const DEFAULT: PosterOptions = { headAtBottom: false, headScale: 1, zoom: 1, faceY: 0.4, topCol: 'full', bottomCol: 'full' };
 
 /** How far an option set is from the standard design (lower = closer). */
-const penalty = (o: PosterOptions) => (o.headAtBottom ? 0.6 : 0) + (1 - o.headScale) * 3 + (o.zoom - 1) * 4 + Math.abs(o.faceY - 0.4) * 2;
+const penalty = (o: PosterOptions) =>
+  (o.headAtBottom ? 0.6 : 0) +
+  (1 - o.headScale) * 3 +
+  (o.zoom - 1) * 4 +
+  Math.abs(o.faceY - 0.4) * 2 +
+  (o.topCol !== 'full' ? 0.7 : 0) +
+  (o.bottomCol !== 'full' ? 0.7 : 0);
+
+const COLUMNS: Column[] = ['full', 'left', 'right'];
+
+/** The same flyer, with the safe area narrowed to one side (text helpers then lay out inside the column). */
+function inColumn(ctx: BuildCtx, col: Column): BuildCtx {
+  if (col === 'full') return ctx;
+  const ab = ctx.artboard;
+  const sw = ab.width - 2 * ab.bleed - ab.safe.left - ab.safe.right;
+  const cut = sw * (1 - COLUMN_W);
+  const safe = col === 'left' ? { ...ab.safe, right: ab.safe.right + cut } : { ...ab.safe, left: ab.safe.left + cut };
+  // Left column: text aligned left; right column: centred in it.
+  const align = col === 'left' ? 'left' : 'center';
+  return { ...ctx, artboard: { ...ab, safe }, style: { ...ctx.style, align } };
+}
 
 const CANDIDATES: PosterOptions[] = (() => {
   const out: PosterOptions[] = [];
   for (const headAtBottom of [false, true])
     for (const headScale of [1, 0.8, 0.62])
       for (const zoom of [1, 1.15, 1.3])
-        for (const faceY of [0.4, 0.55, 0.7]) out.push({ headAtBottom, headScale, zoom, faceY });
+        for (const faceY of [0.4, 0.55, 0.7])
+          for (const topCol of headAtBottom ? (['full'] as Column[]) : COLUMNS)
+            for (const bottomCol of COLUMNS) out.push({ headAtBottom, headScale, zoom, faceY, topCol, bottomCol });
   return out.sort((a, b) => penalty(a) - penalty(b));
 })();
 
-function layout(ctx: BuildCtx, o: PosterOptions): TemplateResult {
+function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
+  const ctx = inColumn(full, o.topCol); // top block
+  const bctx = inColumn(full, o.bottomCol); // bottom block
   const w = writer(ctx);
+  const bw = writer(bctx);
   const { f, copy } = w;
+  const bf = bw.f;
   const { show, fonts, style } = ctx;
   const { display, meta } = fonts;
   const photos: FlyerElement[] = [];
   const top: FlyerElement[] = [];
   const bottom: FlyerElement[] = []; // collected bottom-up
 
-  const p = photoBox(ctx, { x: 0, y: 0, w: f.W, h: f.H }, 'mainPhoto', { zoom: o.zoom, faceY: o.faceY });
+  const p = photoBox(full, { x: 0, y: 0, w: f.W, h: f.H }, 'mainPhoto', { zoom: o.zoom, faceY: o.faceY });
   if (p) photos.push(p);
 
   // Text colour per block, from the brightness of the photo actually visible behind it (after the treatment).
-  const behind = (y0: number, y1: number) => {
-    const l = regionLuma(ctx.photo?.analysis, p?.crop, { x: 0.1, y: y0, w: 0.8, h: y1 - y0 });
+  const behind = (y0: number, y1: number, cf: typeof f) => {
+    const x0 = Math.max(0.02, cf.sx / f.W);
+    const x1 = Math.min(0.98, (cf.sx + cf.sw) / f.W);
+    const l = regionLuma(ctx.photo?.analysis, p?.crop, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     return l === undefined ? style.fg : textColorForLuma(treatedLuma(l, style));
   };
-  const topFg = behind(0.03, 0.32);
-  const bottomFg = behind(0.6, 0.97);
+  const topFg = behind(0.03, 0.32, f);
+  const bottomFg = behind(0.6, 0.97, bf);
   const dark = topFg !== '#111111';
   const bottomDark = bottomFg !== '#111111';
   const metaStyle: Partial<TextElement> = { letterSpacing: TRACK, shadow: dark, fill: topFg };
@@ -96,7 +132,11 @@ function layout(ctx: BuildCtx, o: PosterOptions): TemplateResult {
   if (show.presenter.trim()) {
     const v = `${show.presenter.trim()} ${copy.presents}`.toUpperCase();
     const px = w.fit(v, meta, TRACK, f.sw * 0.6, f.sw * 0.03, f.sw * 0.02);
-    if (o.headAtBottom) upper.push({ h: px + f.gap * 0.6, make: (yAt) => w.text('presenter', 'meta', 'Presenter', v, meta, px, yAt, bottomMeta) });
+    if (o.headAtBottom) {
+      // Moved above the lineup: sized and wrapped in the bottom block's column.
+      const bpx = bw.fit(v, meta, TRACK, bf.sw * 0.6, bf.sw * 0.03, bf.sw * 0.02);
+      upper.push({ h: bpx * bw.lines(v, meta, bpx, TRACK) + f.gap * 0.6, make: (yAt) => bw.text('presenter', 'meta', 'Presenter', v, meta, bpx, yAt, bottomMeta) });
+    }
     else top.push(w.text('presenter', 'meta', 'Presenter', v, meta, px, y, metaStyle));
     y += px + f.gap * 0.6;
   }
@@ -107,7 +147,10 @@ function layout(ctx: BuildCtx, o: PosterOptions): TemplateResult {
     const v = show.eventName.trim().toUpperCase();
     const px = w.fit(v, meta, TRACK, f.sw * 0.7, f.sw * 0.06, f.sw * 0.03);
     const h = px * w.lines(v, meta, px, TRACK) + f.gap * 0.6;
-    if (o.headAtBottom) upper.push({ h, make: (yAt) => w.text('eventName', 'meta', 'Event name', v, meta, px, yAt, bottomMeta) });
+    if (o.headAtBottom) {
+      const bpx = bw.fit(v, meta, TRACK, bf.sw * 0.7, bf.sw * 0.06, bf.sw * 0.03);
+      upper.push({ h: bpx * bw.lines(v, meta, bpx, TRACK) + f.gap * 0.6, make: (yAt) => bw.text('eventName', 'meta', 'Event name', v, meta, bpx, yAt, bottomMeta) });
+    }
     else top.push(w.text('eventName', 'meta', 'Event name', v, meta, px, y, metaStyle));
     y += h;
   }
@@ -117,15 +160,18 @@ function layout(ctx: BuildCtx, o: PosterOptions): TemplateResult {
   const headPx = head.text && !logo ? w.fit(head.text, display, 0, f.sw * 0.92, f.sw * 0.24, f.sw * 0.07) * o.headScale : f.sw * 0.15;
   const placeHead = (yAt: number, fill: string, shadow: boolean, fromBottom: boolean): { el: FlyerElement | null; h: number } => {
     if (eventOnly) return { el: null, h: 0 };
+    const hc = fromBottom ? bctx : ctx;
+    const hw = fromBottom ? bw : w;
     if (logo) {
       const maxH = f.sh * 0.26 * o.headScale;
-      const r = logoHeadline(ctx, logo, yAt, f.sw * 0.92 * o.headScale, maxH, fill, style.align);
+      const r = logoHeadline(hc, logo, yAt, hw.f.sw * 0.92 * o.headScale, maxH, fill, hc.style.align);
       if (fromBottom) r.el.y = (yAt - r.h) / f.H;
       return r;
     }
     if (!head.text) return { el: null, h: 0 };
-    const h = headPx * w.lines(head.text, display, headPx);
-    const el = w.text(head.bind, 'headliner', 'Headline', head.text, display, headPx, fromBottom ? yAt - h : yAt, { shadow, fill });
+    const px = hw === w ? headPx : hw.fit(head.text, display, 0, hw.f.sw * 0.92, hw.f.sw * 0.24, hw.f.sw * 0.07) * o.headScale;
+    const h = px * hw.lines(head.text, display, px);
+    const el = hw.text(head.bind, 'headliner', 'Headline', head.text, display, px, fromBottom ? yAt - h : yAt, { shadow, fill });
     return { el, h };
   };
   if (!o.headAtBottom) {
@@ -144,9 +190,9 @@ function layout(ctx: BuildCtx, o: PosterOptions): TemplateResult {
 
   const small = (bind: 'tickets' | 'address', name: string, value: string) => {
     if (!value) return;
-    const px = w.fit(value, meta, TRACK, f.sw * 0.95, f.sw * 0.03, f.sw * 0.02);
-    cursor -= px * w.lines(value, meta, px, TRACK);
-    bottom.push(w.text(bind, 'meta', name, value, meta, px, cursor, bottomMeta));
+    const px = bw.fit(value, meta, TRACK, bf.sw * 0.95, bf.sw * 0.03, bf.sw * 0.02);
+    cursor -= px * bw.lines(value, meta, px, TRACK);
+    bottom.push(bw.text(bind, 'meta', name, value, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 0.5;
   };
   small('tickets', 'Tickets', ticketsText(show, copy));
@@ -154,37 +200,37 @@ function layout(ctx: BuildCtx, o: PosterOptions): TemplateResult {
 
   const venue = venueText(show, copy);
   if (venue) {
-    const px = w.fit(venue, meta, TRACK, f.sw * 0.9, f.sw * 0.045, f.sw * 0.025);
-    cursor -= px * w.lines(venue, meta, px, TRACK);
-    bottom.push(w.text('venue', 'meta', 'Venue', venue, meta, px, cursor, bottomMeta));
+    const px = bw.fit(venue, meta, TRACK, bf.sw * 0.9, bf.sw * 0.045, bf.sw * 0.025);
+    cursor -= px * bw.lines(venue, meta, px, TRACK);
+    bottom.push(bw.text('venue', 'meta', 'Venue', venue, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 0.6;
   }
   const date = formatShowDate(show.date, ctx.locale, 'dots');
   if (date) {
-    const px = w.fit(date, meta, TRACK, f.sw * 0.6, f.sw * 0.06, f.sw * 0.03);
+    const px = bw.fit(date, meta, TRACK, bf.sw * 0.6, bf.sw * 0.06, bf.sw * 0.03);
     cursor -= px;
-    bottom.push(w.text('date', 'meta', 'Date', date, meta, px, cursor, bottomMeta));
+    bottom.push(bw.text('date', 'meta', 'Date', date, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 2;
   }
   const listed = show.support.filter((a) => a.name.trim());
   const sup = supportText(show.support);
-  const supMax = (logo ? f.sw * 0.15 : headPx / o.headScale) * 0.45;
+  const supMax = (logo ? bf.sw * 0.15 : headPx / o.headScale) * 0.45;
   if (listed.length && listed.length <= STACK_MAX) {
     // One act per line: band name, plus its city smaller in a lighter font.
-    const block = actLines(ctx, w, listed, display, 0, { targetW: f.sw * 0.8, maxPx: supMax, minPx: f.sw * 0.04, align: style.align, fill: bottomFg, shadow: bottomDark });
+    const block = actLines(bctx, bw, listed, display, 0, { targetW: bf.sw * 0.8, maxPx: supMax, minPx: bf.sw * 0.04, align: bctx.style.align, fill: bottomFg, shadow: bottomDark });
     cursor -= block.height;
     for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap * 0.5;
   } else if (sup) {
-    const px = w.fit(sup, display, 0, f.sw * 0.8, supMax, f.sw * 0.04);
-    cursor -= px * w.lines(sup, display, px);
-    bottom.push(w.text('support', 'support', 'Support acts', sup, display, px, cursor, { shadow: bottomDark, fill: bottomFg }));
+    const px = bw.fit(sup, display, 0, bf.sw * 0.8, supMax, bf.sw * 0.04);
+    cursor -= px * bw.lines(sup, display, px);
+    bottom.push(bw.text('support', 'support', 'Support acts', sup, display, px, cursor, { shadow: bottomDark, fill: bottomFg }));
     cursor -= f.gap * 0.5;
   }
   if (listed.length && show.supportLabel.trim()) {
-    const lpx = f.sw * 0.028;
+    const lpx = bf.sw * 0.028;
     cursor -= lpx;
-    bottom.push(w.text('supportLabel', 'meta', 'Support label', show.supportLabel.trim().toUpperCase(), meta, lpx, cursor, bottomMeta));
+    bottom.push(bw.text('supportLabel', 'meta', 'Support label', show.supportLabel.trim().toUpperCase(), meta, lpx, cursor, bottomMeta));
     cursor -= f.gap;
   }
   if (o.headAtBottom) {

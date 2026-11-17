@@ -5,7 +5,7 @@
  * planRecipes()  chooses template × photo × style for N new variants
  * buildFlyer()   turns one recipe into a FlyerDoc
  */
-import { contrast, shade, textOn, hexToHsl } from './color';
+import { contrast, shade, textOn, hexToHsl, luminance } from './color';
 import { findPair, type FontPair } from './fontPairs';
 import { photoWeight } from './photoMetrics';
 import { artboardFromPreset } from './presets';
@@ -44,6 +44,8 @@ export interface PlanInput {
   mode?: 'every' | 'sample';
   /** In 'every' mode: also make each flyer without the band name (when the event name already has it). */
   alsoWithoutBandName?: boolean;
+  /** In 'every' mode: also make a black-and-white twin of every flyer that isn't B&W already (user, 2026-11-17). */
+  alsoBlackAndWhite?: boolean;
   templates?: Template[];
 }
 
@@ -136,8 +138,8 @@ export function pickStyle(template: Template, photo: Asset | undefined, pairs: F
   }
   const align: Style['align'] = template.id === 'poster' && rng() < 0.3 ? 'left' : 'center';
   const density: Style['density'] = rng() < 0.5 ? 'minimal' : 'full';
-  // With a band logo, most variants show it instead of the typed name.
-  const useLogo = hasLogo && rng() < 0.8;
+  // With a band logo, flyers show it instead of the typed name (user, 2026-11-17); the typed name is a variation.
+  const useLogo = hasLogo;
   return { treatment, placement, bg, fg, accent, duotone, fontPairId, align, density, useLogo };
 }
 
@@ -178,8 +180,12 @@ export function planRecipes(input: PlanInput): Recipe[] {
       for (const template of templates) {
         const seed = Math.floor(rng() * 2 ** 31);
         const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo) };
-        every.push(r);
-        if (input.alsoWithoutBandName) every.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
+        const versions = [r];
+        if (input.alsoWithoutBandName) versions.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
+        for (const v of versions) {
+          every.push(v);
+          if (input.alsoBlackAndWhite && v.style.treatment !== 'bw') every.push(deriveRecipe(v, { treatment: 'bw' }));
+        }
       }
     }
     return every;
@@ -243,17 +249,33 @@ export interface BuildEnv {
   locale?: string;
 }
 
+/**
+ * Black and white means the whole flyer, not only the photo (user, 2026-11-17): the
+ * background becomes white or black (whichever is closer), text black or white, and the
+ * accent a grey that still reads on the background.
+ */
+export function monoStyle(style: Style): Style {
+  if (style.treatment !== 'bw') return style;
+  const gray = (hex: string) => shade(hex, hexToHsl(hex).l, 0);
+  const bg = luminance(style.bg) > 0.18 ? '#ffffff' : '#000000';
+  const fg = textOn(bg);
+  let accent = gray(style.accent);
+  if (contrast(accent, bg) < 3) accent = bg === '#ffffff' ? '#555555' : '#a6a6a6';
+  return { ...style, bg, fg, accent };
+}
+
 /** Builds the flyer a recipe describes. */
 export function buildFlyer(recipe: Recipe, show: ShowInfo, assets: Record<string, Asset>, env: BuildEnv): FlyerDoc {
   const template = getTemplate(recipe.templateId) ?? TEMPLATES[0];
   const artboard = artboardFromPreset(env.presetId);
   const fonts = findPair(env.fontPairs, recipe.style.fontPairId);
+  const style = monoStyle(recipe.style);
   const result = template.build({
     artboard,
-    show: showForBandName(showForDensity(show, recipe.style.density), recipe.style),
+    show: showForBandName(showForDensity(show, style.density), style),
     assets,
     photo: assets[recipe.photoId],
-    style: recipe.style,
+    style,
     fonts,
     measure: env.measure,
     locale: env.locale,

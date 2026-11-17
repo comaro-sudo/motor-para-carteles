@@ -3,6 +3,7 @@
  * (show, photo, style, fonts, measure) → background + elements.
  */
 import { luminance } from '../color';
+import { wrapCount } from '../wrap';
 import { makeImage, makeText } from '../doc';
 import type { FontKind, FontRef, LayoutFonts } from '../fontPairs';
 import { copyFor, type Copy, type Measure } from '../showLayout';
@@ -206,13 +207,7 @@ export function writer(ctx: BuildCtx): Writer {
       return Math.max(minPx, Math.min(maxPx, px));
     },
     lines(text, font, px, trackEm = 0, width = f.sw) {
-      return text
-        .split('\n')
-        .reduce(
-          (n, l) =>
-            n + Math.max(1, Math.ceil(((measure(l, font.family, font.weight, false) + trackEm * l.length) * px) / width - 1e-6)),
-          0,
-        );
+      return wrapCount(text, (t) => measure(t, font.family, font.weight, false) + trackEm * t.length, px, width);
     },
     text(bind, role, name, value, font, px, yPx, extra = {}) {
       const el = makeText({
@@ -239,9 +234,9 @@ export function writer(ctx: BuildCtx): Writer {
 /** Outline width for white text: ~2.5% of the letter size, at least ~1.2 px so small text gets one too. */
 export const SUBTLE_OUTLINE_EM = 0.025;
 const SUBTLE_OUTLINE_MIN_PX = 1.2;
-/** White outlines (on dark/coloured text) are even subtler (user, 2026-11-16): about a quarter (made subtler again 2026-11-17). */
-export const SUBTLE_WHITE_OUTLINE_EM = 0.006;
-const SUBTLE_WHITE_OUTLINE_MIN_PX = 0.4;
+/** White outlines (on dark/coloured text) are even subtler (user, 2026-11-16): an eighth of the black one (made subtler again twice on 2026-11-17). */
+export const SUBTLE_WHITE_OUTLINE_EM = 0.003;
+const SUBTLE_WHITE_OUTLINE_MIN_PX = 0.3;
 
 /**
  * Every text gets a very thin outline in the opposite tone, for separation from

@@ -16,6 +16,7 @@ Flyer Engine (Motor para Carteles): a local Windows 11 desktop app (Tauri v2 + R
 | Build, test, release, troubleshooting | `docs/dev-guide.md` |
 | What real flyers look like (140 studied) | `docs/flyer-research.md` |
 | Planned photo clean-up + transparent logos | `docs/image-cleanup-plan.md` |
+| Installer, offline on fresh W10/W11, x64 + ARM64 | `docs/installer-plan.md` |
 
 ## Rules
 - `src/model/` is pure (no DOM) and unit-tested. Keep layout and generation logic there.

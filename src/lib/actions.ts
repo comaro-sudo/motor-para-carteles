@@ -139,10 +139,11 @@ export const actions = {
         const env = await buildEnv();
         // First batch: every photo in every layout that fits the show.
         // When the event name already has the band's name ("BRAILLE y amigos"), also make every flyer without the band name.
+        // Every flyer that isn't black and white also comes in black and white.
         const withoutBand = bandInEventName(show);
-        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand });
+        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand, alsoBlackAndWhite: true });
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
-        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''}`;
+        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''} + black-and-white versions`;
         busy(`Rendering ${recipes.length} flyers (${how})…`);
         await addGenerated(recipes);
         notify(`Generated ${recipes.length} flyers: ${how}`);

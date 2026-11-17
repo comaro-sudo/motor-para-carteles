@@ -47,7 +47,17 @@ export default async function () {
   const layouts = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.map((v) => v.recipe.templateId)).size);
   // "Braille y amigos" contains BRAILLE → every flyer also comes without the band name (plan P3).
   const without = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.hideBandName).length);
-  check('every photo in every layout, with and without the band name', n === photos.length * layouts * 2 && without === n / 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2`);
+  const bwCount = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.treatment === 'bw').length);
+  const base = photos.length * layouts * 2;
+  check('every photo in every layout, with and without the band name, + B&W twins', without === n / 2 && n === base + (n - bwCount) && n >= base, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 + ${n - base} black-and-white twins`);
+  // User 2026-11-17: the logo by default (no typed band name), and a B&W twin of every flyer that isn't B&W.
+  const rules = await page.evaluate(() => {
+    const vs = window.__flyer.useProject.getState().variants.map((v) => v.recipe);
+    const typed = vs.filter((r) => !r.style.hideBandName && !r.style.useLogo).length;
+    const noTwin = vs.filter((r) => r.style.treatment !== 'bw' && !vs.some((o) => o.seed === r.seed && !!o.style.hideBandName === !!r.style.hideBandName && o.style.treatment === 'bw')).length;
+    return { typed, noTwin };
+  });
+  check('band name always as the logo; every colour flyer has a B&W twin', rules.typed === 0 && rules.noTwin === 0, JSON.stringify(rules));
 
   // Plan P4: how many flyers still put text or the logo on a face (per layout).
   const covering = await page.evaluate(() => {
@@ -57,6 +67,17 @@ export default async function () {
   });
   const coverCount = Object.values(covering).reduce((s, x) => s + x, 0);
   check('flyers that still cover a face', true, `${coverCount} of ${n} ${JSON.stringify(covering)}`);
+
+  // Text/logo blocks must not overlap each other (023/024 had the lineup running into the date).
+  const overlapping = await page.evaluate(() =>
+    window.__flyer.useProject.getState().variants.flatMap((v, i) => {
+      const pairs = window.__flyer.blockOverlaps(v.doc);
+      if (!pairs.length) return [];
+      const name = (id) => { const e = v.doc.elements.find((x) => x.id === id); return e.bind ?? e.name; };
+      return [`${String(i + 1).padStart(3, '0')} ${v.recipe.templateId}: ${pairs.map(([a, b]) => `${name(a)}×${name(b)}`).join(', ')}`];
+    }),
+  );
+  check('no overlapping text blocks', overlapping.length === 0, overlapping.slice(0, 12).join(' | '));
 
   const out = process.env.FLYER_SEED ? path.join(SHOW, 'output', `batch-${seed}`) : path.join(SHOW, 'output');
   fs.mkdirSync(out, { recursive: true });

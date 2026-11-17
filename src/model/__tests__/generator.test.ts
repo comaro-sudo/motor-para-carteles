@@ -178,11 +178,21 @@ describe('band logo', () => {
     expect(d.elements.find((e) => e.bind === 'headliner')?.type).toBe('text');
   });
 
-  it('planner uses the logo on most variants when one is given', () => {
+  it('planner uses the logo on every flyer when one is given (typed name = a variation)', () => {
     const r = planRecipes({ show: withLogo, assets: all, fontPairs: pairs, count: 24, seed: 5, existing: [] });
-    const n = r.filter((x) => x.style.useLogo).length;
-    expect(n).toBeGreaterThan(12);
-    expect(n).toBeLessThan(24);
+    expect(r.every((x) => x.style.useLogo)).toBe(true);
+  });
+
+  it('first batch: a black-and-white twin of every flyer that is not B&W', () => {
+    const show = { ...withLogo, eventName: `${withLogo.headliner} y amigos` };
+    const r = planRecipes({ show, assets: all, fontPairs: pairs, count: 0, seed: 5, existing: [], mode: 'every', alsoWithoutBandName: true, alsoBlackAndWhite: true });
+    const key = (x: (typeof r)[number]) => `${x.seed}|${!!x.style.hideBandName}`;
+    const groups = new Map<string, typeof r>();
+    for (const x of r) groups.set(key(x), [...(groups.get(key(x)) ?? []), x]);
+    for (const g of groups.values()) {
+      expect(g.some((x) => x.style.treatment === 'bw')).toBe(true);
+      expect(g.length).toBe(g[0].style.treatment === 'bw' ? 1 : 2);
+    }
   });
 });
 

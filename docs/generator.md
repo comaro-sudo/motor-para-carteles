@@ -5,7 +5,7 @@ The main workflow: **event info + a pool of main-band photos → a batch of diff
 ## Flow
 
 1. **Show details dialog** (`ShowDialog.tsx`). The user enters the event and drops in any number of band photos (files or a whole folder). Required: ≥1 photo, date, venue, and main band *or* event name.
-2. **`actions.applyShow(show, assets, 'create')`** builds the first batch as **every photo in every layout that fits the show** (`planRecipes({ mode: 'every' })`, user decision 2026-11-16). 19 photos × 5 layouts = 95 flyers, ordered photo by photo. Weak photos are *not* filtered here; they rank lower only in "Generate more" / "more like this" (`mode: 'sample'`). The steps:
+2. **`actions.applyShow(show, assets, 'create')`** builds the first batch as **every photo in every layout that fits the show** (`planRecipes({ mode: 'every' })`, user decision 2026-11-16). Each flyer also comes **without the band name** when the event name contains it, and every flyer that isn't black and white gets a **B&W twin** next to it (user, 2026-11-17). BRAILLE: 19 photos × 5 layouts × 2 = 190, + 172 B&W twins = 362 flyers, ordered photo by photo. Weak photos are *not* filtered here; they rank lower only in "Generate more" / "more like this" (`mode: 'sample'`). The steps:
    - `buildEnv()`: waits for the font scan, resolves font pairs against installed fonts, and loads those fonts.
    - `planRecipes({ mode: 'every', seed })` makes one recipe per photo × fitting template.
    - `buildFlyer(recipe, show, assets, env)` turns each recipe into a `FlyerDoc`.
@@ -46,7 +46,7 @@ Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, a
 | Text colour | black or white | House/editorial: best contrast against the background (`textOn`). Poster: from the photo's brightness, top and bottom block separately |
 | Font pair | from `fontPairs.ts` | Random among pairs whose kind the template wants; the first installed family in each pair's candidate list is used |
 | Alignment | left / centre | Poster: 30% left |
-| **Band logo vs typed name** | logo / name | When the show has a band logo: 80% of variants use it (`style.useLogo`). It's trimmed to `analysis.content` and recoloured with `tint` to the template's text colour |
+| **Band logo vs typed name** | logo / name | When the show has a band logo, **every** flyer that shows the band name uses it (`style.useLogo`; user, 2026-11-17). The typed name is a variation (◐ menu, or starring). It's trimmed to `analysis.content` and recoloured with `tint` to the template's text colour |
 | **Info density** | minimal / full | 50/50. Minimal = band, date, venue, city, support only (`showForDensity`). **Not tied to language/region:** any venue can get a minimal flyer. |
 
 Duplicates are avoided with a key of template + photo + treatment + font pair + background + duotone + density + logo.
@@ -54,8 +54,10 @@ Duplicates are avoided with a key of template + photo + treatment + font pair + 
 ## Legibility rules (current)
 
 - On import, each photo gets a 12×16 brightness grid (`analysis.grid`).
-- **White text always gets a very thin black outline** (~2.5% of the letter size, min ~1.2 px; `withSubtleOutline`) for contrast over photos (user request 2026-11-16). **Every other text gets an even thinner white outline** (~0.6%, min ~0.4 px).
-- **Faces are never covered** (plan P4, `model/faceLayout.ts`): the poster tries layouts in order of least change (zoom/move the crop, move the whole top block above the lineup, shrink the headline/logo) and keeps the first one where no text or logo box touches a face. If none is clean, the least-covering one is kept and the gallery marks it "⚠ covers a face".
+- **White text always gets a very thin black outline** (~2.5% of the letter size, min ~1.2 px; `withSubtleOutline`) for contrast over photos (user request 2026-11-16). **Every other text gets an even thinner white outline** (~0.3%, min ~0.3 px).
+- **Faces are never covered** (plan P4, `model/faceLayout.ts`): the poster tries layouts in order of least change (zoom/move the crop, move the whole top block above the lineup, shrink the headline/logo) and keeps the first one where no text or logo box touches a face. Last resort before shrinking: the top and/or bottom block in a 56%-wide side column (left-aligned on the left, centred on the right). If none is clean, the least-covering one is kept and the gallery marks it "⚠ covers a face".
+- **Black and white is the whole flyer** (`monoStyle`): white or black background, black/white text, grey accent.
+- **No overlapping blocks:** heights use Konva-style word wrapping (`model/wrap.ts`); `blockOverlaps` (faceLayout) is checked by the BRAILLE e2e.
 - Poster: `regionLuma(analysis, crop, region)` measures the **visible, cropped** area behind the top block (3–32% of the height) and the bottom block (60–97%). `treatedLuma` applies the treatment (duotone inks), and `textColorForLuma` picks black or white. White text gets a soft drop shadow. The same colour tints the band logo.
 - House/editorial: text sits on a solid colour, and `textOn()` picks black or white by WCAG contrast.
 - **Planned** (`todo.md` 2b): scrims/gradients behind text, real contrast checks per text box, subject detection.

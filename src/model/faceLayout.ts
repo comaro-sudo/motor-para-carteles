@@ -4,6 +4,7 @@
  * gallery to mark flyers that still cover a face, and by the editor to warn.
  */
 import type { Measure } from './showLayout';
+import { wrapCount } from './wrap';
 import type { Asset, FlyerDoc, FlyerElement, ImageElement, TextElement } from './types';
 
 export interface Rect {
@@ -69,9 +70,10 @@ export function textBox(el: TextElement, W: number, H: number, measure: Measure)
   const boxW = el.w * W;
   let lines = 0;
   let widest = 0;
+  const width1px = (t: string) => (measure(t, el.fontFamily, el.fontWeight, el.italic) + el.letterSpacing * t.length) * stretch;
   for (const line of el.text.split('\n')) {
-    const lw = (measure(line, el.fontFamily, el.fontWeight, el.italic) + el.letterSpacing * line.length) * fontPx * stretch;
-    lines += Math.max(1, Math.ceil(lw / boxW - 1e-6));
+    const lw = width1px(line) * fontPx;
+    lines += wrapCount(line, width1px, fontPx, boxW);
     widest = Math.max(widest, Math.min(lw, boxW));
   }
   const x0 = el.x * W;
@@ -125,4 +127,21 @@ export function coveredFaceArea(doc: FlyerDoc, measure: Measure): number {
   let s = 0;
   for (const { rect } of blockBoxes(doc, measure)) for (const f of faces) s += intersection(rect, f);
   return s;
+}
+
+/**
+ * Pairs of blocks (text, logo) that overlap each other by more than `tolerance` of the
+ * smaller one (user, 2026-11-17: "text blocks overlapping"). Returns element ids.
+ */
+export function blockOverlaps(doc: FlyerDoc, measure: Measure, tolerance = 0.08): [string, string][] {
+  const boxes = blockBoxes(doc, measure);
+  const out: [string, string][] = [];
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i].rect;
+      const b = boxes[j].rect;
+      const small = Math.min(area(a), area(b));
+      if (small > 0 && intersection(a, b) / small > tolerance) out.push([boxes[i].el.id, boxes[j].el.id]);
+    }
+  return out;
 }

@@ -28,8 +28,10 @@ export default async function () {
     await fillShow(page, { photos, bandLogo: path.join(FIXTURES, 'band-logo.png'), headliner: 'NOCTURNA', date: '2026-11-27', venue: 'Nodriza Estudio', city: 'Monterrey', state: 'N.L.', acts: [['Glass Teeth']] });
     const t0 = Date.now();
     await page.click('.show-dialog button[type=submit]');
-    await page.waitForFunction(() => document.querySelectorAll('.card img').length === 24, { timeout: 120000 });
-    check('24 flyers in the desktop app', true, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
+    // Every photo × layout, plus a B&W twin of each flyer that isn't B&W.
+    const counts = await page.evaluate(() => { const vs = window.__flyer.useProject.getState().variants; return { n: vs.length, nonBw: vs.filter((v) => v.recipe.style.treatment !== 'bw').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size }; });
+    check('every photo × layout + B&W twins in the desktop app', counts.n === photos.length * counts.layouts + counts.nonBw, `${counts.n} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     const used = await page.evaluate(() => [...new Set(window.__flyer.useProject.getState().variants.flatMap((v) => v.doc.elements.filter((e) => e.type === 'text').map((e) => e.fontFamily)))]);
     check('several installed font families used', used.length >= 3, JSON.stringify(used));
     // Face detection inside WebView2 (ONNX Runtime WASM + CSP): needs a real photo with faces, from the BRAILLE test show if present.

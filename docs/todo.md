@@ -35,6 +35,14 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Venue presets (name, room, address, city, state): Nodriza Estudio, Paper Tiger
 - [ ] Date style presets (weekday/year on-off, separator, long/short month, ordinals, case)
 
+## Planned: installer that works offline (plan only, see `installer-plan.md`)
+- [ ] Static C runtime (no VC++ redistributable needed)
+- [ ] NSIS per-user installer; WebView2 via embedded bootstrapper (+ optional fully-offline variant); `.flyer` file association
+- [ ] Bundle free fonts (OFL) + fallback mapping + licences screen, so flyers look the same on a fresh PC
+- [ ] ONNX Runtime never reaches a CDN; no-network e2e (fail on any non-local request)
+- [ ] x64 + ARM64 builds (`npm run release`); 32-bit only if needed
+- [ ] Clean-VM checks: W10 22H2 x64 without updates, W11 x64, W11 ARM64, all with the network off after installing
+
 ## Follow-ups from P1–P4 (done 2026-11-16, see done.md)
 - [ ] P1: on desktop open of an embedded (web-saved) `.flyer`, offer to convert it to the `<name>.assets/` layout on next save
 - [ ] P3: remember the source folder in the project, so **Relink…** and **Add new photos from the folder** can re-scan it later
