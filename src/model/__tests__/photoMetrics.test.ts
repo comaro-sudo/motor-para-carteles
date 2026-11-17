@@ -54,6 +54,12 @@ describe('photo ranking', () => {
     expect(w(sharpPortrait)).toBeGreaterThan(w(blown));
   });
 
+  it('small files rank lower (soft when blown up)', () => {
+    const big = photo('big', 0.02, 1440, 1920);
+    const tiny = photo('tiny', 0.02, 443, 590);
+    expect(photoWeight(tiny, [big, tiny], 1.33)).toBeLessThan(photoWeight(big, [big, tiny], 1.33) * 0.6);
+  });
+
   it('very sharp (cluttered) photos get no bonus over merely sharp ones', () => {
     const a = photo('a', 0.015, 900, 1200); // above a third of the sharpest = "sharp enough"
     const b = photo('b', 0.04, 900, 1200);

@@ -19,14 +19,14 @@ export default async function () {
   const src = path.join(SHOW, 'source');
   const files = fs.readdirSync(src).filter((f) => /\.(jpe?g|png)$/i.test(f));
   const logo = files.find((f) => f.startsWith('481227572')); // white-on-black logo
-  const photos = [
-    ...files.filter((f) => f !== logo && !f.startsWith('Screenshot')).map((f) => path.join(src, f)),
-    ...fs.readdirSync(path.join(SHOW, 'clean')).map((f) => path.join(SHOW, 'clean', f)),
-  ];
+  // The user's original photos (the hand-cleaned screenshots in clean/ are superseded by the originals added on 2026-11-16).
+  const photos = files.filter((f) => f !== logo && !f.startsWith('Screenshot')).map((f) => path.join(src, f));
 
   const { browser, page, errors } = await openBrowser({ lang: 'es-MX' });
   // Fixed seed: the same 24 flyers every run, so output/NN-*.png matches card NN in braille.flyer.
-  await page.evaluate(() => (window.__flyerSeed = 20270116));
+  // FLYER_SEED=<n> makes a NEW batch in output/batch-<n>/ instead (the regression set is left alone).
+  const seed = Number(process.env.FLYER_SEED) || 20270116;
+  await page.evaluate((s) => (window.__flyerSeed = s), seed);
   await fillShow(page, {
     photos,
     bandLogo: logo && path.join(src, logo),
@@ -38,14 +38,14 @@ export default async function () {
     city: 'Monterrey',
     state: 'N.L.',
     priceDoor: '$100 MXN',
-    // Lineup as corrected in the user's own edit (output/BRAILLE … flyer v3.png).
-    acts: [['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
+    // Lineup as in source/event info.txt (updated by the user 2026-11-16).
+    acts: [['Imperios', 'Monclova'], ['Funeral Hymn', 'Altamira'], ['213 Quintas'], ['Punkis']],
   });
   await page.click('.show-dialog button[type=submit]');
   await page.waitForFunction(() => document.querySelectorAll('.card img').length === 24, { timeout: 180000 });
   check('24 flyers', true, `from ${photos.length} photos`);
 
-  const out = path.join(SHOW, 'output');
+  const out = process.env.FLYER_SEED ? path.join(SHOW, 'output', `batch-${seed}`) : path.join(SHOW, 'output');
   fs.mkdirSync(out, { recursive: true });
   // Only replace what this test wrote before (NN-*.png, braille.flyer). Never touch the user's own files here.
   for (const f of fs.readdirSync(out)) if (/^\d{2}-.*\.png$/.test(f) || f === 'braille.flyer') fs.rmSync(path.join(out, f));

@@ -65,5 +65,8 @@ export function photoWeight(photo: Asset, pool: Asset[], frameAspect: number): n
   const exposure = 1 - Math.min(0.6, Math.max(0, (q?.blown ?? 0) - 0.05) * 2);
   const ratio = Math.min(photo.aspect, frameAspect) / Math.max(photo.aspect, frameAspect);
   const fit = 0.6 + 0.4 * ratio; // frame shape matters, but cropping a good photo beats a bad one that fits
-  return (0.35 + 0.65 * s) * exposure * fit;
+  // Small files look soft on a 1080+ px flyer: below 900 px on the short side, weight drops.
+  const shortSide = Math.min(photo.width, photo.height);
+  const resolution = Math.min(1, Math.max(0.2, shortSide / 900));
+  return (0.35 + 0.65 * s) * exposure * fit * resolution;
 }
