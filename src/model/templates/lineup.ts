@@ -25,6 +25,7 @@ export const lineupTemplate: Template = {
   fontKinds: ['condensed', 'heavy'],
   placements: ['inset'],
   photoAspect: 0.6,
+  preference: 1.2,
   treatments: { color: 4, bw: 3, duotone: 3 },
   applies: (show) => !!show.headliner.trim() && show.support.some((a) => a.name.trim()),
 

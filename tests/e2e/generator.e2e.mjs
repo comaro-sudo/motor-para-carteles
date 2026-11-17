@@ -50,16 +50,29 @@ export default async function () {
 
   // 4. Star / reject
   const stars = await page.$$('.card .star');
+  const starredIds = await state(() => window.__flyer.useProject.getState().variants.filter((_, i) => i === 0 || i === 4).map((v) => v.id));
   await stars[0].click();
+  await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length === 28, { timeout: 60000 });
   await stars[4].click();
+  // Starring makes variations by itself: 3 other treatments + logo <-> typed name (no event name here) = 4 each.
+  await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length === 32 && !document.querySelector('.gallery .busy'), { timeout: 60000 });
+  const autoOk = await state((ids) => {
+    const vs = window.__flyer.useProject.getState().variants;
+    return ids.every((id) => {
+      const src = vs.find((v) => v.id === id).recipe;
+      const kids = vs.filter((v) => v.id !== id && v.recipe.seed === src.seed && v.recipe.photoId === src.photoId && v.recipe.templateId === src.templateId);
+      return kids.length === 4 && new Set(kids.map((k) => k.recipe.style.treatment + k.recipe.style.useLogo)).size === 4;
+    });
+  }, starredIds);
+  check('starring adds 4 variations of each starred flyer (same layout + photo)', autoOk);
   await (await page.$$('.card .reject'))[1].click();
   check('starred count = 2', (await page.$eval('.gallery-bar .primary', (b) => b.textContent)).includes('(2)'));
-  check('rejected card hidden', (await cards()) === 23);
+  check('rejected card hidden', (await cards()) === 31);
 
   // 5. More like this
   const firstLabel = (await page.$$eval('.card-label', (l) => l.map((x) => x.textContent)))[0].split(' · ')[0];
   await (await page.$$('.card [title="More like this"]'))[0].click();
-  await page.waitForFunction(() => document.querySelectorAll('.card').length === 31, { timeout: 60000 });
+  await page.waitForFunction(() => document.querySelectorAll('.card').length === 39, { timeout: 60000 });
   const after = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('more like this: 8 of the same template next to the card', after.slice(1, 9).every((x) => x === firstLabel));
 
@@ -105,7 +118,7 @@ export default async function () {
   await page.waitForFunction(() => window.__blobs.some(({ b }) => b.type === 'application/json'), { timeout: 30000 });
   const json = await state(async () => window.__blobs.filter(({ b }) => b.type === 'application/json').pop().b.text());
   const saved = JSON.parse(json);
-  check('saved v4 project', saved.schemaVersion === 4 && saved.variants.length === 32 && !!saved.show.bandLogoId);
+  check('saved v4 project', saved.schemaVersion === 4 && saved.variants.length === 40 && !!saved.show.bandLogoId);
   const tmp = path.join(os.tmpdir(), `flyer-e2e-${Date.now()}.flyer`);
   fs.writeFileSync(tmp, json);
   page.on('dialog', (d) => d.accept());
@@ -119,7 +132,7 @@ export default async function () {
   ]);
   await chooser.accept([tmp]);
   await page.waitForFunction(() => document.querySelectorAll('.card img').length >= 30, { timeout: 120000 });
-  check('reopened project', (await cards()) === 31);
+  check('reopened project', (await cards()) === 39);
   fs.rmSync(tmp);
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

@@ -92,6 +92,10 @@ export interface ImageElement extends BaseElement {
   contrast?: number; // -100..100, 0 = unchanged
   /** Map luminance onto [dark, light] colours. */
   duotone?: [string, string];
+  /** Saturation change, 0 = unchanged, 1 ≈ twice as saturated (Konva HSL). */
+  saturation?: number;
+  /** Brightness lift, -1..1 (0 = unchanged). */
+  luminance?: number;
   /** Recolour a logo: its shape (from alpha or luminance) filled with one colour. */
   tint?: { color: string; key: LogoKey };
 }
@@ -116,6 +120,8 @@ export interface PhotoAnalysis {
   grid?: number[];
   /** Image quality signals, used to rank photos in the generator. */
   quality?: PhotoQuality;
+  /** Detected faces, fractions of the image, biggest first. Crops aim for these. */
+  faces?: Crop[];
 }
 
 export const GRID_W = 12;
@@ -211,7 +217,7 @@ export interface FlyerDoc {
 
 // --- Generator ------------------------------------------------------------
 
-export type Treatment = 'color' | 'bw' | 'duotone';
+export type Treatment = 'color' | 'bw' | 'duotone' | 'neon';
 export type Placement = 'full' | 'inset';
 
 /** Visual choices a template is built with. Picked by the generator, stored in the recipe. */
@@ -228,6 +234,11 @@ export interface Style {
   density: 'minimal' | 'full';
   /** Show the band logo instead of the typed name (only when a logo was given). */
   useLogo?: boolean;
+  /**
+   * No band name at all, neither logo nor text: the event name carries it
+   * (e.g. "BRAILLE Y AMIGOS"). Only applies when the show has an event name.
+   */
+  hideBandName?: boolean;
 }
 
 export interface Recipe {

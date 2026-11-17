@@ -42,6 +42,7 @@ export function regionLuma(a: PhotoAnalysis | undefined, crop: Crop | undefined,
 
 /** Brightness after the image treatment (duotone maps luminance between its two inks). */
 export function treatedLuma(l: number, style: Pick<Style, 'treatment' | 'duotone'>): number {
+  if (style.treatment === 'neon') return Math.min(1, l * 1.1 + 0.08);
   if (style.treatment !== 'duotone') return l;
   const d = hexToHsl(style.duotone[0]).l;
   const li = hexToHsl(style.duotone[1]).l;

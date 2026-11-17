@@ -2,6 +2,7 @@
  * Building blocks shared by all templates. A template is a pure function:
  * (show, photo, style, fonts, measure) → background + elements.
  */
+import { luminance } from '../color';
 import { makeImage, makeText } from '../doc';
 import type { FontKind, FontRef, LayoutFonts } from '../fontPairs';
 import { copyFor, type Copy, type Measure } from '../showLayout';
@@ -46,6 +47,11 @@ export interface Template {
   placements: Placement[];
   /** Typical photo frame shape (h/w) on a 3:4 flyer; used to rank photos for this template. */
   photoAspect: number;
+  /**
+   * How much the user likes this layout, used to weight sampled batches ("generate more", "more like this").
+   * Learned from their favourites (BRAILLE, 2026-11-16: poster 14, house 6, lineup 4, night 1, editorial 0 of 25).
+   */
+  preference: number;
   /** Whether this layout suits the show (e.g. needs an event name or several bands). Default: always. */
   applies?: (show: ShowInfo) => boolean;
   /** Treatments with relative weights. */
@@ -101,14 +107,35 @@ export function frameOf(ab: Artboard): Frame {
  * Crop that fills a frame of aspect `frameAspect` (h/w) from a source of
  * aspect `srcAspect`, keeping faces (upper part) in view.
  */
-export function coverCrop(srcAspect: number, frameAspect: number, focusY = 0.35): Crop {
-  if (srcAspect > frameAspect) {
-    // Source is taller than the frame: keep the upper-middle part (faces).
-    const h = frameAspect / srcAspect;
-    return { x: 0, y: (1 - h) * focusY, w: 1, h };
+export function coverCrop(srcAspect: number, frameAspect: number, faces?: Crop[]): Crop {
+  // Size of the window (fractions of the source) that fills the frame.
+  const tall = srcAspect > frameAspect;
+  const w = tall ? 1 : srcAspect / frameAspect;
+  const h = tall ? frameAspect / srcAspect : 1;
+  const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
+  if (!faces?.length) {
+    // No faces known: upper-middle (where faces usually are) for tall photos, centre for wide ones.
+    return tall ? { x: 0, y: (1 - h) * 0.35, w, h } : { x: (1 - w) / 2, y: 0, w, h };
   }
-  const w = srcAspect / frameAspect;
-  return { x: (1 - w) / 2, y: 0, w, h: 1 };
+  // Aim for the faces: every face at least a quarter the size of the biggest (ignores tiny background faces).
+  const biggest = faces[0].w * faces[0].h;
+  let group = faces.filter((f) => f.w * f.h >= biggest * 0.25);
+  const span = (g: Crop[]) => ({
+    x0: Math.min(...g.map((f) => f.x)),
+    y0: Math.min(...g.map((f) => f.y)),
+    x1: Math.max(...g.map((f) => f.x + f.w)),
+    y1: Math.max(...g.map((f) => f.y + f.h)),
+  });
+  let b = span(group);
+  // If the group doesn't fit the window, keep the biggest face.
+  if (b.x1 - b.x0 > w * 0.95 || b.y1 - b.y0 > h * 0.9) {
+    group = [faces[0]];
+    b = span(group);
+  }
+  const cx = (b.x0 + b.x1) / 2;
+  const cy = (b.y0 + b.y1) / 2;
+  // Faces centred horizontally, a bit above the middle vertically (headroom above, bodies below).
+  return { x: clamp(cx - w / 2, 1 - w), y: clamp(cy - h * 0.4, 1 - h), w, h };
 }
 
 /** Image treatment from the style → element attributes. */
@@ -118,6 +145,9 @@ export function treatmentAttrs(style: Style): Partial<ImageElement> {
       return { grayscale: true, contrast: 18 };
     case 'duotone':
       return { duotone: style.duotone, contrast: 12 };
+    case 'neon':
+      // The photo's own colours, pushed bright and saturated.
+      return { saturation: 1.1, luminance: 0.08, contrast: 22 };
     default:
       return {};
   }
@@ -135,7 +165,7 @@ export function photoBox(ctx: BuildCtx, box: { x: number; y: number; w: number; 
     y: box.y / ab.height,
     w: box.w / ab.width,
     aspect: frameAspect,
-    crop: coverCrop(photo.aspect, frameAspect),
+    crop: coverCrop(photo.aspect, frameAspect, photo.analysis?.faces),
     ...treatmentAttrs(style),
   });
 }
@@ -178,7 +208,7 @@ export function writer(ctx: BuildCtx): Writer {
         );
     },
     text(bind, role, name, value, font, px, yPx, extra = {}) {
-      return makeText({
+      const el = makeText({
         name,
         bind,
         role,
@@ -194,8 +224,23 @@ export function writer(ctx: BuildCtx): Writer {
         align: ctx.style.align,
         ...extra,
       });
+      return withSubtleOutline(el, px, extra.strokeWidth !== undefined);
     },
   };
+}
+
+/** Outline width for white text: ~2.5% of the letter size, at least ~1.2 px so small text gets one too. */
+export const SUBTLE_OUTLINE_EM = 0.025;
+const SUBTLE_OUTLINE_MIN_PX = 1.2;
+
+/**
+ * White (or near-white) text gets a very thin black outline for contrast over
+ * photos (user request 2026-11-16). Invisible on dark backgrounds, so it is safe
+ * everywhere. Skipped when the template set its own outline.
+ */
+export function withSubtleOutline(el: TextElement, px: number, explicit: boolean): TextElement {
+  if (explicit || luminance(el.fill) < 0.75) return el;
+  return { ...el, stroke: '#000000', strokeWidth: Math.max(SUBTLE_OUTLINE_EM, SUBTLE_OUTLINE_MIN_PX / px) };
 }
 
 /**

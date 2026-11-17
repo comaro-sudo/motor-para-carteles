@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFlyer, planRecipes, showForDensity, type BuildEnv } from '../generator';
+import { autoVariations, buildFlyer, planRecipes, showForDensity, type BuildEnv } from '../generator';
 import { TEMPLATES } from '../templates';
 import type { FlyerDoc, Recipe, Style, TextElement } from '../types';
 import { act, fixture, fullInfo, measure, pairs } from './helpers';
@@ -248,5 +248,85 @@ describe('support act cities (from the user\'s BRAILLE v3 edit)', () => {
     const left = name.x * W;
     const right = (city.x + city.w / 1.1) * W;
     expect((left + right) / 2).toBeCloseTo(W / 2, -1);
+  });
+});
+
+describe("'every' mode: every photo in every layout", () => {
+  it('one flyer per photo × fitting template, photo by photo', () => {
+    const { assets, info, photos } = fixture({}, 4);
+    const r = planRecipes({ show: info, assets, fontPairs: pairs, count: 1, seed: 3, existing: [], mode: 'every' });
+    const fitting = TEMPLATES.filter((t) => !t.applies || t.applies(info));
+    expect(r).toHaveLength(photos.length * fitting.length);
+    for (const p of photos) for (const t of fitting) expect(r.filter((x) => x.photoId === p.id && x.templateId === t.id)).toHaveLength(1);
+    expect(r.slice(0, fitting.length).every((x) => x.photoId === r[0].photoId)).toBe(true); // grouped by photo
+  });
+
+  it('uses weak photos too (no filtering)', () => {
+    const { assets, info } = fixture({}, 6);
+    const weak = { ...Object.values(assets)[0], id: 'weak', width: 300, height: 200, aspect: 0.66 };
+    const all = { ...assets, weak };
+    const r = planRecipes({ show: { ...info, photoIds: [...info.photoIds, 'weak'] }, assets: all, fontPairs: pairs, count: 1, seed: 3, existing: [], mode: 'every' });
+    expect(r.some((x) => x.photoId === 'weak')).toBe(true);
+  });
+});
+
+describe('white text outline (user request 2026-11-16)', () => {
+  const { assets, info, photos } = fixture();
+  it('white text gets a very thin black outline; dark text does not', () => {
+    const d = buildFlyer({ templateId: 'poster', photoId: photos[0].id, seed: 1, style: style({ fg: '#ffffff' }) }, info, assets, env());
+    const texts = d.elements.filter((e): e is TextElement => e.type === 'text');
+    for (const t of texts) {
+      if (t.fill === '#ffffff') {
+        expect(t.stroke, t.bind).toBe('#000000');
+        expect(t.strokeWidth, t.bind).toBeGreaterThan(0);
+        expect(t.strokeWidth * t.fontSize * d.artboard.width, t.bind).toBeLessThan(Math.max(3, t.fontSize * d.artboard.width * 0.05));
+      }
+    }
+    const light = buildFlyer({ templateId: 'editorial', photoId: photos[0].id, seed: 1, style: style({ fg: '#1a1a1a', bg: '#ffffff' }) }, info, assets, env());
+    for (const t of light.elements.filter((e): e is TextElement => e.type === 'text' && e.fill === '#1a1a1a')) expect(t.strokeWidth).toBe(0);
+  });
+});
+
+describe('no band name (user request 2026-11-16)', () => {
+  const { assets, info, photos } = fixture();
+  const logo = { ...photos[0], id: 'logo1', analysis: { ...photos[0].analysis!, background: 'dark' as const, content: { x: 0, y: 0.3, w: 1, h: 0.4 } } };
+  const show = { ...info, eventName: 'Braille y amigos', bandLogoId: 'logo1' };
+  const all = { ...assets, logo1: logo };
+  for (const t of TEMPLATES) {
+    it(`${t.id}: neither logo nor typed band name; the event name stays`, () => {
+      const d = buildFlyer({ templateId: t.id, photoId: photos[0].id, seed: 2, style: style({ hideBandName: true, useLogo: true }) }, show, all, env());
+      expect(d.elements.some((e) => e.bind === 'headliner')).toBe(false);
+      expect(d.elements.some((e) => e.type === 'image' && e.assetId === 'logo1')).toBe(false);
+      expect(d.elements.some((e) => e.bind === 'eventName')).toBe(true);
+    });
+  }
+  it('poster keeps the event name small (no big headline)', () => {
+    const d = buildFlyer({ templateId: 'poster', photoId: photos[0].id, seed: 2, style: style({ hideBandName: true }) }, show, all, env());
+    const ev = d.elements.find((e) => e.bind === 'eventName') as TextElement;
+    expect(ev.fontSize * d.artboard.width).toBeLessThan(d.artboard.width * 0.07);
+  });
+  it('ignored without an event name (the band must appear somewhere)', () => {
+    const d = buildFlyer({ templateId: 'poster', photoId: photos[0].id, seed: 2, style: style({ hideBandName: true }) }, info, assets, env());
+    expect(d.elements.some((e) => e.bind === 'headliner')).toBe(true);
+  });
+});
+
+describe('the engine makes variations by itself', () => {
+  const { assets, info, photos } = fixture();
+  const show = { ...info, eventName: 'Braille y amigos', bandLogoId: 'logo1' };
+  const base = { templateId: 'poster', photoId: photos[0].id, seed: 7, style: style({ treatment: 'duotone', useLogo: true }) };
+  it('other treatments + band-name options, skipping existing ones', () => {
+    const v = autoVariations(base, show, [base]);
+    expect(v.map((r) => r.style.treatment).filter((t) => t !== 'duotone').sort()).toEqual(['bw', 'color', 'neon']);
+    expect(v.some((r) => r.style.hideBandName)).toBe(true);
+    expect(v.some((r) => !r.style.useLogo && !r.style.hideBandName && r.style.treatment === 'duotone')).toBe(true);
+    for (const r of v) expect([r.templateId, r.photoId, r.seed]).toEqual([base.templateId, base.photoId, base.seed]);
+    expect(autoVariations(base, show, [base, ...v])).toHaveLength(0);
+  });
+  it('sampled batches favour the layouts the user liked', () => {
+    const r = planRecipes({ show: { ...show, bandLogoId: null }, assets, fontPairs: pairs, count: 40, seed: 5, existing: [] });
+    const n = (id: string) => r.filter((x) => x.templateId === id).length;
+    expect(n('poster')).toBeGreaterThan(n('editorial') * 3);
+    expect(n('editorial')).toBeGreaterThan(0);
   });
 });

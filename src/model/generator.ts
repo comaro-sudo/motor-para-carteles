@@ -37,11 +37,22 @@ export interface PlanInput {
   existing: Recipe[];
   /** "More like this": keep the template and/or photo fixed. */
   lock?: { templateId?: string; photoId?: string };
+  /**
+   * 'every' = every photo in every layout that fits the show (one flyer each; `count` is ignored).
+   * 'sample' (default) = `count` flyers spread over templates and photos, favouring strong photos.
+   */
+  mode?: 'every' | 'sample';
   templates?: Template[];
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : ''].join('|');
+  [r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : ''].join('|');
+
+/** No band name (logo or text) when the style hides it and the event name already carries it. */
+export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
+  if (!style.hideBandName || !show.eventName.trim()) return show;
+  return { ...show, headliner: '', headlinerOrigin: '', bandLogoId: null };
+}
 
 /** The show as a flyer of this density shows it: minimal keeps band, date, venue, city/state and support. */
 export function showForDensity(show: ShowInfo, density: Style['density'] | undefined): ShowInfo {
@@ -81,6 +92,7 @@ function readableAccent(base: string, bg: string, fg: string): string {
 export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false): Style {
   // Very dark photos turn near-black in B&W or duotone (dark ink): keep their own colours.
   const dark = (photo?.analysis?.quality?.mean ?? 0.3) < 0.2;
+  // (Neon is offered through Variations only, so existing seeds keep producing the same flyers.)
   const weights = dark ? { color: 1 } : template.treatments;
   const treatment = pickWeighted(rng, Object.values(weights).some((w) => w) ? weights : { color: 1 });
   const placement = pickOne(rng, template.placements);
@@ -156,6 +168,19 @@ export function planRecipes(input: PlanInput): Recipe[] {
       return [t.id, ws.map((w) => (pool.length >= 6 && w < best * WEAK_PHOTO ? 0 : w))];
     }),
   );
+  if (input.mode === 'every') {
+    // Photo by photo (in the order given), each through every fitting layout.
+    const hasLogo = !!(input.show.bandLogoId && input.assets[input.show.bandLogoId]);
+    const every: Recipe[] = [];
+    for (const photoId of photos) {
+      for (const template of templates) {
+        const seed = Math.floor(rng() * 2 ** 31);
+        every.push({ templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo) });
+      }
+    }
+    return every;
+  }
+
   const used = new Map<string, number>();
   /** Fair share by weight: the photo with the highest weight / (times used + 1). */
   const pickPhoto = (t: Template): string => {
@@ -172,13 +197,26 @@ export function planRecipes(input: PlanInput): Recipe[] {
     return bestI >= 0 ? shuffled[bestI] : (shuffled[0] ?? '');
   };
   const tOffset = Math.floor(rng() * templates.length);
+  // Layouts by the user's preference, fair-shared (a liked layout gets more flyers, none is starved).
+  const tUsed = new Map<string, number>();
+  const pickTemplate = (i: number): Template => {
+    let best = templates[(i + tOffset) % templates.length];
+    let bestScore = -1;
+    templates.forEach((t, k) => {
+      const score = (t.preference ?? 1) / (1 + (tUsed.get(t.id) ?? 0)) + ((k + tOffset) % templates.length) * 1e-6;
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    });
+    tUsed.set(best.id, (tUsed.get(best.id) ?? 0) + 1);
+    return best;
+  };
   let attempts = 0;
   let i = 0;
   while (out.length < input.count && attempts < input.count * 30) {
     attempts++;
-    const template = input.lock?.templateId
-      ? (getTemplate(input.lock.templateId) ?? templates[0])
-      : templates[(i + tOffset) % templates.length];
+    const template = input.lock?.templateId ? (getTemplate(input.lock.templateId) ?? templates[0]) : pickTemplate(i);
     const photoId = input.lock?.photoId ?? pickPhoto(template);
     used.set(photoId, (used.get(photoId) ?? 0) + 1);
     const seed = Math.floor(rng() * 2 ** 31);
@@ -208,7 +246,7 @@ export function buildFlyer(recipe: Recipe, show: ShowInfo, assets: Record<string
   const fonts = findPair(env.fontPairs, recipe.style.fontPairId);
   const result = template.build({
     artboard,
-    show: showForDensity(show, recipe.style.density),
+    show: showForBandName(showForDensity(show, recipe.style.density), recipe.style),
     assets,
     photo: assets[recipe.photoId],
     style: recipe.style,
@@ -218,4 +256,33 @@ export function buildFlyer(recipe: Recipe, show: ShowInfo, assets: Record<string
     rng: rngFrom(recipe.seed),
   });
   return { artboard: { ...artboard, background: result.background }, show, assets, elements: result.elements };
+}
+
+/**
+ * A variation of an existing flyer: same template, photo, seed and layout,
+ * with some style choices changed (e.g. no logo, B&W, neon colours).
+ */
+export function deriveRecipe(recipe: Recipe, patch: Partial<Style>): Recipe {
+  return { ...recipe, style: { ...recipe.style, ...patch } };
+}
+
+/**
+ * The variations the engine makes by itself when a flyer is starred: the other
+ * treatments, and the band-name alternatives (no band name when there is an
+ * event name; logo <-> typed name when there is a logo). Skips ones in `existing`.
+ */
+export function autoVariations(recipe: Recipe, show: ShowInfo, existing: Recipe[]): Recipe[] {
+  const st = recipe.style;
+  const patches: Partial<Style>[] = [];
+  for (const t of ['color', 'neon', 'bw', 'duotone'] as const) if (t !== st.treatment) patches.push({ treatment: t });
+  if (show.eventName.trim() && !st.hideBandName) patches.push({ hideBandName: true, useLogo: false });
+  if (show.bandLogoId && !st.hideBandName) patches.push({ useLogo: !st.useLogo });
+  const same = (a: Recipe, b: Recipe) =>
+    a.templateId === b.templateId &&
+    a.photoId === b.photoId &&
+    a.seed === b.seed &&
+    a.style.treatment === b.style.treatment &&
+    !!a.style.useLogo === !!b.style.useLogo &&
+    !!a.style.hideBandName === !!b.style.hideBandName;
+  return patches.map((p) => deriveRecipe(recipe, p)).filter((r) => !existing.some((e) => same(e, r)));
 }

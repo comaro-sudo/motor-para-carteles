@@ -61,12 +61,14 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
     contrast: el.contrast ?? 0,
     duotoneDark: el.duotone?.[0],
     duotoneLight: el.duotone?.[1],
+    saturation: el.saturation ?? 0,
+    luminance: el.luminance ?? 0,
     tintColor: el.tint?.color,
     tintKey: el.tint?.key,
   };
 }
 
-export const isFiltered = (el: ImageElement) => !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint;
+export const isFiltered = (el: ImageElement) => !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
 
 /** Maps each pixel's luminance onto a gradient between two colours (attrs duotoneDark/Light). */
 export function Duotone(this: Konva.Node, imageData: ImageData) {
@@ -102,6 +104,7 @@ export function imageFilters(el: ImageElement) {
   const f: Konva.Filter[] = [];
   if (el.grayscale) f.push(Konva.Filters.Grayscale);
   if (el.contrast) f.push(Konva.Filters.Contrast);
+  if (el.saturation || el.luminance) f.push(Konva.Filters.HSL);
   if (el.duotone) f.push(Duotone as Konva.Filter);
   if (el.tint) f.push(Tint as Konva.Filter);
   return f;

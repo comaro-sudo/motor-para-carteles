@@ -32,6 +32,16 @@ export default async function () {
     check('24 flyers in the desktop app', true, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
     const used = await page.evaluate(() => [...new Set(window.__flyer.useProject.getState().variants.flatMap((v) => v.doc.elements.filter((e) => e.type === 'text').map((e) => e.fontFamily)))]);
     check('several installed font families used', used.length >= 3, JSON.stringify(used));
+    // Face detection inside WebView2 (ONNX Runtime WASM + CSP): needs a real photo with faces, from the BRAILLE test show if present.
+    const group = path.join(ROOT, 'reference/test-shows/braille/source/759408887_122249415026263383_6239068862061515345_n.jpg');
+    if (fs.existsSync(group)) {
+      const faces = await page.evaluate(async (b64) => {
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const file = new File([bytes], 'group.jpg', { type: 'image/jpeg' });
+        return (await window.__flyer.importImage(file)).analysis?.faces?.length ?? 0;
+      }, fs.readFileSync(group).toString('base64'));
+      check('face detection works in the desktop app', faces >= 2, `${faces} faces in the band photo`);
+    }
     check('no page errors', errors.length === 0, errors.join(' | '));
     await browser.disconnect();
   } finally {

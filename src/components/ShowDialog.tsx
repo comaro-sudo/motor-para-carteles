@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { actions, BATCH_SIZE } from '../lib/actions';
+import { actions } from '../lib/actions';
 import { assetUrl, importImageFiles, useAssetUrls } from '../lib/assets';
 import type { Act, Asset, ShowInfo } from '../model/types';
 import { useProject } from '../store/projectStore';
@@ -208,8 +208,8 @@ export function ShowDialog() {
       >
         <h2>{mode === 'create' ? 'New show' : 'Show details'}</h2>
         <p className="hint">
-          Fill in the event once and add as many photos of the main band as you like. The engine creates {BATCH_SIZE} different
-          flyers to choose from. Fields marked * are required; the rest are optional.
+          Fill in the event once and add as many photos of the main band as you like. The engine puts every photo into every
+          layout that fits the show, so you can pick from all of them. Fields marked * are required; the rest are optional.
         </p>
 
         {/* ---- Photos ---- */}
@@ -363,7 +363,7 @@ export function ShowDialog() {
             </button>
           )}
           <button type="submit" className="primary">
-            {mode === 'create' ? `Generate ${BATCH_SIZE} flyers` : 'Apply to all flyers'}
+            {mode === 'create' ? 'Generate flyers' : 'Apply to all flyers'}
           </button>
         </div>
       </form>

@@ -17,8 +17,8 @@ export default async function () {
   page.on('dialog', (d) => d.accept());
   const [chooser] = await Promise.all([page.waitForFileChooser(), page.evaluate(() => void window.__flyer.actions.open())]);
   await chooser.accept([FILE]);
-  await page.waitForFunction(() => document.querySelectorAll('.card img').length === 24, { timeout: 120000 });
-  check('project opens with 24 flyers', true);
+  await page.waitForFunction(() => document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 300000 });
+  check('project opens with all its flyers', true, `${await page.$$eval('.card', (c) => c.length)} cards`);
   const id = await page.evaluate(() => window.__flyer.useProject.getState().variants[7].id);
   await page.click(`.card[data-variant="${id}"] .thumb-btn`);
   await page.waitForSelector('.canvas-area');

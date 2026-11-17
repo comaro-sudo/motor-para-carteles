@@ -39,19 +39,22 @@ export default async function () {
     state: 'N.L.',
     priceDoor: '$100 MXN',
     // Lineup as in source/event info.txt (updated by the user 2026-11-16).
-    acts: [['Imperios', 'Monclova'], ['Funeral Hymn', 'Altamira'], ['213 Quintas'], ['Punkis']],
+    acts: [['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira'], ['213 Quintas'], ['Punkis']],
   });
   await page.click('.show-dialog button[type=submit]');
-  await page.waitForFunction(() => document.querySelectorAll('.card img').length === 24, { timeout: 180000 });
-  check('24 flyers', true, `from ${photos.length} photos`);
+  await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
+  const n = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+  const layouts = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.map((v) => v.recipe.templateId)).size);
+  check('every photo in every layout', n === photos.length * layouts, `${n} flyers = ${photos.length} photos × ${layouts} layouts`);
 
   const out = process.env.FLYER_SEED ? path.join(SHOW, 'output', `batch-${seed}`) : path.join(SHOW, 'output');
   fs.mkdirSync(out, { recursive: true });
-  // Only replace what this test wrote before (NN-*.png, braille.flyer). Never touch the user's own files here.
-  for (const f of fs.readdirSync(out)) if (/^\d{2}-.*\.png$/.test(f) || f === 'braille.flyer') fs.rmSync(path.join(out, f));
+  // Only replace what this test wrote before (NN-*.png / NNN-*.png, braille.flyer). Never touch the user's own files here.
+  for (const f of fs.readdirSync(out)) if (/^\d{2,3}-.*\.png$/.test(f) || f === 'braille.flyer') fs.rmSync(path.join(out, f));
   const pngs = await renderAll(page);
-  pngs.forEach((p, i) => fs.writeFileSync(path.join(out, `${String(i + 1).padStart(2, '0')}-${p.name}.png`), p.png));
-  check('wrote flyers for review', pngs.length === 24, out);
+  const pad = n > 99 ? 3 : 2;
+  pngs.forEach((p, i) => fs.writeFileSync(path.join(out, `${String(i + 1).padStart(pad, '0')}-${p.name}.png`), p.png));
+  check('wrote flyers for review', pngs.length === n, out);
 
   // Save the project too, so any flyer can be opened and edited in the app (File → Open).
   const before = await page.evaluate(() => window.__blobs.length);
@@ -59,7 +62,7 @@ export default async function () {
   await page.waitForFunction((n) => window.__blobs.slice(n).some(({ b }) => b.type === 'application/json'), { timeout: 60000 }, before);
   const json = await page.evaluate(async (n) => window.__blobs.slice(n).find(({ b }) => b.type === 'application/json').b.text(), before);
   fs.writeFileSync(path.join(out, 'braille.flyer'), json);
-  check('saved editable project', JSON.parse(json).variants.length === 24, path.join(out, 'braille.flyer'));
+  check('saved editable project', JSON.parse(json).variants.length === n, path.join(out, 'braille.flyer'));
   check('Spanish copy', (await page.$$eval('.card-label', () => 1)) === 1 && (await page.evaluate(() => navigator.language)).startsWith('es'));
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

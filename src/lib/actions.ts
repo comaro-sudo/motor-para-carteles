@@ -6,9 +6,9 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { buildFlyer, planRecipes, type BuildEnv } from '../model/generator';
+import { autoVariations, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { applyShowToDoc, headlineOf } from '../model/showLayout';
-import type { Asset, FlyerDoc, Recipe, ShowInfo, Variant } from '../model/types';
+import type { Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
@@ -133,12 +133,15 @@ export const actions = {
       useProject.setState({ show, assets, dirty: true });
       const generatedCount = useProject.getState().variants.filter((v) => v.recipe).length;
       if (mode === 'create' || generatedCount === 0) {
-        busy(`Generating ${BATCH_SIZE} flyers…`);
+        busy(`Generating every photo in every layout…`);
         useProject.setState({ view: 'gallery', editingId: null, thumbs: {}, variants: useProject.getState().variants.filter((v) => v.edited) });
         const env = await buildEnv();
-        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [] });
+        // First batch: every photo in every layout that fits the show.
+        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every' });
+        const layouts = new Set(recipes.map((r) => r.templateId)).size;
+        busy(`Rendering ${recipes.length} flyers (${show.photoIds.length} photos × ${layouts} layouts)…`);
         await addGenerated(recipes);
-        notify(`Generated ${recipes.length} flyers`);
+        notify(`Generated ${recipes.length} flyers: ${show.photoIds.length} photos × ${layouts} layouts`);
       } else {
         busy('Updating flyers…');
         await rebuildAll(await buildEnv());
@@ -181,9 +184,30 @@ export const actions = {
       await addGenerated([...a, ...b], id);
     }),
 
+  /** A variation of one flyer: same layout + photo, some style choices changed (logo, treatment). Inserted next to it. */
+  deriveVariant: (id: string, patch: Partial<Style>) =>
+    run('Variation', async () => {
+      const src = useProject.getState().variants.find((v) => v.id === id);
+      if (!src?.recipe) return;
+      busy('Making variation…');
+      await addGenerated([deriveRecipe(src.recipe, patch)], id);
+    }),
+
   toggleStar: (id: string) => {
-    const v = useProject.getState().variants.find((x) => x.id === id);
-    if (v) useProject.getState().patchVariant(id, { starred: !v.starred, rejected: false });
+    const { variants, show, autoVariations: auto } = useProject.getState();
+    const v = variants.find((x) => x.id === id);
+    if (!v) return;
+    useProject.getState().patchVariant(id, { starred: !v.starred, rejected: false });
+    // Starring = "I like this": the engine adds its variations by itself.
+    if (!v.starred && auto && v.recipe) {
+      const extra = autoVariations(v.recipe, show, variants.flatMap((x) => (x.recipe ? [x.recipe] : [])));
+      if (extra.length)
+        void run('Variations', async () => {
+          busy(`Adding ${extra.length} variations of the starred flyer…`);
+          await addGenerated(extra, id);
+          notify(`Added ${extra.length} variations next to the starred flyer`);
+        });
+    }
   },
 
   toggleReject: (id: string) => {

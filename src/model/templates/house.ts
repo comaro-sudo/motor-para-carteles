@@ -50,6 +50,7 @@ export const houseTemplate: Template = {
   fontKinds: ['condensed', 'heavy'],
   placements: ['inset'],
   photoAspect: 0.8,
+  preference: 1.6,
   treatments: { color: 7, bw: 2, duotone: 1 },
 
   build(ctx) {

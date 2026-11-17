@@ -31,6 +31,7 @@ export const posterTemplate: Template = {
   fontKinds: ['condensed', 'heavy'],
   placements: ['full'],
   photoAspect: 1.33,
+  preference: 3,
   treatments: { bw: 4, color: 3, duotone: 3 },
 
   build(ctx) {
@@ -76,7 +77,9 @@ export const posterTemplate: Template = {
       y += px + f.gap * 0.6;
     }
     const head = headlineOf(show);
-    if (head.bind === 'headliner' && show.eventName.trim()) {
+    // Band name hidden: the event name stays the small tracked line on top, nothing big under it (user's BRAILLE v3).
+    const eventOnly = !!style.hideBandName && head.bind === 'eventName';
+    if ((head.bind === 'headliner' || eventOnly) && show.eventName.trim()) {
       const v = show.eventName.trim().toUpperCase();
       const px = w.fit(v, meta, TRACK, f.sw * 0.7, f.sw * 0.06, f.sw * 0.03);
       top.push(w.text('eventName', 'meta', 'Event name', v, meta, px, y, metaStyle));
@@ -84,7 +87,9 @@ export const posterTemplate: Template = {
     }
     let headPx = f.sw * 0.15;
     const logo = head.bind === 'headliner' ? bandLogo(ctx) : undefined;
-    if (logo) {
+    if (eventOnly) {
+      // no headline
+    } else if (logo) {
       const { el, h } = logoHeadline(ctx, logo, y, f.sw * 0.92, f.sh * 0.26, topFg, style.align);
       top.push(el);
       y += h + f.gap * 0.6;

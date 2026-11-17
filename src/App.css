@@ -629,3 +629,55 @@ input.invalid {
   max-height: 280px;
   overflow-y: auto;
 }
+
+/* Variations menu on gallery cards */
+.card {
+  position: relative;
+}
+.variations {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 40px;
+  z-index: 5;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 10px 30px #000c;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.var-title {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.var-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.var-row button.active {
+  border-color: var(--accent);
+  background: #2e2648;
+}
+.var-logo {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.var-row.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.auto-var {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}

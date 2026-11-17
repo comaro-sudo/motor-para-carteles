@@ -128,6 +128,19 @@ The user edits generated flyers in the app, and those edits are the most direct 
 | B&W photo | Already a treatment. |
 | Lineup reordered (213 Quintas first) and data corrected ("Imperio", Funeral Hymn from **Altamira**) | Data, not design: the BRAILLE test show uses the corrected lineup. |
 
+### Favourites (BRAILLE, 2026-11-16)
+The user picked 25 of 95 flyers (`reference/test-shows/braille/output/I-liked-these-the-best/`):
+
+| Layout | Picked / made |
+|---|---|
+| Photo poster | 14 / 19 |
+| House template | 6 / 19 |
+| Typographic lineup | 4 / 19 |
+| Themed night | 1 / 19 |
+| Minimal editorial | 0 / 19 |
+
+Also: 18/25 in colour, 18/25 with the band logo. → `template.preference` weights sampled batches accordingly.
+
 ## 8. What this means for the engine
 
 > **Main workflow (decided 2026-11-15):** the user enters the event info once and drops in many photos of the main band, and the engine generates **a batch of different flyers** to choose from. The archetypes in §2 are the generator's **templates**. The treatments in §6 and the type looks in §5 are its **style axes**. See `plan.md` → "Main workflow".

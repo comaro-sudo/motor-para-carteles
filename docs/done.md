@@ -162,3 +162,24 @@
 - [x] **Fixed a data-loss risk:** the BRAILLE test used to empty `output/` before writing. Now it only replaces its own `NN-*.png` and `braille.flyer`. (A run before the fix may have deleted other user files saved in `output/`; v3 was copied first and restored.)
 - [x] Verified: `npm test` 65/65, BRAILLE re-run reviewed against the user's v3.
 
+## 2026-11-16 — Variations, Neon, and every photo in every layout
+- [x] Lineup fix from the user: **Imperio** (not Imperios). The BRAILLE test show uses the updated `event info.txt` (+ Punkis) and the user's 19 original photos.
+- [x] **◐ Variations** menu on gallery cards: same layout/photo/seed with another treatment and/or logo on/off (`deriveRecipe`, `actions.deriveVariant`).
+- [x] New **Neon** treatment: the photo's own colours, bright and saturated (Konva HSL + contrast). Offered through Variations only, so seeds keep producing the same flyers.
+- [x] Made the user's requested versions: #06 without logo (same duotone / neon / B&W) and #16 without logo (B&W / colour) → `reference/test-shows/braille/output/variations/` (+ `variations.flyer`). Script: `npm run test:e2e:braille-variations`.
+- [x] **The first batch is now every photo in every layout that fits the show** (`mode: 'every'`), as the user asked. BRAILLE: 95 flyers = 19 photos × 5 layouts, in ~18 s incl. build. "Generate more" / "more like this" still add sampled extras.
+- [x] Low-resolution photos rank lower in sampled batches (short side < 900 px).
+- [x] Verified: `npm test` 68/68, main e2e PASS, BRAILLE 95 flyers PASS.
+- [x] **White text gets a very thin black outline** (user request): about 2.5% of the letter size, at least ~1.2 px (`withSubtleOutline` in `templates/common.ts`). All templates; invisible on dark backgrounds.
+- [x] Variations re-rendered with the outline (`tests/e2e/braille-variations-refresh.e2e.mjs`, which finds versions by recipe, not position, and skips files open in another program).
+- [x] **"Without the logo" = no band name at all** (user clarification): new Variations choice **Band name: Logo / Text / None** (`style.hideBandName`, `showForBandName`). With None, the event name carries the band ("BRAILLE Y AMIGOS"): poster keeps it as the small top line with no big headline (like the user's v3), and other layouts promote it to the headline. Ignored when there is no event name.
+- [x] Redid the user's 5 versions with no band name: `output/variations/` + `variations.flyer` (`npm run test:e2e:braille-variations`, which identifies flyers by recipe, never by position).
+
+## 2026-11-16 (late) — Faces, the engine's own variations, learned preferences
+- [x] **Crops aim for faces.** Local face detector (Ultra-Light-Fast RFB-320, 1.2 MB, MIT) via ONNX Runtime Web (WASM), run once at import; faces stored in `analysis.faces`. `coverCrop` centres every crop on the faces (group if it fits, else the biggest face; tiny background faces ignored). BRAILLE: faces found in all group/portrait shots; most dark live shots have none and keep the old rule. Model in `public/models/` (+ licence); runtime copied by `scripts/copy-ort.mjs`; CSP allows WASM.
+- [x] **The engine makes variations itself:** starring a flyer adds its other treatments (Colour/Neon/B&W/Duotone) and band-name alternatives next to it (`autoVariations`). Gallery checkbox "Variations when starring" (on by default).
+- [x] **Learned from the user's 25 favourites of 95** (`output/I-liked-these-the-best/`): poster 14, house 6, lineup 4, night 1, editorial 0; colour 18; logo 18. Templates now carry a `preference` that weights sampled batches ("generate more", "more like this"). The first batch stays every photo × every layout.
+- [x] New batch: `reference/test-shows/braille/output/batch-91506/` (95 flyers + `braille.flyer`). The user's `I-liked-these-the-best/` and other files untouched.
+- [x] Plans written (no code, as asked): P1 `.flyer` opens without photos (cause confirmed: CSP blocks `fetch(data:)`), P2 white outline for non-white text, P3 new project from a folder (event info + photos + logo.png; also no-band-name flyers when the band is in the event name). See `todo.md`.
+- [x] Verified: `npm test` 84/84, main e2e PASS (incl. auto-variations), BRAILLE PASS.
+

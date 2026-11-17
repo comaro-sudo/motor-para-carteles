@@ -70,7 +70,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
   "letterSpacing", "stroke", "strokeWidth", "stretch"?, "shadow"? }
 // image
 { …common, "type": "image", "assetId", "aspect", "crop"?: { "x","y","w","h" },
-  "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"],
+  "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"], "saturation"?, "luminance"?,   // neon = saturation 1.1, luminance 0.08, contrast 22
   "tint"?: { "color": "#ffffff", "key": "alpha" | "light" | "dark" } }   // logo recolour
 ```
 

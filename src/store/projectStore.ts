@@ -24,6 +24,8 @@ interface ProjectState {
   dirty: boolean;
   busy: string | null; // e.g. "Generating 24 flyers…"
   filter: GalleryFilter;
+  /** Starring a flyer also makes its variations (other treatments, band-name options). */
+  autoVariations: boolean;
 
   set: (patch: Partial<ProjectState>) => void;
   patchVariant: (id: string, patch: Partial<Variant>) => void;
@@ -42,6 +44,7 @@ export const initialProject = () => ({
   dirty: false,
   busy: null,
   filter: 'all' as GalleryFilter,
+  autoVariations: true,
 });
 
 export const useProject = create<ProjectState>((set) => ({

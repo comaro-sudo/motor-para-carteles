@@ -31,6 +31,7 @@ export const editorialTemplate: Template = {
   fontKinds: ['serif', 'mono'],
   placements: ['inset'],
   photoAspect: 1.1,
+  preference: 0.3,
   treatments: { color: 6, bw: 4 },
 
   build(ctx) {

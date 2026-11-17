@@ -22,6 +22,7 @@ export const nightTemplate: Template = {
   fontKinds: ['condensed', 'heavy', 'serif'],
   placements: ['inset'],
   photoAspect: 0.9,
+  preference: 0.6,
   treatments: { color: 4, duotone: 4, bw: 2 },
   applies: (show) => !!show.eventName.trim(),
 

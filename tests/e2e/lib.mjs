@@ -105,9 +105,9 @@ export async function renderAll(page) {
       let s = '';
       for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       const r = v.recipe;
-      res.push({ name: r ? `${r.templateId}-${r.style.treatment}-${r.style.density}${r.style.useLogo ? '-logo' : ''}` : 'custom', data: btoa(s) });
+      res.push({ name: r ? `${r.templateId}-${r.style.treatment}-${r.style.density}${r.style.useLogo ? '-logo' : ''}` : 'custom', photo: r?.photoId, data: btoa(s) });
     }
     return res;
   });
-  return out.map((o) => ({ name: o.name, png: Buffer.from(o.data, 'base64') }));
+  return out.map((o) => ({ name: o.name, photo: o.photo, png: Buffer.from(o.data, 'base64') }));
 }

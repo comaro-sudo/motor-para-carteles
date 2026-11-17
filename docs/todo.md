@@ -4,6 +4,8 @@
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
 
 **2a. Generator core** ✅ done (see done.md). Follow-ups:
+- [ ] Gallery grouping/filter for big batches (95+ flyers): by photo, by layout, by treatment
+- [ ] Consider Neon in random batches (changes existing seeds' results; announce first)
 - [ ] Gallery: format picker (generate for Story / Square / Print as well as 3:4), select several cards for export
 - [ ] Gallery: drag a card's photo onto another template; "lock" a style axis
 - [ ] Inspector controls for the new properties: duotone colours, crop/pan inside the frame, text stretch, shadow
@@ -32,6 +34,31 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] "Free with RSVP" price option; release note; extras (VIP, matinee, costume contest)
 - [ ] Venue presets (name, room, address, city, state): Nodriza Estudio, Paper Tiger
 - [ ] Date style presets (weekday/year on-off, separator, long/short month, ordinals, case)
+
+## Planned (user asked: plan only, no code yet)
+
+### P1. Opening a .flyer shows layouts but no photos
+**Diagnosis (confirmed 2026-11-16 in the desktop exe):** files saved by the web build / the test scripts (e.g. `reference/test-shows/braille/output/braille.flyer`) embed photos as `data:` URLs. On open, `actions.open()` turns each one into a Blob with `fetch(dataUrl)`, but the desktop app's Content Security Policy (`connect-src 'self' ipc: http://ipc.localhost`) blocks `fetch` of `data:` URLs → every embedded photo is reported missing → layouts without photos. (Projects saved *by the desktop app* use the `<name>.assets/` folder and a different code path.)
+- [ ] Decode embedded images without `fetch` (base64 → bytes → Blob in `lib/assets.ts`), so no CSP change is needed
+- [ ] When photos are missing, say so clearly ("19 photos missing") and offer **Relink…**: pick a folder, match files by name/size, re-attach
+- [ ] On desktop open of an embedded (web-saved) file, offer to convert it to the normal `<name>.assets/` layout on next save
+- [ ] Test: desktop e2e opens an embedded `.flyer` and a folder-based `.flyer` and checks every image has pixels (needs a test-only open-by-path command in debug builds, since native dialogs can't be automated)
+
+### P2. Dark text gets a very subtle white perimeter
+Mirror of the white-text rule (done): **any text that isn't white** (black, accent colours) gets a very thin **white** outline for separation from busy photos.
+- [ ] In `withSubtleOutline` (`templates/common.ts`): luminance ≥ 0.75 → black outline (today); otherwise → white outline. Same width rule (~2.5% of the letter size, min ~1.2 px); maybe a slightly lower opacity for coloured text so it doesn't look like a sticker
+- [ ] Check it on light solid backgrounds (house/editorial/lineup on paper): a white outline on white paper is invisible, so it is harmless there
+- [ ] Unit test (every non-white text has a white outline) + visual check on BRAILLE posters with black logo/text over bright walls
+
+### P3. New project from the .exe: event info + a folder of pictures
+When a new project starts in the desktop app (startup or **New**), the engine asks for the event information and **one folder** that holds everything, then generates.
+- [ ] **Folder picker** (native, Rust): imports every image in the folder (jpg/png/webp; optionally subfolders). No file-by-file uploads.
+- [ ] **Recognise the band logo** in the folder: a file named `logo.*` (also `*logo*`, e.g. `braille-logo.png`) becomes the **Band logo**, not a photo. Fallback heuristic: mostly flat background + a small content box (`analysis.background` / `content`); ask before using it.
+- [ ] **Read the event info** from a text file in the folder if there is one (e.g. `event info.txt`: date, venue, event name, "Nos acompañan:" list with `(city)`, price). Pre-fill the dialog and let the user confirm or fix it. Otherwise the dialog is filled by hand as today.
+- [ ] Skip files that are clearly not photos (screenshots with app UI → flag them; see `image-cleanup-plan.md`).
+- [ ] **If the main band's name is in the event name** (e.g. "BRAILLE y amigos" contains "BRAILLE"; case- and accent-insensitive), the first batch **also** makes every flyer **without the band name**: no logo and no typed name (`style.hideBandName`), since the event name already shows it. So BRAILLE: 19 photos × 5 layouts × {with band name, without} = 190 flyers. Otherwise only the normal set.
+- [ ] Remember the folder in the project, so **Relink…** (P1) and **Add new photos from the folder** can re-scan it later.
+- [ ] Tests: unit for the event-info parser, the logo-file rule and the name-in-event rule; desktop e2e with a test-only open-folder-by-path hook (native dialogs can't be automated).
 
 ## Phase 2+ — Editor features the templates need
 - [ ] House templates / brand kits: save a layout + fonts + colours + footer and reuse it per show

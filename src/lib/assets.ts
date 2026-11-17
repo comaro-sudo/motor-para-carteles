@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { rgbToHex, rgbToHsl, hslToRgb } from '../model/color';
 import { makeAsset } from '../model/doc';
+import { detectFaces } from './faces';
 import { GRID_H, GRID_W, type Asset, type PhotoAnalysis } from '../model/types';
 
 /** Imported photos are downscaled to this long side (plenty for 1080-wide social formats and A5 print). */
@@ -113,7 +114,15 @@ export async function importImageFile(file: File): Promise<Asset> {
       const keepPng = file.type === 'image/png';
       blob = await c.convertToBlob({ type: keepPng ? 'image/png' : 'image/jpeg', quality: 0.92 });
     }
-    const asset = makeAsset({ name, width, height, mime: blob.type || file.type, analysis: analyze(bmp, bmp.width, bmp.height) });
+    const analysis = analyze(bmp, bmp.width, bmp.height);
+    // Faces, so crops can aim for them (best effort: no faces → previous cropping rule).
+    try {
+      const faces = await detectFaces(bmp, bmp.width, bmp.height);
+      if (faces.length) analysis.faces = faces;
+    } catch (e) {
+      console.warn('face detection failed', e);
+    }
+    const asset = makeAsset({ name, width, height, mime: blob.type || file.type, analysis });
     registerBlob(asset.id, blob);
     return asset;
   } finally {

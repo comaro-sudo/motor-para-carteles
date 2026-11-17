@@ -5,9 +5,9 @@ The main workflow: **event info + a pool of main-band photos → a batch of diff
 ## Flow
 
 1. **Show details dialog** (`ShowDialog.tsx`). The user enters the event and drops in any number of band photos (files or a whole folder). Required: ≥1 photo, date, venue, and main band *or* event name.
-2. **`actions.applyShow(show, assets, 'create')`:**
+2. **`actions.applyShow(show, assets, 'create')`** builds the first batch as **every photo in every layout that fits the show** (`planRecipes({ mode: 'every' })`, user decision 2026-11-16). 19 photos × 5 layouts = 95 flyers, ordered photo by photo. Weak photos are *not* filtered here; they rank lower only in "Generate more" / "more like this" (`mode: 'sample'`). The steps:
    - `buildEnv()`: waits for the font scan, resolves font pairs against installed fonts, and loads those fonts.
-   - `planRecipes({count: 24, seed: now})` chooses 24 recipes.
+   - `planRecipes({ mode: 'every', seed })` makes one recipe per photo × fitting template.
    - `buildFlyer(recipe, show, assets, env)` turns each recipe into a `FlyerDoc`.
    - Thumbnails render one by one (`renderThumbnail`).
 3. **Gallery:**
@@ -15,7 +15,9 @@ The main workflow: **event info + a pool of main-band photos → a batch of diff
    - **⟳ More like this**: 4 with the same template + photo and a new style, plus 4 with the same template and any photo, inserted next to the source card
    - **Generate more**: 12 new, never repeating an existing recipe
    - click a card to edit it
-4. **Export starred** renders each starred flyer at full size into one folder.
+4. **Starring** a flyer makes the engine add its variations by itself (other treatments + band-name options; `autoVariations`, toggle in the gallery bar).
+5. **◐ Variations** on a card: the same layout, photo and seed with other choices: treatment (Colour / **Neon** / B&W / Duotone) and **Band name: Logo / Text / None** (`deriveRecipe`; None = `hideBandName`, only with an event name, which then carries the band). The new flyer is inserted next to the card.
+5. **Export starred** renders each starred flyer at full size into one folder.
 
 ## Recipes
 
@@ -34,9 +36,11 @@ Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, a
 
 | Axis | Values | How it's chosen (`pickStyle`) |
 |---|---|---|
-| Template | poster, house, editorial, lineup, night | Round-robin across the templates that **apply** to the show (`template.applies`: lineup needs support acts, night needs an event name), random start |
+| Template (sampled batches) | weighted by `template.preference` (learned from the user's favourites: poster 3, house 1.6, lineup 1.2, night 0.6, editorial 0.3), fair-shared |
+| Template (first batch) | poster, house, editorial, lineup, night | Round-robin across the templates that **apply** to the show (`template.applies`: lineup needs support acts, night needs an event name), random start |
+| Photo crop | — | `coverCrop` aims for the **detected faces** (`analysis.faces`, found at import by a local ONNX face detector); without faces: upper-middle / centre |
 | Photo | any pool photo | **Weighted fair share** per template: `photoWeight` (blur penalty, blown-highlight penalty, fit to `template.photoAspect`) ÷ (times used + 1). In pools of 6+, photos below 45% of the template's best are skipped |
-| Treatment | colour / B&W / duotone | Weighted per template (`template.treatments`); **very dark photos (mean brightness < 0.2) always keep their colours** (B&W and duotone turn them near-black) |
+| Treatment | colour / B&W / duotone (+ **neon** via Variations only, so existing seeds keep their results) | Weighted per template (`template.treatments`); **very dark photos (mean brightness < 0.2) always keep their colours** (B&W and duotone turn them near-black) |
 | Duotone inks | from the photo's dominant colour, or a classic pair | 50/50; classic pairs: red, green, blue, yellow, purple, newsprint |
 | Background | — | Poster: black behind the photo. House: a shade of a photo colour. Editorial: paper white/cream or a very light photo tint |
 | Text colour | black or white | House/editorial: best contrast against the background (`textOn`). Poster: from the photo's brightness, top and bottom block separately |
@@ -50,6 +54,7 @@ Duplicates are avoided with a key of template + photo + treatment + font pair + 
 ## Legibility rules (current)
 
 - On import, each photo gets a 12×16 brightness grid (`analysis.grid`).
+- **White text always gets a very thin black outline** (~2.5% of the letter size, min ~1.2 px; `withSubtleOutline`) for contrast over photos (user request 2026-11-16).
 - Poster: `regionLuma(analysis, crop, region)` measures the **visible, cropped** area behind the top block (3–32% of the height) and the bottom block (60–97%). `treatedLuma` applies the treatment (duotone inks), and `textColorForLuma` picks black or white. White text gets a soft drop shadow. The same colour tints the band logo.
 - House/editorial: text sits on a solid colour, and `textOn()` picks black or white by WCAG contrast.
 - **Planned** (`todo.md` 2b): scrims/gradients behind text, real contrast checks per text box, subject detection.
