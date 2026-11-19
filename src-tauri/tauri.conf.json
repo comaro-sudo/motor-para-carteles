@@ -26,13 +26,39 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Flyer Engine",
+    "shortDescription": "Gig flyer generator",
+    "longDescription": "Generates gig flyers from the event info and photos of the band. Works offline.",
+    "fileAssociations": [
+      {
+        "ext": [
+          "flyer"
+        ],
+        "name": "Flyer project",
+        "description": "Flyer Engine project",
+        "role": "Editor",
+        "mimeType": "application/x-flyer"
+      }
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    }
   }
 }

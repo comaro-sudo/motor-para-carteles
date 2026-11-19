@@ -255,6 +255,9 @@ export const actions = {
       useUi.getState().openShowDialog('create');
     }),
 
+  /** Opens the .flyer the app was started with (no dialog, nothing to discard yet). */
+  openStartup: (name: string, json: string) => run('Open', () => openFromJson(name, json)),
+
   open: () =>
     run('Open', async () => {
       if (!confirmDiscard()) return;

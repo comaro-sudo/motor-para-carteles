@@ -1,0 +1,4 @@
+# Link the C runtime into the exe, so a fresh Windows needs no Visual C++ redistributable
+# (docs/installer-plan.md §4). Check: `dumpbin /dependents flyer-engine.exe` lists no VCRUNTIME140.dll.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

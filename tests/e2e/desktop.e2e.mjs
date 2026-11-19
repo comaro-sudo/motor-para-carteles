@@ -1,26 +1,39 @@
 /**
  * The release desktop exe: real system fonts + WebView2.
  * Build first: npx tauri build --no-bundle. Native dialogs (save/open/export) are not automated.
+ * DESKTOP_EXE=<path> tests another copy, e.g. the installed one (%LOCALAPPDATA%/Flyer Engine/flyer-engine.exe).
+ * Also the offline guard (installer-plan.md §8): fails on any request that leaves the app.
  */
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { attachDesktop, check, failed, fillShow, FIXTURES, ROOT } from './lib.mjs';
 
-const EXE = path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe');
+const EXE = process.env.DESKTOP_EXE || path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe');
+const LOCAL = /^(https?:\/\/tauri\.localhost|tauri:|ipc:|https?:\/\/ipc\.localhost|data:|blob:|about:)/;
+
+/** Starts the exe with remote debugging; returns the process. */
+const launch = (args = []) =>
+  spawn(EXE, args, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' }, stdio: 'ignore' });
+const kill = (app) => {
+  try {
+    execSync(`taskkill /pid ${app.pid} /T /F`, { stdio: 'ignore' });
+  } catch {
+    /* closed */
+  }
+};
 
 export default async function () {
   if (!fs.existsSync(EXE)) {
     console.log(`SKIP ${EXE} not built`);
     return 0;
   }
-  const app = spawn(EXE, [], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' },
-    stdio: 'ignore',
-  });
+  const app = launch();
   try {
     await new Promise((r) => setTimeout(r, 4000));
     const { browser, page, errors } = await attachDesktop();
+    const requests = [];
+    page.on('request', (r) => requests.push(r.url()));
     await page.waitForFunction(() => /\d+ font families/.test(document.querySelector('.tb-meta')?.textContent ?? ''), { timeout: 30000 });
     const fonts = await page.$eval('.tb-meta', (e) => e.textContent);
     check('system fonts listed', parseInt(fonts) > 50, fonts);
@@ -34,6 +47,11 @@ export default async function () {
     check('every photo × layout + B&W twins in the desktop app', counts.n === photos.length * counts.layouts + counts.nonBw, `${counts.n} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     const used = await page.evaluate(() => [...new Set(window.__flyer.useProject.getState().variants.flatMap((v) => v.doc.elements.filter((e) => e.type === 'text').map((e) => e.fontFamily)))]);
     check('several installed font families used', used.length >= 3, JSON.stringify(used));
+    check('fonts shipped with the app are used', ['Bebas Neue', 'Archivo Black', 'Zilla Slab'].some((f) => used.includes(f)), JSON.stringify(used));
+    await page.click('[data-testid=about]');
+    const about = await page.$eval('[data-testid=about-dialog]', (e) => e.textContent);
+    check('About lists the shipped fonts and licences', ['Bebas Neue', 'Archivo Black', 'Zilla Slab', 'Open Font License'].every((t) => about.includes(t)));
+    await page.keyboard.press('Escape');
     // Face detection inside WebView2 (ONNX Runtime WASM + CSP): needs a real photo with faces, from the BRAILLE test show if present.
     const group = path.join(ROOT, 'reference/test-shows/braille/source/759408887_122249415026263383_6239068862061515345_n.jpg');
     if (fs.existsSync(group)) {
@@ -54,13 +72,29 @@ export default async function () {
       }, fs.readFileSync(embedded, 'utf8'));
       check('embedded .flyer opens with all its photos (P1)', res.missing === 0 && res.assets > 0, JSON.stringify(res));
     }
+    // Offline: every resource since start-up (performance entries) and every request seen here stays in the app.
+    const loaded = await page.evaluate(() => [location.href, ...performance.getEntriesByType('resource').map((e) => e.name)]);
+    const external = [...new Set([...loaded, ...requests])].filter((u) => !LOCAL.test(u));
+    check('works offline: no request leaves the app', external.length === 0, external.slice(0, 5).join(' | ') || `${loaded.length + requests.length} local requests`);
     check('no page errors', errors.length === 0, errors.join(' | '));
     await browser.disconnect();
   } finally {
+    kill(app);
+  }
+
+  // Double-click a .flyer in Explorer = the exe started with its path: it opens that project (installer file association).
+  if (fs.existsSync(path.join(ROOT, 'reference/test-shows/braille/output/braille.flyer'))) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const second = launch([path.join(ROOT, 'reference/test-shows/braille/output/braille.flyer')]);
     try {
-      execSync(`taskkill /pid ${app.pid} /T /F`, { stdio: 'ignore' });
-    } catch {
-      /* closed */
+      await new Promise((r) => setTimeout(r, 4000));
+      const { browser, page } = await attachDesktop();
+      await page.waitForFunction(() => window.__flyer?.useProject.getState().fileName === 'braille.flyer', { timeout: 120000 });
+      const st = await page.evaluate(() => { const p = window.__flyer.useProject.getState(); return { n: p.variants.length, missing: p.missing.length, dialog: !!document.querySelector('.show-dialog') }; });
+      check('started with a .flyer → opens it (file association)', st.n > 0 && st.missing === 0 && !st.dialog, JSON.stringify(st));
+      await browser.disconnect();
+    } finally {
+      kill(second);
     }
   }
   return failed();

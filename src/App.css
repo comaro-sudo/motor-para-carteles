@@ -719,3 +719,31 @@ input.invalid {
 .hint.face-warning {
   color: #fbbf24;
 }
+
+/* About / licences */
+.about-dialog h3 {
+  margin: 16px 0 6px;
+  font-size: 14px;
+}
+.about-dialog ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #c4b5fd;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.license-text {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 11px;
+  background: #0006;
+  padding: 10px;
+  border-radius: 6px;
+}

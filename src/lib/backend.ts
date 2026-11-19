@@ -12,6 +12,8 @@ export interface FontFaceInfo {
   style: string;
   weight: number;
   italic: boolean;
+  /** Fonts shipped with the app (public/fonts/): loaded from this same-origin URL, not from Rust. */
+  url?: string;
 }
 
 export async function listFonts(): Promise<FontFaceInfo[]> {
@@ -109,6 +111,12 @@ export async function openProject(): Promise<{ name: string; json: string } | nu
     });
   }
   return invoke('open_project');
+}
+
+/** The .flyer the desktop app was started with (double-click in Explorer), if any. */
+export async function startupProject(): Promise<{ name: string; json: string } | null> {
+  if (!inTauri) return null;
+  return invoke('startup_project');
 }
 
 /** Reads one image of the open project (desktop). */

@@ -2,7 +2,12 @@
 
 **Goal:** one installer per CPU type. The **installer** may use the internet. Once installed, Flyer Engine must **work completely offline** on a **brand-new install** of Windows 10 or Windows 11, on x86 (Intel/AMD) or ARM PCs. "Completely" means every feature, with nothing fetched at run time and nothing that depends on what the user happens to have installed (Office fonts, Visual C++ runtimes, a recent WebView2).
 
-Status: plan only (user, 2026-11-17). No code yet.
+Status (2026-11-17): **milestone 1 (x64) built** with `npm run release`. Decisions:
+- x64 only (no 32-bit);
+- WebView2 downloaded by the installer when missing (**no** fully-offline installer);
+- fonts approved (Bebas Neue, Archivo Black, Zilla Slab).
+
+Still to do: clean-VM checks (§9 step 6), code signing, ARM64 (§10).
 
 ## 1. What the app needs at run time today
 
@@ -24,7 +29,7 @@ So a fresh PC fails today in three ways: the exe may not start (VC++ runtime), t
 |---|---|---|---|
 | **x64** | `x86_64-pc-windows-msvc` | W10, W11 on Intel/AMD | The main build. Also runs on ARM PCs under emulation, but slower |
 | **ARM64** | `aarch64-pc-windows-msvc` | W11 on ARM (Snapdragon X etc.), W10 on ARM | Native: faster, better battery. The target is already installed here |
-| x86 32-bit (optional) | `i686-pc-windows-msvc` | **W10 32-bit only** (W11 has no 32-bit edition) | Rare. Suggest skipping unless a real user has 32-bit W10. Decide in §10 |
+| ~~x86 32-bit~~ | `i686-pc-windows-msvc` | W10 32-bit only (W11 has no 32-bit edition) | **Not built** (user, 2026-11-17) |
 
 The Rust dependencies (`tauri`, `tauri-plugin-dialog`, `ttf-parser`, `memmap2`) have no native C libraries, so ARM64 should build from this x64 PC by cross-compiling (needs the "MSVC ARM64 build tools" component of Visual Studio Build Tools).
 
@@ -39,7 +44,7 @@ Tauri's NSIS installer has a `webviewInstallMode` setting. Options:
 | `offlineInstaller` | +~130–180 MB **per CPU type** | No | Safest: installs even with no connection |
 | `fixedRuntime` (app carries its own WebView2) | +~180 MB | No | Never auto-updates. Only if Evergreen is blocked by policy |
 
-**Proposal:** `embedBootstrapper` (internet is allowed while installing), plus an `offlineInstaller` variant built from the same config for PCs with no connection at all. After install, WebView2 Evergreen updates itself through Windows Update when online, and works fine offline.
+**Decided:** `embedBootstrapper` only (internet is allowed while installing). No `offlineInstaller` variant (user, 2026-11-17). After install, WebView2 Evergreen updates itself through Windows Update when online, and works fine offline.
 
 ## 4. No Visual C++ runtime needed
 
@@ -74,7 +79,7 @@ The templates name fonts in `src/model/fontPairs.ts` and pick the first one foun
   - an OV/EV certificate;
   - Azure Trusted Signing;
   - for personal use, accept the warning.
-  This is a decision, not a blocker (§10).
+  This is a decision, not a blocker (§11).
 - **Versioning:** keep `version` in `tauri.conf.json` and `package.json` in sync. Name the installers after the version.
 
 ## 8. Tests and checks
@@ -101,19 +106,42 @@ The templates name fonts in `src/model/fontPairs.ts` and pick the first one foun
 
 On each one: install → disable network → start → main workflow → export → reopen the `.flyer` → uninstall → reinstall offline-installer variant.
 
-## 9. Steps, in order
+## 9. Milestone 1: the x64 installer (Windows 10/11, Intel/AMD, 64-bit)
 
-1. Static CRT + check (§4). Small.
-2. NSIS config: per-user, `embedBootstrapper`, icons, file association, version naming (§3, §7).
-3. Bundled fonts + loader + fallback mapping + licences screen (§6). The biggest item, and it also changes how flyers look (the BRAILLE regression images will change once).
-4. ORT offline check + no-network e2e (§5, §8).
-5. ARM64 build (VS ARM64 build tools, `--target aarch64-pc-windows-msvc`), plus a `npm run release` script that builds both installers into `release/`.
-6. Clean-VM checks (§8); write the results in `done.md` and the steps in `dev-guide.md`.
-7. Optional: offline-installer variant, code signing, 32-bit build.
+User decision 2026-11-17: **x86 = 64-bit only.** No 32-bit build. ARM64 is milestone 2.
 
-## 10. Decisions for the user
+**Deliverable:** `release/Flyer-Engine_<version>_x64-setup.exe`. Run it on any 64-bit Windows 10 (1809 or later) or Windows 11 PC. It may use the internet while installing; afterwards Flyer Engine works with the network off.
 
-- **32-bit x86 build:** only for 32-bit Windows 10. Suggest **no**, unless someone needs it.
+**Steps, in order** (each ends with something you can check):
+1. **Static C runtime** (§4). Check: `dumpbin /dependents` lists no `VCRUNTIME140.dll`, and the exe starts on a clean W10 VM before any installer exists (copy it over by hand).
+2. **NSIS installer config** (§3, §7):
+   - `bundle.targets: ["nsis"]`;
+   - `installMode: "currentUser"` (no admin);
+   - `webviewInstallMode: embedBootstrapper`;
+   - Start-menu shortcut, optional desktop shortcut;
+   - `.flyer` file association;
+   - an app icon (the default Tauri icon is still in place; see todo Phase 1).
+
+   Check: install, start from the Start menu, double-click a `.flyer`, uninstall, and the user's projects are still there.
+3. **Bundled fonts** (§6): pick the free look-alikes, approve them on a contact sheet, bundle them as resources, list them first, add the fallback mapping and a licences screen. Check: on a clean VM, the BRAILLE batch uses the same families as on this PC.
+4. **Offline guard** (§5, §8): the no-network e2e on the installed app. It fails on any request that isn't app-local. Check: the main workflow passes with the network adapter disabled.
+5. **Release script:** `npm run release` builds the x64 installer into `release/`, named after the version in `tauri.conf.json`, and prints its SHA-256.
+6. **Clean-VM run:**
+   - **Windows 10 22H2 x64** from the ISO with no updates (WebView2 likely missing, so the installer must fetch it);
+   - **Windows 11 24H2 x64**.
+
+   On each: install while online → disable the network → new show from a folder → generate → star → edit → export PNG → save → reopen → uninstall. Write the results in `done.md` and the steps in `dev-guide.md`.
+7. **Optional:** code signing. (No fully-offline installer variant: user decision 2026-11-17.)
+
+**Effort, roughly:** steps 1–2 are small, step 3 is the biggest (choosing and approving fonts), and steps 4–6 are medium (mostly VM setup and test time).
+
+## 10. Milestone 2: ARM64 (later)
+- Install the VS "MSVC ARM64 build tools", build with `--target aarch64-pc-windows-msvc`, and produce `Flyer-Engine_<version>_arm64-setup.exe` from the same config.
+- Until then, ARM PCs can run the x64 installer under Windows' x64 emulation (slower, but it works). Check this once on a W11 ARM machine or VM.
+
+## 11. Decisions for the user
+
+- ~~**32-bit x86 build**~~: decided 2026-11-17, **no**: x64 only (plus ARM64 later).
 - **WebView2 mode:** small installer that downloads WebView2 when missing (suggested), and/or a large fully-offline installer too.
 - **Code signing:** buy/rent a certificate, or accept the SmartScreen warning for now.
 - **Font replacements** for Rockwell / Franklin Gothic / Haettenschweiler: approve the bundled look-alikes on a contact sheet before switching.

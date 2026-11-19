@@ -237,6 +237,30 @@ pub async fn open_project(app: AppHandle, state: tauri::State<'_, ProjectState>)
     Ok(Some(OpenedProject { name, json }))
 }
 
+/// The `.flyer` the app was started with (double-click in Explorer, via the installer's file
+/// association). Read here like `open_project`: only its name and JSON go to the webview. Once per run.
+#[tauri::command]
+pub fn startup_project(state: tauri::State<'_, ProjectState>) -> Result<Option<OpenedProject>, String> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Ok(None);
+    }
+    let Some(path) = startup_file(std::env::args_os().skip(1).map(PathBuf::from)) else {
+        return Ok(None);
+    };
+    let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let name = file_name(&path);
+    *state.current.lock().unwrap() = Some(path);
+    Ok(Some(OpenedProject { name, json }))
+}
+
+/// First argument that is an existing `.flyer` file.
+pub fn startup_file(args: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    args.into_iter().find(|p| {
+        p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("flyer")) && p.is_file()
+    })
+}
+
 /// Reads one asset of the open project.
 #[tauri::command]
 pub async fn read_project_asset(state: tauri::State<'_, ProjectState>, name: String) -> Result<tauri::ipc::Response, String> {
@@ -353,6 +377,18 @@ mod tests {
         let mut left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         left.sort();
         assert_eq!(left, vec!["a.jpg", "c.png"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn startup_file_picks_an_existing_flyer() {
+        let dir = std::env::temp_dir().join(format!("flyer-startup-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let show = dir.join("Show.FLYER");
+        std::fs::write(&show, b"{}").unwrap();
+        let args = vec![PathBuf::from("--flag"), dir.join("missing.flyer"), dir.join("photo.jpg"), show.clone()];
+        assert_eq!(startup_file(args.into_iter()), Some(show));
+        assert_eq!(startup_file(vec![PathBuf::from("x.txt")].into_iter()), None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

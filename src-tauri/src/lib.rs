@@ -24,6 +24,7 @@ pub fn run() {
             files::read_relink_file,
             files::pick_source_folder,
             files::read_folder_text,
+            files::startup_project,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

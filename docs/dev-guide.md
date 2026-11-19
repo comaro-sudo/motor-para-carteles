@@ -19,8 +19,16 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Type-check + web build | `npm run build` |
 | Rust tests | `cd src-tauri; cargo test --lib` |
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
-| Release installer | `npm run tauri build` → `src-tauri\target\release\bundle\` |
+| **Windows x64 installer** | `npm run release` → `release\Flyer-Engine_<version>_x64-setup.exe` (prints size + SHA-256). Keep `version` in `package.json` and `tauri.conf.json` the same. See `installer-plan.md` |
 | Restore reference repos | `.\scripts\clone-reference-repos.ps1` |
+
+**Installer notes** (`installer-plan.md`):
+- NSIS, per-user (no admin), Start-menu shortcut, `.flyer` file association: double-clicking a project opens it (`startup_project` in `files.rs`).
+- WebView2: `embedBootstrapper`, i.e. downloaded while installing only if Windows lacks it. No fully-offline installer (user decision).
+- The C runtime is linked into the exe (`src-tauri/.cargo/config.toml`, `+crt-static`): no Visual C++ redistributable needed. Check with `dumpbin /dependents`.
+- Fonts shipped with the app: `public/fonts/` + `fonts.json` (OFL: Bebas Neue, Archivo Black, Zilla Slab). They win over installed fonts of the same name. Licences in **About**.
+- This dev PC is **ARM64**: the x64 installer is cross-compiled (`--target x86_64-pc-windows-msvc`) and runs here under x64 emulation.
+- Offline check: `npm run test:e2e:desktop` fails on any request that leaves the app. `DESKTOP_EXE=<path>` runs it against an installed copy.
 
 **Shortcut:** `Flyer Engine.lnk` in the project root points to the release exe. It's created by `scripts\make-shortcut.ps1` and git-ignored. Re-run the script if the exe moves. Rebuild the release exe (`npx tauri build --no-bundle`) after code changes, or the shortcut keeps launching the old build.
 

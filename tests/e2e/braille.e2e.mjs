@@ -20,7 +20,11 @@ export default async function () {
   const files = fs.readdirSync(src).filter((f) => /\.(jpe?g|png)$/i.test(f));
   const logo = files.find((f) => f.startsWith('481227572')); // white-on-black logo
   // The user's original photos (the hand-cleaned screenshots in clean/ are superseded by the originals added on 2026-11-16).
-  const photos = files.filter((f) => f !== logo && !f.startsWith('Screenshot')).map((f) => path.join(src, f));
+  // FLYER_PHOTOS=<text>: only photos whose file name contains it (e.g. "WhatsApp" = the photos added 2026-11-18),
+  // written to output/<FLYER_OUT or "photos-<text>">/ so the main set is left alone.
+  const only = process.env.FLYER_PHOTOS;
+  const photos = files.filter((f) => f !== logo && !f.startsWith('Screenshot') && (!only || f.includes(only))).map((f) => path.join(src, f));
+  if (!photos.length) throw new Error(`no photos match FLYER_PHOTOS=${only}`);
 
   const { browser, page, errors } = await openBrowser({ lang: 'es-MX' });
   // Fixed seed: the same 24 flyers every run, so output/NN-*.png matches card NN in braille.flyer.
@@ -38,8 +42,8 @@ export default async function () {
     city: 'Monterrey',
     state: 'N.L.',
     priceDoor: '$100 MXN',
-    // Lineup as in source/event info.txt (updated by the user 2026-11-16).
-    acts: [['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira'], ['213 Quintas'], ['Punkis']],
+    // Lineup as in source/event info.txt (order updated by the user 2026-11-18).
+    acts: [['Punkis'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
   });
   await page.click('.show-dialog button[type=submit]');
   await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
@@ -79,7 +83,11 @@ export default async function () {
   );
   check('no overlapping text blocks', overlapping.length === 0, overlapping.slice(0, 12).join(' | '));
 
-  const out = process.env.FLYER_SEED ? path.join(SHOW, 'output', `batch-${seed}`) : path.join(SHOW, 'output');
+  const out = only
+    ? path.join(SHOW, 'output', process.env.FLYER_OUT || `photos-${only}`)
+    : process.env.FLYER_SEED
+      ? path.join(SHOW, 'output', `batch-${seed}`)
+      : path.join(SHOW, 'output');
   fs.mkdirSync(out, { recursive: true });
   // Only replace what this test wrote before (NN-*.png / NNN-*.png, braille.flyer). Never touch the user's own files here.
   for (const f of fs.readdirSync(out)) if (/^\d{2,3}-.*\.png$/.test(f) || f === 'braille.flyer') fs.rmSync(path.join(out, f));

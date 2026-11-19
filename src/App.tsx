@@ -8,6 +8,7 @@ import { ShowDialog } from './components/ShowDialog';
 import { Toolbar } from './components/Toolbar';
 import { actions, setNotifier } from './lib/actions';
 import { useFonts } from './lib/fonts';
+import { startupProject } from './lib/backend';
 import { useUi } from './store/uiStore';
 import { useDoc } from './store/docStore';
 import { useProject } from './store/projectStore';
@@ -78,9 +79,14 @@ export default function App() {
 
   useEffect(() => {
     void initFonts();
-    // Start every new session by asking for the show details.
-    if (useProject.getState().variants.length === 0) useUi.getState().openShowDialog('create');
     setNotifier((msg, kind = 'ok') => setToast({ msg, kind }));
+    // Started by double-clicking a .flyer: open it. Otherwise start by asking for the show details.
+    void startupProject()
+      .catch(() => null)
+      .then((res) => {
+        if (res) return actions.openStartup(res.name, res.json);
+        if (useProject.getState().variants.length === 0) useUi.getState().openShowDialog('create');
+      });
   }, [initFonts]);
 
   useEffect(() => {

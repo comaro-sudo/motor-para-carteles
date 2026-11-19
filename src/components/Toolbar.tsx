@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { actions } from '../lib/actions';
 import { useFonts } from '../lib/fonts';
 import { useDoc } from '../store/docStore';
 import { useProject } from '../store/projectStore';
+import { AboutDialog } from './AboutDialog';
 
 export function Toolbar() {
   const view = useProject((s) => s.view);
@@ -18,6 +19,7 @@ export function Toolbar() {
   const fontCount = useFonts((s) => s.families.length);
   const fileInput = useRef<HTMLInputElement>(null);
   const editing = view === 'editor';
+  const [about, setAbout] = useState(false);
 
   return (
     <header className="toolbar">
@@ -67,6 +69,10 @@ export function Toolbar() {
           Export PNG
         </button>
       )}
+      <button onClick={() => setAbout(true)} title="Version and licences" data-testid="about">
+        About
+      </button>
+      {about && <AboutDialog onClose={() => setAbout(false)} />}
     </header>
   );
 }

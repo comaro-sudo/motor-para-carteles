@@ -1,6 +1,8 @@
 /**
  * Font pairings the generator can use. Each pair lists candidate families in
- * order of preference; the first one installed on the machine wins.
+ * order of preference; the first one available wins. Fonts shipped with the app
+ * (public/fonts/: Bebas Neue, Archivo Black, Zilla Slab) come first, so flyers
+ * look the same on every PC; Windows' own fonts follow.
  * Kinds follow the type looks found in docs/flyer-research.md §5.
  */
 
@@ -35,10 +37,10 @@ interface PairSpec {
 const SPECS: PairSpec[] = [
   { id: 'condensed', kind: 'condensed', display: ['Bebas Neue', 'Anton', 'League Gothic', 'Oswald', 'Impact'], displayWeight: 400, meta: ['Bahnschrift', 'Arial'], metaWeight: 700 },
   { id: 'impact-arial', kind: 'condensed', display: ['Impact', 'Haettenschweiler', 'Arial Narrow'], displayWeight: 400, meta: ['Arial'], metaWeight: 700 },
-  { id: 'heavy', kind: 'heavy', display: ['Arial Black', 'Segoe UI Black', 'Franklin Gothic Heavy', 'Arial'], displayWeight: 900, meta: ['Arial', 'Segoe UI'], metaWeight: 700 },
+  { id: 'heavy', kind: 'heavy', display: ['Archivo Black', 'Arial Black', 'Segoe UI Black', 'Franklin Gothic Heavy', 'Arial'], displayWeight: 900, meta: ['Arial', 'Segoe UI'], metaWeight: 700 },
   { id: 'grotesk', kind: 'heavy', display: ['Bahnschrift', 'Franklin Gothic Medium', 'Trebuchet MS', 'Arial'], displayWeight: 700, meta: ['Bahnschrift', 'Arial'], metaWeight: 400 },
   { id: 'serif', kind: 'serif', display: ['Georgia', 'Cambria', 'Times New Roman'], displayWeight: 400, meta: ['Georgia', 'Times New Roman'], metaWeight: 400 },
-  { id: 'serif-bold', kind: 'serif', display: ['Rockwell', 'Georgia', 'Times New Roman'], displayWeight: 700, meta: ['Arial', 'Segoe UI'], metaWeight: 400 },
+  { id: 'serif-bold', kind: 'serif', display: ['Zilla Slab', 'Rockwell', 'Georgia', 'Times New Roman'], displayWeight: 700, meta: ['Arial', 'Segoe UI'], metaWeight: 400 },
   { id: 'mono', kind: 'mono', display: ['Consolas', 'Courier New', 'Lucida Console'], displayWeight: 700, meta: ['Consolas', 'Courier New'], metaWeight: 400 },
 ];
 
