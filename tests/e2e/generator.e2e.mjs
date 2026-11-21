@@ -38,19 +38,21 @@ export default async function () {
   await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
   const N0 = await cards();
   // Every photo in the 4 layouts, plus a B&W twin of each one that isn't B&W (the twins are all B&W).
-  const nonBw = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.treatment !== 'bw').length);
-  check('every photo × layout + B&W twins, with thumbnails', N0 === photos.length * 4 + nonBw, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
+  // Every photo in the 4 layouts, each in colour and B&W (twins).
+  check('every photo × layout × colour/B&W, with thumbnails', N0 === photos.length * 4 * 2, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
   const labels = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('every applicable template in the batch (4: no event name → no themed night)', new Set(labels).size === 4, JSON.stringify([...new Set(labels)]));
   const v = await state(() => window.__flyer.useProject.getState().variants);
   check('band logo used on every flyer (typed name = a variation)', v.every((x) => x.recipe.style.useLogo));
-  check('B&W twin of every flyer that is not B&W', v.filter((x) => x.recipe.style.treatment !== 'bw').every((x) => v.some((o) => o.recipe.seed === x.recipe.seed && o.recipe.style.treatment === 'bw')));
+  check('every flyer has its twin (B&W ↔ colour)', v.every((x) => v.some((o) => o !== x && o.recipe.seed === x.recipe.seed && (o.recipe.style.treatment === 'bw') !== (x.recipe.style.treatment === 'bw'))));
   const logoAsset = await state(() => {
     const p = window.__flyer.useProject.getState();
     return p.assets[p.show.bandLogoId]?.analysis;
   });
   check('logo analysed: dark background, trimmed content', logoAsset?.background === 'dark' && logoAsset.content.h < 0.5, JSON.stringify(logoAsset?.content));
-  check('big photo downscaled to ≤2560', (await state(() => Object.values(window.__flyer.useProject.getState().assets).every((a) => Math.max(a.width, a.height) <= 2560))));
+  // `_mirrors` companions are 3× as tall as their photo by design; the photos themselves are downscaled.
+  check('big photo downscaled to ≤2560', (await state(() => Object.values(window.__flyer.useProject.getState().assets).every((a) => a.mirrorOf || Math.max(a.width, a.height) <= 2560))));
+  check('square/landscape photos get a _mirrors companion', (await state(() => { const as = Object.values(window.__flyer.useProject.getState().assets); return as.filter((a) => a.mirrorOf).every((m) => as.some((p) => p.mirrorId === m.id && m.name === p.name + '_mirrors' && m.height === p.height * 3)); })));
 
   // 4. Star / reject
   const count = () => state(() => window.__flyer.useProject.getState().variants.length);

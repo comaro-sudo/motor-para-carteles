@@ -44,7 +44,10 @@ export interface PlanInput {
   mode?: 'every' | 'sample';
   /** In 'every' mode: also make each flyer without the band name (when the event name already has it). */
   alsoWithoutBandName?: boolean;
-  /** In 'every' mode: also make a black-and-white twin of every flyer that isn't B&W already (user, 2026-11-17). */
+  /**
+   * In 'every' mode: every flyer gets a twin in the other look: a black-and-white twin of every flyer
+   * that isn't B&W (user, 2026-11-17), and a colour twin of every B&W one (user, 2026-11-19).
+   */
   alsoBlackAndWhite?: boolean;
   templates?: Template[];
 }
@@ -184,7 +187,7 @@ export function planRecipes(input: PlanInput): Recipe[] {
         if (input.alsoWithoutBandName) versions.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
         for (const v of versions) {
           every.push(v);
-          if (input.alsoBlackAndWhite && v.style.treatment !== 'bw') every.push(deriveRecipe(v, { treatment: 'bw' }));
+          if (input.alsoBlackAndWhite) every.push(deriveRecipe(v, { treatment: v.style.treatment === 'bw' ? 'color' : 'bw' }));
         }
       }
     }

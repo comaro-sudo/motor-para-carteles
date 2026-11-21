@@ -60,6 +60,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - `recipe: null` marks a hand-made flyer (from "Skip — blank canvas", or migrated from an old single-flyer file).
 - Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
 - Unused assets (not in the photo pool, logos or any element) are dropped on save.
+- `_mirrors` companions (2026-11-19, optional fields, no migration): a photo may have `"mirrorId"`, the id of an asset named `<photo name>_mirrors` (3× as tall: the photo with flipped copies above and below) that has `"mirrorOf"` pointing back. It is not in `photoIds`. If its file is missing on open or relink, it is rebuilt from the original instead of being reported missing.
 
 ## Elements
 

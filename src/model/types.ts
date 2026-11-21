@@ -154,6 +154,10 @@ export interface Asset {
   analysis?: PhotoAnalysis;
   file?: string;
   src?: string;
+  /** Id of this photo's `_mirrors` companion (flipped copies above and below; see model/mirror.ts). */
+  mirrorId?: string;
+  /** Set on a `_mirrors` asset: the photo it was made from (it can be rebuilt from it). */
+  mirrorOf?: string;
 }
 
 export interface Act {

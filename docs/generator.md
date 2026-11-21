@@ -5,7 +5,7 @@ The main workflow: **event info + a pool of main-band photos → a batch of diff
 ## Flow
 
 1. **Show details dialog** (`ShowDialog.tsx`). The user enters the event and drops in any number of band photos (files or a whole folder). Required: ≥1 photo, date, venue, and main band *or* event name.
-2. **`actions.applyShow(show, assets, 'create')`** builds the first batch as **every photo in every layout that fits the show** (`planRecipes({ mode: 'every' })`, user decision 2026-11-16). Each flyer also comes **without the band name** when the event name contains it, and every flyer that isn't black and white gets a **B&W twin** next to it (user, 2026-11-17). BRAILLE: 19 photos × 5 layouts × 2 = 190, + 172 B&W twins = 362 flyers, ordered photo by photo. Weak photos are *not* filtered here; they rank lower only in "Generate more" / "more like this" (`mode: 'sample'`). The steps:
+2. **`actions.applyShow(show, assets, 'create')`** builds the first batch as **every photo in every layout that fits the show** (`planRecipes({ mode: 'every' })`, user decision 2026-11-16). Each flyer also comes **without the band name** when the event name contains it, and every flyer gets a **twin in the other look** next to it: colour/duotone ones a B&W twin (user, 2026-11-17), B&W ones a colour twin (user, 2026-11-19). BRAILLE: 24 photos × 5 layouts × 2 (band name or not) × 2 (twins) = 480 flyers, ordered photo by photo. Weak photos are *not* filtered here; they rank lower only in "Generate more" / "more like this" (`mode: 'sample'`). The steps:
    - `buildEnv()`: waits for the font scan, resolves font pairs against installed fonts, and loads those fonts.
    - `planRecipes({ mode: 'every', seed })` makes one recipe per photo × fitting template.
    - `buildFlyer(recipe, show, assets, env)` turns each recipe into a `FlyerDoc`.
@@ -38,7 +38,7 @@ Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, a
 |---|---|---|
 | Template (sampled batches) | weighted by `template.preference` (learned from the user's favourites: poster 3, house 1.6, lineup 1.2, night 0.6, editorial 0.3), fair-shared |
 | Template (first batch) | poster, house, editorial, lineup, night | Round-robin across the templates that **apply** to the show (`template.applies`: lineup needs support acts, night needs an event name), random start |
-| Photo crop | — | `coverCrop` aims for the **detected faces** (`analysis.faces`, found at import by a local ONNX face detector); without faces: upper-middle / centre |
+| Photo crop | — | `coverCrop` aims for the **detected faces** (`analysis.faces`, found at import by a local ONNX face detector); without faces: upper-middle / centre. **Too square for the frame** (the faces don't all fit): the frame uses the photo's `_mirrors` companion at full width (see below) |
 | Photo | any pool photo | **Weighted fair share** per template: `photoWeight` (blur penalty, blown-highlight penalty, fit to `template.photoAspect`) ÷ (times used + 1). In pools of 6+, photos below 45% of the template's best are skipped |
 | Treatment | colour / B&W / duotone (+ **neon** via Variations only, so existing seeds keep their results) | Weighted per template (`template.treatments`); **very dark photos (mean brightness < 0.2) always keep their colours** (B&W and duotone turn them near-black) |
 | Duotone inks | from the photo's dominant colour, or a classic pair | 50/50; classic pairs: red, green, blue, yellow, purple, newsprint |
@@ -103,3 +103,11 @@ BuildCtx { artboard, show, assets, photo, style, fonts, measure, locale, rng }
 - 24 flyers + thumbnails take about 2 s in headless Edge with 6 photos.
 - Thumbnails render sequentially at 320 px wide (JPEG data URLs, runtime only).
 - Imported photos are capped at 2560 px, so decoding many photos stays cheap.
+
+## `_mirrors` photos (user, 2026-11-19)
+A photo flatter than the 3:4 poster frame (height/width < 1.3: square or landscape) gets a companion asset `<name>_mirrors` before flyers are built (`ensureMirrors` in `lib/actions.ts`, pixels drawn in `lib/assets.ts`). It is three times as tall: the original in the middle, flipped copies above and below. Rules (`model/mirror.ts`):
+- `photoBox` first crops the original as usual. Only if that crop can't show every main face (`facesFit`) does it switch to the companion, at **full width**, so every member fits.
+- The whole original stays in view. Above it, the window only reaches as far as the empty space over the heads; the rest of the extra height goes **below**, where the mirror reads as a floor reflection (more above would show the members upside down).
+- If the window fits inside the original after all (wide strips), the original is used with that crop.
+- Folder imports skip files already named `*_mirrors.*` (`isMirrorFileName`).
+

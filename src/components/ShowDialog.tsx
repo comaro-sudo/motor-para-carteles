@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions } from '../lib/actions';
 import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
 import { pickSourceFolder } from '../lib/backend';
-import { isLogoFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
+import { isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
 import type { Act, Asset, ShowInfo } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
@@ -168,7 +168,7 @@ export function ShowDialog() {
     try {
       const logoFile = src.images.find((f) => isLogoFileName(f.name));
       const screenshots = src.images.filter((f) => isScreenshotFileName(f.name));
-      const photoFiles = src.images.filter((f) => f !== logoFile && !screenshots.includes(f));
+      const photoFiles = src.images.filter((f) => f !== logoFile && !screenshots.includes(f) && !isMirrorFileName(f.name));
       const toFile = async (f: (typeof src.images)[number]) => {
         const blob = await f.read();
         return new File([blob], f.name, { type: blob.type });

@@ -1,0 +1,69 @@
+/**
+ * "_mirrors" photos (user, 2026-11-19): a photo that is too square (or wide) for a tall frame
+ * gets a companion image three times as tall: the original in the middle, flipped copies above
+ * and below. When a normal crop of the original can't show every member, the frame uses the
+ * mirrored image at full width instead: all members fit, the original stays in view, and the
+ * mirrored wall fills the space above and below.
+ */
+import type { Asset, Crop } from './types';
+import { coverCrop } from './templates/common';
+
+/** Photos less tall than this (height / width) get a `_mirrors` companion: anything flatter than the 3:4 poster frame. */
+export const MIRROR_BELOW = 1.3;
+
+/** Whether a photo should get a `_mirrors` companion. */
+export function needsMirror(a: Asset): boolean {
+  return !a.mirrorOf && a.mime !== 'image/svg+xml' && a.aspect < MIRROR_BELOW;
+}
+
+/** Faces of the original, as fractions of the mirrored image (the original is its middle third). */
+export function mirroredFaces(faces: Crop[]): Crop[] {
+  return faces.map((f) => ({ x: f.x, y: (f.y + 1) / 3, w: f.w, h: f.h / 3 }));
+}
+
+/** The faces a crop must show: like `coverCrop`, every face at least a quarter the size of the biggest. */
+function mainFaces(faces: Crop[]): Crop[] {
+  const biggest = Math.max(...faces.map((f) => f.w * f.h));
+  return faces.filter((f) => f.w * f.h >= biggest * 0.25);
+}
+
+/** True when every main face is inside the crop (a little tolerance at the edges). */
+export function facesFit(crop: Crop, faces: Crop[]): boolean {
+  const t = 0.01;
+  return mainFaces(faces).every(
+    (f) => f.x >= crop.x - t && f.x + f.w <= crop.x + crop.w + t && f.y >= crop.y - t && f.y + f.h <= crop.y + crop.h + t,
+  );
+}
+
+/**
+ * Crop of the mirrored image for a frame of `frameAspect` (h/w): the full width (every member),
+ * faces at `faceY` of the window, but kept so the whole original stays in view when the window
+ * is tall enough, so the mirrored parts only fill the margins above and below.
+ */
+export function mirrorCrop(photoAspect: number, frameAspect: number, faces: Crop[], faceY = 0.4): Crop {
+  const mirrorAspect = photoAspect * 3;
+  const mf = mirroredFaces(faces);
+  // Even three photos tall isn't enough (a very wide photo in a very tall frame): best cover crop.
+  if (mirrorAspect <= frameAspect) return coverCrop(mirrorAspect, frameAspect, mf, { faceY });
+  const h = frameAspect / mirrorAspect;
+  const main = mainFaces(mf);
+  const top = Math.min(...main.map((f) => f.y));
+  const cy = (top + Math.max(...main.map((f) => f.y + f.h))) / 2;
+  if (h < 1 / 3) {
+    // Shorter than the original: stay inside it (aim for the faces).
+    return { x: 0, y: Math.max(1 / 3, Math.min(2 / 3 - h, cy - h * faceY)), w: 1, h };
+  }
+  // Taller: the whole original stays in view. Above it, only as much mirror as there is empty space
+  // over the heads (more would show the members upside down); the rest goes below, where a mirror
+  // reads like a reflection on the floor (BRAILLE 413/429, 2026-11-19).
+  const headroom = Math.max(0, top - 1 / 3 - (main[0]?.h ?? 0) * 0.6);
+  const y = Math.max(2 / 3 - h, 1 / 3 - headroom);
+  return { x: 0, y: Math.max(0, Math.min(1 / 3, y)), w: 1, h };
+}
+
+/** A crop of the mirrored image that stays inside its middle third, as the same crop of the original. */
+export function inOriginal(crop: Crop): Crop | null {
+  const e = 1e-9;
+  if (crop.y < 1 / 3 - e || crop.y + crop.h > 2 / 3 + e) return null;
+  return { x: crop.x, y: (crop.y - 1 / 3) * 3, w: crop.w, h: crop.h * 3 };
+}

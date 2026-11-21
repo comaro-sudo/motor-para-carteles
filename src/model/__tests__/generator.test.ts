@@ -183,15 +183,15 @@ describe('band logo', () => {
     expect(r.every((x) => x.style.useLogo)).toBe(true);
   });
 
-  it('first batch: a black-and-white twin of every flyer that is not B&W', () => {
+  it('first batch: every flyer has a twin in the other look (B&W ↔ colour)', () => {
     const show = { ...withLogo, eventName: `${withLogo.headliner} y amigos` };
     const r = planRecipes({ show, assets: all, fontPairs: pairs, count: 0, seed: 5, existing: [], mode: 'every', alsoWithoutBandName: true, alsoBlackAndWhite: true });
     const key = (x: (typeof r)[number]) => `${x.seed}|${!!x.style.hideBandName}`;
     const groups = new Map<string, typeof r>();
     for (const x of r) groups.set(key(x), [...(groups.get(key(x)) ?? []), x]);
     for (const g of groups.values()) {
-      expect(g.some((x) => x.style.treatment === 'bw')).toBe(true);
-      expect(g.length).toBe(g[0].style.treatment === 'bw' ? 1 : 2);
+      expect(g.length).toBe(2);
+      expect(g[1].style.treatment).toBe(g[0].style.treatment === 'bw' ? 'color' : 'bw');
     }
   });
 });

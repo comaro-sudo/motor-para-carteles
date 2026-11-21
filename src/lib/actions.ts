@@ -13,7 +13,8 @@ import type { Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
-import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, importImageFiles, registerBlob, relinkAsset } from './assets';
+import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
+import { mirroredFaces, needsMirror } from '../model/mirror';
 import * as backend from './backend';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
 import { measureText } from './measure';
@@ -124,6 +125,44 @@ async function rebuildAll(env: BuildEnv) {
   await refreshThumbs(next.map((v) => v.id));
 }
 
+/**
+ * Every photo that is too square for the tall frames gets its `<name>_mirrors` companion
+ * (model/mirror.ts) before flyers are built. Existing companions whose pixels are gone are rebuilt.
+ */
+async function ensureMirrors() {
+  const { show, assets } = useProject.getState();
+  const next = { ...assets };
+  let changed = false;
+  for (const id of show.photoIds) {
+    const photo = next[id];
+    if (!photo || !needsMirror(photo) || !hasPixels(id)) continue;
+    const existing = photo.mirrorId ? next[photo.mirrorId] : undefined;
+    if (existing) {
+      if (!hasPixels(existing.id)) await rebuildMirrorPixels(existing, photo);
+      continue;
+    }
+    const m = await makeMirrorAsset(photo, mirroredFaces);
+    if (!m) continue;
+    next[m.id] = m;
+    next[id] = { ...photo, mirrorId: m.id };
+    changed = true;
+  }
+  if (changed) useProject.setState({ assets: next });
+}
+
+/** `_mirrors` assets that lost their pixels but whose original is there: rebuilt instead of reported missing. */
+async function repairMirrors(missing: string[]): Promise<string[]> {
+  const { assets } = useProject.getState();
+  const still: string[] = [];
+  for (const id of missing) {
+    const a = assets[id];
+    const original = a?.mirrorOf ? assets[a.mirrorOf] : undefined;
+    if (a && original && hasPixels(original.id) && (await rebuildMirrorPixels(a, original))) continue;
+    still.push(id);
+  }
+  return still;
+}
+
 export const actions = {
   /** Show details dialog submitted. */
   applyShow: (show: ShowInfo, newAssets: Asset[], mode: 'create' | 'edit') =>
@@ -132,6 +171,7 @@ export const actions = {
       const assets = { ...useProject.getState().assets };
       for (const a of newAssets) assets[a.id] = a;
       useProject.setState({ show, assets, dirty: true });
+      await ensureMirrors();
       const generatedCount = useProject.getState().variants.filter((v) => v.recipe).length;
       if (mode === 'create' || generatedCount === 0) {
         busy(`Generating every photo in every layout…`);
@@ -139,11 +179,11 @@ export const actions = {
         const env = await buildEnv();
         // First batch: every photo in every layout that fits the show.
         // When the event name already has the band's name ("BRAILLE y amigos"), also make every flyer without the band name.
-        // Every flyer that isn't black and white also comes in black and white.
+        // Every flyer also comes in the other look: B&W ones in colour, the others in B&W.
         const withoutBand = bandInEventName(show);
-        const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand, alsoBlackAndWhite: true });
+        const recipes = planRecipes({ show, assets: useProject.getState().assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand, alsoBlackAndWhite: true });
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
-        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''} + black-and-white versions`;
+        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''} × colour/B&W`;
         busy(`Rendering ${recipes.length} flyers (${how})…`);
         await addGenerated(recipes);
         notify(`Generated ${recipes.length} flyers: ${how}`);
@@ -167,6 +207,7 @@ export const actions = {
         return;
       }
       busy(`Generating ${MORE_SIZE} more…`);
+      await ensureMirrors();
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
       const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: newSeed(), existing });
@@ -180,6 +221,7 @@ export const actions = {
       const src = variants.find((v) => v.id === id);
       if (!src?.recipe) return;
       busy('Generating similar…');
+      await ensureMirrors();
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
       const half = SIMILAR_SIZE / 2;
@@ -276,7 +318,10 @@ export const actions = {
       if (!files) return;
       const { missing, assets, variants } = useProject.getState();
       busy(`Relinking ${missing.length} photos…`);
-      const { matched, still } = await relinkFromFiles(missing.map((id) => assets[id]).filter(Boolean), files);
+      const res = await relinkFromFiles(missing.map((id) => assets[id]).filter((a) => a && !a.mirrorOf), files);
+      const matched = res.matched;
+      // `_mirrors` companions come back from their relinked originals.
+      const still = await repairMirrors([...res.still, ...missing.filter((id) => assets[id]?.mirrorOf)]);
       useProject.setState({ missing: still });
       notify(
         still.length ? `Relinked ${matched} photo(s); ${still.length} still missing` : `Relinked ${matched} photo(s)`,
@@ -379,6 +424,11 @@ export async function openFromJson(name: string, json: string) {
     doc: { artboard: v.artboard, elements: v.elements, show: file.show, assets },
   }));
   useProject.setState({ ...initialProject(), presetId: file.presetId, show: file.show, assets, variants, fileName: name, missing });
+  if (missing.length) {
+    const still = await repairMirrors(missing);
+    missing.splice(0, missing.length, ...still);
+    useProject.setState({ missing: still });
+  }
   notify(missing.length ? `Opened ${name}: ${missing.length} photo(s) missing. Use Relink… to find them.` : `Opened ${name}`, missing.length ? 'error' : 'ok');
   await refreshThumbs(variants.map((v) => v.id));
 }

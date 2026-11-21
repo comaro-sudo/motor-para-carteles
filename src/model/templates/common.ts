@@ -4,6 +4,7 @@
  */
 import { luminance } from '../color';
 import { wrapCount } from '../wrap';
+import { facesFit, inOriginal, mirrorCrop } from '../mirror';
 import { makeImage, makeText } from '../doc';
 import type { FontKind, FontRef, LayoutFonts } from '../fontPairs';
 import { copyFor, type Copy, type Measure } from '../showLayout';
@@ -166,14 +167,29 @@ export function photoBox(
   const { photo, artboard: ab, style } = ctx;
   if (!photo) return null;
   const frameAspect = box.h / box.w;
-  return makeImage(photo, {
+  const faces = photo.analysis?.faces;
+  let src = photo;
+  let crop = coverCrop(photo.aspect, frameAspect, faces, cropOpts);
+  // Too square for this frame to show every member: use the `_mirrors` companion at full width.
+  const mirror = photo.mirrorId ? ctx.assets[photo.mirrorId] : undefined;
+  if (mirror && faces?.length && !facesFit(crop, faces)) {
+    const m = mirrorCrop(photo.aspect, frameAspect, faces, cropOpts.faceY);
+    // Fits inside the original after all (a wide strip at full width): no mirrored pixels needed.
+    const plain = inOriginal(m);
+    if (plain) crop = plain;
+    else {
+      src = mirror;
+      crop = m;
+    }
+  }
+  return makeImage(src, {
     name: 'Main photo',
     bind,
     x: box.x / ab.width,
     y: box.y / ab.height,
     w: box.w / ab.width,
     aspect: frameAspect,
-    crop: coverCrop(photo.aspect, frameAspect, photo.analysis?.faces, cropOpts),
+    crop,
     ...treatmentAttrs(style),
   });
 }

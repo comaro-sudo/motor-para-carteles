@@ -1,18 +1,18 @@
 # TODO
 
 ## Next up (suggested order)
-1. **Gallery for big batches:** BRAILLE is now 362 flyers. Filter/group by photo, layout, treatment, with/without band name (§2a).
+1. **Gallery for big batches:** BRAILLE is now 480 flyers. Filter/group by photo, layout, treatment, with/without band name (§2a).
 2. **Installer:** the x64 installer is built (`npm run release`); next, test it on clean W10/W11 VMs, then the app icon and code signing (§Installer).
 3. **Black-and-white quality:** dark stage photos turn near-black in B&W; auto-levels for B&W photos (§2b).
-4. **Ranking:** show the best flyers first in a 362-flyer batch (§2b).
+4. **Ranking:** show the best flyers first in a 480-flyer batch (§2b).
 5. Remaining P1/P3/P4 follow-ups.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
 
 **2a. Generator core** ✅ done (see done.md). Follow-ups:
-- [ ] Gallery grouping/filter for big batches (BRAILLE: 362 flyers): by photo, by layout, by treatment, with/without band name; collapse each flyer with its B&W twin
-- [ ] Batch size control: the B&W twins double the batch. Options: twins only for photos that suit B&W, or a "B&W twins" toggle in the show dialog (default on, user rule 2026-11-17)
+- [ ] Gallery grouping/filter for big batches (BRAILLE: 480 flyers): by photo, by layout, by treatment, with/without band name; collapse each flyer with its colour/B&W twin
+- [ ] Batch size control: the colour/B&W twins double the batch. Options: twins only for photos that suit both looks, or a "colour + B&W twins" toggle in the show dialog (default on; user rules 2026-11-17 and 2026-11-19)
 - [ ] Consider Neon in random batches (changes existing seeds' results; announce first)
 - [ ] Gallery: format picker (generate for Story / Square / Print as well as 3:4), select several cards for export
 - [ ] Gallery: drag a card's photo onto another template; "lock" a style axis
@@ -33,7 +33,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Poster side column: the logo gets small in the 56% column (BRAILLE 011 logo version); allow a wider column or a minimum logo size when it still clears the faces
 - [ ] House: a little more space between a 3-line lineup and the date line
 - [ ] Poster text colour per text box, not per band: BRAILLE new photos 37/38 (2026-11-18) have white "BRAILLE Y AMIGOS" over a dark-left / bright-sky-right background, "AMIGOS" weak. Measure the luma behind the actual text box; on mixed backgrounds add a soft scrim
-- [ ] Wide group photos (4 members side by side) on the portrait poster crop off the outer members; consider zoom-out with a blurred/extended background, or prefer house/lineup for very wide group shots
+- [ ] `_mirrors` follow-ups: faces printed on wall posters count as members, so the drummer photo (BRAILLE 323/325) switches to the mirror for no good reason; ignore faces much smaller than the biggest or in a different plane. Very wide photos in near-square frames (383) show the whole band reflected below: consider a blurred or darker reflection, or a cap on the mirrored share
 
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
 - [ ] Lineup strip still often picks the one wide photo (BRAILLE: the cluttered drummer shot). Needs subject detection, or a per-photo "don't use" toggle

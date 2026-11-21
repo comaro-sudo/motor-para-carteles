@@ -25,7 +25,7 @@ export default async function () {
     return { n: vs.length, without: vs.filter((v) => v.recipe.style.hideBandName).length, bw: vs.filter((v) => v.recipe.style.treatment === 'bw').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size };
   });
   // 4 photos × layouts × {with, without band name}, plus a B&W twin of each one that isn't B&W.
-  check('band in event name → every flyer also without the band name (+ B&W twins)', r.n === 4 * r.layouts * 2 + (r.n - r.bw) && r.without === r.n / 2, JSON.stringify(r));
+  check('band in event name → every flyer also without the band name (× colour/B&W)', r.n === 4 * r.layouts * 2 * 2 && r.without === r.n / 2, JSON.stringify(r));
   check('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();
   return failed();

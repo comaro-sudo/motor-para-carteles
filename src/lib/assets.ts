@@ -117,6 +117,55 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+// --- `_mirrors` companions (model/mirror.ts) -------------------------------------------
+
+/** The original with flipped copies above and below (3× as tall), as a JPEG/PNG blob. */
+async function mirrorBlob(original: Asset): Promise<{ blob: Blob; bmp: ImageBitmap } | null> {
+  const src = getBlob(original.id);
+  if (!src) return null;
+  const img = await createImageBitmap(src);
+  try {
+    const w = img.width;
+    const h = img.height;
+    const c = new OffscreenCanvas(w, h * 3);
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, h); // middle: the original
+    ctx.save();
+    ctx.scale(1, -1);
+    ctx.drawImage(img, 0, -h); // top: flipped, its bottom edge meets the original's top edge
+    ctx.drawImage(img, 0, -3 * h); // bottom: flipped, its top edge meets the original's bottom edge
+    ctx.restore();
+    const blob = await c.convertToBlob({ type: original.mime === 'image/png' ? 'image/png' : 'image/jpeg', quality: 0.9 });
+    return { blob, bmp: c.transferToImageBitmap() };
+  } finally {
+    img.close();
+  }
+}
+
+/** Makes the `<name>_mirrors` asset of a photo (pixels registered). Faces are the original's, moved to the middle third. */
+export async function makeMirrorAsset(original: Asset, mapFaces: (f: NonNullable<PhotoAnalysis['faces']>) => NonNullable<PhotoAnalysis['faces']>): Promise<Asset | null> {
+  const made = await mirrorBlob(original);
+  if (!made) return null;
+  try {
+    const analysis = analyze(made.bmp, made.bmp.width, made.bmp.height);
+    if (original.analysis?.faces?.length) analysis.faces = mapFaces(original.analysis.faces);
+    const asset = makeAsset({ name: `${original.name}_mirrors`, width: made.bmp.width, height: made.bmp.height, mime: made.blob.type, analysis, mirrorOf: original.id });
+    registerBlob(asset.id, made.blob);
+    return asset;
+  } finally {
+    made.bmp.close();
+  }
+}
+
+/** Rebuilds the pixels of an existing `_mirrors` asset from its original (e.g. its file went missing). */
+export async function rebuildMirrorPixels(mirror: Asset, original: Asset): Promise<boolean> {
+  const made = await mirrorBlob(original);
+  if (!made) return false;
+  made.bmp.close();
+  registerBlob(mirror.id, made.blob);
+  return true;
+}
+
 // --- Import ------------------------------------------------------------------------
 
 /**

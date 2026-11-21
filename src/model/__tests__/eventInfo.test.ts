@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandFromEventName, bandInEventName, isLogoFileName, isScreenshotFileName, parseDate, parseEventInfo } from '../eventInfo';
+import { bandFromEventName, bandInEventName, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseDate, parseEventInfo } from '../eventInfo';
 
 const today = new Date(2026, 10, 16); // 16 Nov 2026
 
@@ -76,5 +76,7 @@ describe('folder rules', () => {
     for (const n of ['band1.jpg', 'catalogo.png', 'logotipo-final.png'].slice(0, 2)) expect(isLogoFileName(n), n).toBe(false);
     expect(isScreenshotFileName('Screenshot 2026-11-15 at 23-12-04 Instagram.png')).toBe(true);
     expect(isScreenshotFileName('band1.jpg')).toBe(false);
+    expect(isMirrorFileName('insta_213quintas_mirrors.png')).toBe(true);
+    expect(isMirrorFileName('mirrors of the band.jpg')).toBe(false);
   });
 });

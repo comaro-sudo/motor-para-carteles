@@ -106,7 +106,9 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   const behind = (y0: number, y1: number, cf: typeof f) => {
     const x0 = Math.max(0.02, cf.sx / f.W);
     const x1 = Math.min(0.98, (cf.sx + cf.sw) / f.W);
-    const l = regionLuma(ctx.photo?.analysis, p?.crop, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    // The image actually shown (the `_mirrors` companion when the frame uses it).
+    const shown = (p && ctx.assets[p.assetId]) || ctx.photo;
+    const l = regionLuma(shown?.analysis, p?.crop, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     return l === undefined ? style.fg : textColorForLuma(treatedLuma(l, style));
   };
   const topFg = behind(0.03, 0.32, f);

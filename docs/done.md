@@ -208,3 +208,10 @@
 - [x] Desktop e2e: offline guard (fails on any request that leaves the app), shipped fonts used, About, start-with-a-.flyer. `DESKTOP_EXE=<path>` tests an installed copy. Passed on the installed app on this PC (ARM64, x64 emulation): 536 requests, all local.
 
 - [x] (2026-11-18) Flyers for the 4 new BRAILLE photos only (WhatsApp images): `FLYER_PHOTOS=WhatsApp FLYER_OUT=new-photos-2026-11-18 npm run test:e2e:braille` → 70 flyers in `output/new-photos-2026-11-18/` (4 photos × 5 layouts × 2 + 30 B&W twins), 0 covering a face, no overlaps. Lineup order updated from `event info.txt` (Punkis, 213 Quintas, Imperio, Funeral Hymn).
+
+## 2026-11-19 — `_mirrors` photos (the user's trick, now in the engine)
+- [x] Square/landscape photos get a `<name>_mirrors` companion (original + flipped copies above and below, like the user's hand-made 213 Quintas file). Tall frames use it at full width only when the faces don't fit a normal crop, so every member shows. Extra height goes below (a reflection) unless there is empty space over the heads. `model/mirror.ts` + unit tests; rebuilt automatically when its file is missing; saved like any asset.
+- [x] BRAILLE: 442 flyers (24 photos), 25 use a `_mirrors` companion (213 Quintas, the WhatsApp group shots, one older photo); 0 cover a face, no overlaps. 213 Quintas poster now shows all four members (before: one cut off).
+- [x] Flyers for the 213 Quintas photo alone: `output/photo-213quintas-2026-11-19/` (before) and `output/photo-213quintas-mirrors-2026-11-19/` (with mirrors).
+- [x] **Colour twin of every B&W flyer** (user: "additional color versions … on default, without replacing the B&W versions"; their examples: 213 Quintas posters 01/02, BRAILLE 425/426). The first batch now pairs every flyer with the other look: colour/duotone → B&W twin, B&W → colour twin (`alsoBlackAndWhite` in `planRecipes`). BRAILLE: 480 flyers = 24 photos × 5 layouts × 2 × 2; 0 cover a face, no overlaps. e2e checks updated (count = base × 2, every flyer has its twin).
+

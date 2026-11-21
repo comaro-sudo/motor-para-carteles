@@ -223,5 +223,8 @@ export const isLogoFileName = (name: string) => /(^|[^a-z])logo([^a-z]|$)/i.test
 /** App screenshots carry UI on top of the photo; they are skipped (see image-cleanup-plan.md). */
 export const isScreenshotFileName = (name: string) => /^(screenshot|screen shot|captura|img_\d+_screenshot)/i.test(name);
 
+/** A `<photo>_mirrors.*` file: a mirrored copy of another photo (the engine makes its own; model/mirror.ts), not a photo of its own. */
+export const isMirrorFileName = (name: string) => /_mirrors\.[a-z0-9]+$/i.test(name);
+
 /** The event info text file in a folder. */
 export const isEventInfoFileName = (name: string) => /\.(txt|md)$/i.test(name);
