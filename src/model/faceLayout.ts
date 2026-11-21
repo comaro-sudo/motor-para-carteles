@@ -14,8 +14,16 @@ export interface Rect {
   h: number;
 }
 
-/** Faces smaller than this share of the flyer are ignored (crowds, posters on a wall). */
+/**
+ * Faces smaller than this share of the flyer are ignored (crowds, posters on a wall)...
+ * unless they are the main faces of the photo: a full-body band shot has only small faces,
+ * and those must still be kept clear (BRAILLE 421/422, 2026-11-21: logo over four ~45 px faces).
+ */
 export const TINY_FACE = 0.004;
+/** A face below TINY_FACE still counts when it is at least this share of the photo's biggest face. */
+export const MAIN_FACE_SHARE = 0.25;
+/** Below this share of the flyer a face never counts (detector noise). */
+export const MIN_FACE = 0.0005;
 
 const area = (r: Rect) => Math.max(0, r.w) * Math.max(0, r.h);
 
@@ -38,14 +46,17 @@ export function facesOfPhoto(el: ImageElement, asset: Asset | undefined, W: numb
   const fw = el.w * W;
   const fh = fw * el.aspect;
   const out: Rect[] = [];
+  const biggest = Math.max(...faces.map((f) => f.w * f.h));
   for (const f of faces) {
+    const main = f.w * f.h >= biggest * MAIN_FACE_SHARE;
     // Source fractions → frame fractions → artboard px.
     const x = fx + ((f.x - crop.x) / crop.w) * fw;
     const y = fy + ((f.y - crop.y) / crop.h) * fh;
     const w = (f.w / crop.w) * fw;
     const h = (f.h / crop.h) * fh;
     if (x + w < fx || y + h < fy || x > fx + fw || y > fy + fh) continue; // cropped away
-    if ((w * h) / (W * H) < TINY_FACE) continue;
+    const share = (w * h) / (W * H);
+    if (share < MIN_FACE || (share < TINY_FACE && !main)) continue;
     // Safety margin, then clipped to the visible frame (text outside the photo can't cover a face).
     const m = { x: x - w * 0.15, y: y - h * 0.3, w: w * 1.3, h: h * 1.45 };
     const x0 = Math.max(m.x, fx);

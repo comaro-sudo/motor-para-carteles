@@ -39,6 +39,16 @@ describe('faces on the flyer', () => {
     expect(facesOfPhoto(el, a, 1080, 1440)).toHaveLength(0);
   });
 
+  it('small faces count when they are the main faces (full-body band shot), not next to a big face', () => {
+    const el = (a: ReturnType<typeof photoWithFaces>) => makeImage(a, { x: 0, y: 0, w: 1, aspect: 1440 / 1080, crop: { x: 0, y: 0, w: 1, h: 1 } });
+    // Four members, faces ~43 × 50 px on the flyer: all kept.
+    const band = photoWithFaces([0.25, 0.43, 0.55, 0.69].map((x) => ({ x, y: 0.2, w: 0.04, h: 0.035 })));
+    expect(facesOfPhoto(el(band), band, 1080, 1440)).toHaveLength(4);
+    // The same small face next to a close-up (a poster on the wall): dropped.
+    const poster = photoWithFaces([{ x: 0.3, y: 0.3, w: 0.3, h: 0.25 }, { x: 0.8, y: 0.1, w: 0.04, h: 0.035 }]);
+    expect(facesOfPhoto(el(poster), poster, 1080, 1440)).toHaveLength(1);
+  });
+
   it('text boxes cover the lines, not the whole wrap width', () => {
     const t = makeText({ text: 'HI', fontSize: 0.1, w: 0.8, x: 0.1, align: 'center' });
     const r = textBox(t, 1000, 1000, measure);

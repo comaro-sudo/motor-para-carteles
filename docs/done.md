@@ -215,3 +215,9 @@
 - [x] Flyers for the 213 Quintas photo alone: `output/photo-213quintas-2026-11-19/` (before) and `output/photo-213quintas-mirrors-2026-11-19/` (with mirrors).
 - [x] **Colour twin of every B&W flyer** (user: "additional color versions … on default, without replacing the B&W versions"; their examples: 213 Quintas posters 01/02, BRAILLE 425/426). The first batch now pairs every flyer with the other look: colour/duotone → B&W twin, B&W → colour twin (`alsoBlackAndWhite` in `planRecipes`). BRAILLE: 480 flyers = 24 photos × 5 layouts × 2 × 2; 0 cover a face, no overlaps. e2e checks updated (count = base × 2, every flyer has its twin).
 
+
+## 2026-11-21 — Small faces count; recolour request; performance plan
+- [x] Flyers for the Punkis photo alone: `output/photo-punkis-2026-11-21/` (20 flyers, 5 faces, 0 covered).
+- [x] **Logo over faces in full-body shots** (BRAILLE 421/422: the logo sat on all four members' faces). The faces (~45 px on the flyer) were below the "tiny face" limit meant for crowds and wall posters, so neither the layout search nor the check saw them. Now a small face still counts when it is at least a quarter of the photo's biggest face (`MAIN_FACE_SHARE` in `faceLayout.ts`); a much lower floor (`MIN_FACE`) drops detector noise. 422 now zooms in on the members (no mirror needed) with the logo below their faces.
+- [x] User request: BRAILLE new-photos 57 (house, yellow) in the colours of 65 (lineup, dark teal + white + cyan): `57b` (same colours, the house layout has no accent) and `57c` (support acts + venue in the cyan accent, as in 65). Proposed as a default in todo.md (§2b, dark palette twin).
+- [x] Plan: CPU threads for face detection, GPU only for heavy models (todo.md §Performance).

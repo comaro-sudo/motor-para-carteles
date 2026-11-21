@@ -33,6 +33,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Poster side column: the logo gets small in the 56% column (BRAILLE 011 logo version); allow a wider column or a minimum logo size when it still clears the faces
 - [ ] House: a little more space between a 3-line lineup and the date line
 - [ ] Poster text colour per text box, not per band: BRAILLE new photos 37/38 (2026-11-18) have white "BRAILLE Y AMIGOS" over a dark-left / bright-sky-right background, "AMIGOS" weak. Measure the luma behind the actual text box; on mixed backgrounds add a soft scrim
+- [ ] Proposed (user, 2026-11-21: BRAILLE new-photos 57 in the colours of 65 → `57b`/`57c`): a **dark palette twin** for light-background colour flyers. Background = the photo's main colour very dark (as `night`/`lineup` pick it), white text, a vivid accent from the photo. Needs the house template to use the accent too (support acts + venue, as in `57c`). Decide the batch size first (§2a "Batch size control"): add it only for house/editorial colour flyers with a light background, or swap it in instead of adding
 - [ ] `_mirrors` follow-ups: faces printed on wall posters count as members, so the drummer photo (BRAILLE 323/325) switches to the mirror for no good reason; ignore faces much smaller than the biggest or in a different plane. Very wide photos in near-square frames (383) show the whole band reflected below: consider a blurred or darker reflection, or a cap on the mirrored share
 
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
@@ -55,6 +56,22 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] App icon (the installer and shortcut still use the default Tauri icon)
 - [ ] Bundle identifier `com.flyerengine.app` ends in `.app` (Tauri warns; harmless on Windows). Changing it moves the app's data folder, so only before a first public release
 - [ ] Milestone 2: ARM64 installer (`--target aarch64-pc-windows-msvc`). Meanwhile ARM PCs run the x64 one under emulation (verified on this PC)
+
+## Performance: CPU threads now, GPU only for heavy models (planned 2026-11-21, not built)
+Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 thread (`src/lib/faces.ts`). It runs once per photo at import; faces are stored in the project, so generating a batch never runs it again.
+
+**Step 1 — Measure first.** Time the import of the BRAILLE source folder, per photo and in total, split into decode, analysis and the three detection passes. Do steps 2–3 only if detection is a noticeable part of import time.
+
+**Step 2 — Multi-threaded CPU detection (cheap; the preferred speed-up).** Threads are off today because the webview isn't cross-origin isolated. With isolation, detection could use 4 threads, roughly 2–3× faster on import (estimate, not measured).
+- [ ] Send `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp` from the app: Tauri v2 `app.security.headers` in `tauri.conf.json`. Do the same in `vite.config.ts` (`server.headers`, `preview.headers`) so dev and the e2e tests match the desktop app
+- [ ] Check that everything still loads under COEP: bundled fonts, `/ort/` wasm, the model, blob/data URLs of photos, project assets read through Rust. The offline guard e2e must stay green
+- [ ] Ship the threaded ORT build (`ort-wasm-simd-threaded.*` + its worker) in `public/ort/`. Set `ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency)` only when `self.crossOriginIsolated` is true, otherwise keep 1 (automatic fallback, same code path)
+- [ ] Tests: desktop e2e asserts `crossOriginIsolated === true`; the faces found with 1 and 4 threads match (same boxes within rounding); import-time benchmark before/after in the e2e log
+- [ ] Optionally detect several photos in parallel (2 sessions) if a folder import is still slow
+
+**Step 3 — GPU (WebGPU): not for face detection.** For a model this small, GPU setup and copies cost more than the work. It also needs drivers, which can be missing or buggy on a fresh W10, a VM, old Intel graphics or ARM emulation. Supporting the GPU would mean writing a CPU fallback anyway, so it adds a second code path to test.
+- [ ] Revisit only with the heavy models: background removal/segmentation (Phase 4) and AI inpainting (image clean-up M3), where the GPU can be several times faster. Plan for then: onnxruntime-web `webgpu` execution provider when `navigator.gpu` gives an adapter, else WASM (threaded); one result-parity test (GPU vs CPU within tolerance); the CPU path stays the default the tests cover. Test on a VM without a GPU
+- [ ] Rendering already uses the GPU where WebView2 can (Konva/canvas 2D); nothing to do there
 
 ## Follow-ups from P1–P4 (see done.md)
 - [ ] P1: on desktop open of an embedded (web-saved) `.flyer`, offer to convert it to the `<name>.assets/` layout on next save
