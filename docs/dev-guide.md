@@ -19,7 +19,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Type-check + web build | `npm run build` |
 | Rust tests | `cd src-tauri; cargo test --lib` |
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
-| **Windows x64 installer** | `npm run release` → `release\Flyer-Engine_<version>_x64-setup.exe` (prints size + SHA-256). Keep `version` in `package.json` and `tauri.conf.json` the same. See `installer-plan.md` |
+| **Windows installers** | `npm run release` → `release\Flyer-Engine_<version>_x64-setup.exe` and `…_arm64-setup.exe` + `release\README.txt` (which one to download, SHA-256). `npm run release -- x64` (or `arm64`) builds one. Keep `version` in `package.json` and `tauri.conf.json` the same. Silent install for tests: `<setup>.exe /S`. Test the installed copy: `DESKTOP_EXE="%LOCALAPPDATA%\Flyer Enginelyer-engine.exe" npm run test:e2e:desktop`. The bundle identifier `com.flyerengine.desktop` is frozen from the first public release: never change it again. See `installer-plan.md` |
 | Restore reference repos | `.\scripts\clone-reference-repos.ps1` |
 
 **Installer notes** (`installer-plan.md`):

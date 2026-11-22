@@ -1,7 +1,10 @@
-// Builds the Windows x64 installer into release/ (docs/installer-plan.md §9):
-//   Flyer-Engine_<version>_x64-setup.exe  downloads WebView2 while installing, only if Windows lacks it.
-// After installing, the app works fully offline. (No fully-offline installer: user decision 2026-11-17.)
-// Usage: npm run release
+// Builds the Windows installers into release/ (docs/installer-plan.md §9, §10):
+//   Flyer-Engine_<version>_x64-setup.exe    Intel/AMD 64-bit (also runs on ARM PCs under emulation)
+//   Flyer-Engine_<version>_arm64-setup.exe  Windows on ARM, native
+// Each downloads WebView2 while installing, only if Windows lacks it. After installing, the app works
+// fully offline. (No fully-offline installer: user decision 2026-11-17. No 32-bit: 2026-11-17.)
+// Usage: npm run release            (both)
+//        npm run release -- x64     (one: x64 or arm64)
 import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -16,28 +19,64 @@ if (pkg.version !== version) {
   console.error(`Version mismatch: package.json ${pkg.version} vs tauri.conf.json ${version}. Keep them in sync.`);
   process.exit(1);
 }
-const TARGET = 'x86_64-pc-windows-msvc';
-const nsisDir = path.join(root, 'src-tauri/target', TARGET, 'release/bundle/nsis');
 const outDir = path.join(root, 'release');
 fs.mkdirSync(outDir, { recursive: true });
 
-const variants = [{ suffix: 'x64-setup', mode: { type: 'embedBootstrapper', silent: true } }];
+const ALL = [
+  { arch: 'x64', target: 'x86_64-pc-windows-msvc' },
+  { arch: 'arm64', target: 'aarch64-pc-windows-msvc' },
+];
+const wanted = process.argv.slice(2);
+const builds = wanted.length ? ALL.filter((b) => wanted.includes(b.arch)) : ALL;
+if (!builds.length) {
+  console.error(`Unknown target(s) ${wanted.join(', ')}; use x64 and/or arm64.`);
+  process.exit(1);
+}
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const mode = { type: 'embedBootstrapper', silent: true };
+const made = [];
 
-for (const v of variants) {
-  console.log(`\n== ${v.suffix} (WebView2: ${v.mode.type})`);
-  const override = path.join(outDir, `.tauri-${v.suffix}.json`);
-  fs.writeFileSync(override, JSON.stringify({ bundle: { windows: { webviewInstallMode: v.mode } } }));
+for (const b of builds) {
+  console.log(`\n== ${b.arch} (${b.target}, WebView2: ${mode.type})`);
+  const override = path.join(outDir, `.tauri-${b.arch}.json`);
+  fs.writeFileSync(override, JSON.stringify({ bundle: { windows: { webviewInstallMode: mode } } }));
   try {
-    execSync(`npx tauri build --target ${TARGET} --bundles nsis --config "${override}"`, { cwd: root, stdio: 'inherit' });
+    execSync(`npx tauri build --target ${b.target} --bundles nsis --config "${override}"`, { cwd: root, stdio: 'inherit' });
   } finally {
     fs.rmSync(override, { force: true });
   }
+  const nsisDir = path.join(root, 'src-tauri/target', b.target, 'release/bundle/nsis');
   const built = fs.readdirSync(nsisDir).find((f) => f.endsWith('-setup.exe') && f.includes(version));
   if (!built) throw new Error(`no installer for ${version} in ${nsisDir}`);
-  const dest = path.join(outDir, `Flyer-Engine_${version}_${v.suffix}.exe`);
+  const dest = path.join(outDir, `Flyer-Engine_${version}_${b.arch}-setup.exe`);
   fs.copyFileSync(path.join(nsisDir, built), dest);
   const mb = (fs.statSync(dest).size / 1e6).toFixed(1);
-  console.log(`→ ${path.relative(root, dest)}  ${mb} MB  sha256 ${sha256(dest)}`);
+  const hash = sha256(dest);
+  made.push({ file: path.basename(dest), mb, hash });
+  console.log(`→ ${path.relative(root, dest)}  ${mb} MB  sha256 ${hash}`);
 }
+
+// Which one to download (installer-plan.md §10 step 7).
+const readme = `Flyer Engine ${version} for Windows 10/11 (64-bit)
+
+Which installer?
+- Windows on Intel or AMD (most PCs): Flyer-Engine_${version}_x64-setup.exe
+- Windows on ARM (Snapdragon, e.g. Surface Pro X / Copilot+ PCs): Flyer-Engine_${version}_arm64-setup.exe
+- Not sure: x64. It also runs on ARM PCs (more slowly).
+
+Settings > System > About > "System type" says "x64-based processor" or "ARM-based processor".
+
+The installer may download Microsoft Edge WebView2 if Windows doesn't have it (needs internet once).
+After installing, Flyer Engine works fully offline.
+Windows may warn "unknown publisher" (the app isn't code-signed yet): More info > Run anyway.
+
+SHA-256:
+${fs
+  .readdirSync(outDir)
+  .filter((f) => f.endsWith('-setup.exe') && f.includes(version))
+  .map((f) => `  ${sha256(path.join(outDir, f))}  ${f}`)
+  .join('\n')}
+`;
+fs.writeFileSync(path.join(outDir, 'README.txt'), readme);
+console.log(`\n${made.length} installer(s) built; release/README.txt written.`);
