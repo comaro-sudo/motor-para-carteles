@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { assetUrl } from '../lib/assets';
-import { repairImage, suggestRepairRegions, suggestScreenshotRegions } from '../lib/clean';
+import { repairImage, suggestRepairRegions, suggestScreenshotRegions, suggestTextRegions } from '../lib/clean';
 import { UI_LAYOUTS } from '../model/imaging/repair';
 import type { Asset, Crop } from '../model/types';
 
@@ -21,7 +21,7 @@ export function CleanPanel({ asset, original, donors, onApply, onClose }: { asse
     return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
   };
   const mark = (p: { x: number; y: number }) => ({ x: Math.max(0, p.x - 0.015), y: Math.max(0, p.y - 0.015), w: Math.min(0.03, 1 - Math.max(0, p.x - 0.015)), h: Math.min(0.03, 1 - Math.max(0, p.y - 0.015)) });
-  const run = async (mode: 'patch' | 'twin' | 'gradient') => {
+  const run = async (mode: 'patch' | 'twin' | 'gradient' | 'ai') => {
     const gen = ++workerGeneration.current;
     setBusy(true); setError('');
     try {
@@ -60,10 +60,20 @@ export function CleanPanel({ asset, original, donors, onApply, onClose }: { asse
           if (suggested.length) { setBoxes(suggested); setPreview(null); setError(''); }
           else setError('No confident post/story UI match. Use the guide buttons or mark regions manually.');
         }}>Suggest screenshot UI</button>
+        <button type="button" disabled={busy} data-testid="find-text" title="AI text detector: adds a mark on every bit of text it finds (also graffiti and shirt prints; remove the ones to keep)" onClick={async () => {
+          setBusy(true); setError('');
+          try {
+            const found = await suggestTextRegions(asset);
+            if (found.length) { setBoxes((b) => [...b, ...found]); setPreview(null); }
+            else setError('No text found.');
+          } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+          finally { setBusy(false); }
+        }}>Find text (AI)</button>
       </div>
-      <p className="hint">Post/story marks are starting points: review them before repair. Patch fill suits small texture areas; a clean duplicate gives better results on people and lettering.</p>
+      <p className="hint">Post/story marks and found text are starting points: review them before repair. AI fill handles most areas (walls, sky, UI bars); patch fill suits small textures; a clean duplicate is best on people and lettering.</p>
       <select aria-label="Clean duplicate" value={donor} disabled={busy} onChange={(e) => setDonor(e.target.value)}><option value="">Choose a clean duplicate…</option>{donors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
       <div className="version-row">
+        <button type="button" disabled={busy || !boxes.length} onClick={() => void run('ai')} data-testid="ai-fill" title="AI fill (MI-GAN, on this PC): rebuilds the marked areas from their surroundings; bigger areas than patch fill">Preview AI fill</button>
         <button type="button" disabled={busy || !boxes.length} onClick={() => void run('patch')}>Preview patch fill</button>
         <button type="button" disabled={busy || !boxes.length || !donor} onClick={() => void run('twin')}>Preview repair from duplicate</button>
         <button type="button" disabled={busy} onClick={() => void run('gradient')}>Preview gradient logo key</button>

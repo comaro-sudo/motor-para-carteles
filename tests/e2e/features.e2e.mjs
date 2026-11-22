@@ -97,6 +97,49 @@ export default async function () {
     await clickButton(page, '[data-testid=clean-panel]', 'Apply preview');
     await page.waitForSelector('[data-testid=photo-revert]');
     check('applied repair offers Revert', !!await page.$('[data-testid=photo-revert]'));
+    // Clean-up AI pack (M3): the detector finds drawn text, AI fill erases it (in-page, deterministic image).
+    const aiRes = await page.evaluate(async () => {
+      const W = 800, H = 600;
+      const c = new OffscreenCanvas(W, H);
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const sky = g.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#6a8fb5'); sky.addColorStop(1, '#c9d8e6');
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#ffffff'; g.font = 'bold 64px sans-serif'; g.fillText('BRAILLE 16 ENE', 120, 330);
+      const t0 = performance.now();
+      const boxes = await window.__flyer.ai.findText(await c.convertToBlob());
+      const tText = performance.now() - t0;
+      const hit = boxes.find((b) => b.x < 0.3 && b.x + b.w > 0.6 && b.y < 0.5 && b.y + b.h > 0.5);
+      if (!hit) return { boxes, found: false };
+      const img = g.getImageData(0, 0, W, H);
+      const mask = new Uint8Array(W * H).fill(255);
+      const grow = 4; // as the app's AI fill does (0.6% of the short side)
+      for (let y = Math.max(0, Math.floor(hit.y * H) - grow); y < Math.min(H, Math.ceil((hit.y + hit.h) * H) + grow); y++) for (let x = Math.max(0, Math.floor(hit.x * W) - grow); x < Math.min(W, Math.ceil((hit.x + hit.w) * W) + grow); x++) mask[y * W + x] = 0;
+      const t1 = performance.now();
+      const out = await window.__flyer.ai.inpaint(img, mask);
+      const tFill = performance.now() - t1;
+      // White text pixels left in the line (the sky there is ~#9db5cd, never near white).
+      let white = 0, inMask = 0, before = 0;
+      for (let y = 270; y < 340; y++) for (let x = 120; x < 640; x++) {
+        const i = (y * W + x) * 4;
+        if (img.data[i] > 235 && img.data[i + 1] > 235 && img.data[i + 2] > 235) before++;
+        if (out[i] > 235 && out[i + 1] > 235 && out[i + 2] > 235) { white++; if (!mask[y * W + x]) inMask++; }
+      }
+      return { found: true, white, inMask, before, hit: [hit.x * W, hit.y * H, (hit.x + hit.w) * W, (hit.y + hit.h) * H].map(Math.round), n: boxes.length, tText: Math.round(tText), tFill: Math.round(tFill) };
+    });
+    check('AI pack: finds drawn text, AI fill erases it', aiRes.found && aiRes.white < 50, JSON.stringify(aiRes));
+    await page.click('[data-testid=photo-clean]');
+    await page.waitForSelector('[data-testid=clean-panel] [data-testid=find-text]');
+    await page.click('[data-testid=find-text]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid=find-text]')?.disabled, { timeout: 60000 });
+    const region2 = await page.$eval('[data-testid=clean-panel] svg', (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    await page.mouse.move(region2.x + region2.w * 0.1, region2.y + region2.h * 0.1); await page.mouse.down();
+    await page.mouse.move(region2.x + region2.w * 0.25, region2.y + region2.h * 0.2, { steps: 3 }); await page.mouse.up();
+    await page.click('[data-testid=ai-fill]');
+    await page.waitForFunction(() => { const b = [...document.querySelectorAll('[data-testid=clean-panel] button')].find((b) => b.textContent === 'Apply preview'); return b && !b.disabled || document.querySelector('[data-testid=clean-panel] [role=alert]'); }, { timeout: 120000 });
+    const aiAlert = await page.$eval('[data-testid=clean-panel] [role=alert]', (e) => e.textContent).catch(() => '');
+    check('Clean… → Find text (AI) + Preview AI fill gives a preview', !aiAlert || aiAlert === 'No text found.', aiAlert);
+    if (!aiAlert || aiAlert === 'No text found.') await clickButton(page, '[data-testid=clean-panel]', 'Apply preview').catch(() => {});
     check('no browser errors', errors.length === 0, errors.join(' | '));
   } finally { await browser.close(); }
   return failed();

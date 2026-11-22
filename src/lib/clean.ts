@@ -12,6 +12,7 @@ import { borderColour, duplicates, flatEdgeCrop, hoverOverlay, keyFlatBackground
 import type { Asset, CleanEdits, Crop } from '../model/types';
 import { getBlob, importImageFile } from './assets';
 import { detectScreenshotUi, detectTags } from '../model/imaging/repair';
+import { findText, inpaint } from './ai';
 
 /** Detection runs on a copy at most this wide/tall (fast; enough for strips and the hover overlay). */
 const PROBE = 900;
@@ -149,9 +150,43 @@ export function describeEdits(e: CleanEdits | undefined): string {
 }
 
 /** Manual M2 repair, always a derived asset; the caller previews before applying. */
-export async function repairImage(original: Asset, boxes: Crop[], mode: 'patch' | 'twin' | 'gradient', donor?: Asset): Promise<Asset> {
+/** Text regions found by the AI pack's detector (review them: graffiti and shirt prints count as text). */
+export async function suggestTextRegions(asset: Asset): Promise<Crop[]> {
+  const blob = getBlob(asset.id);
+  return blob ? findText(blob) : [];
+}
+
+/** AI fill (MI-GAN) of the marked boxes, grown a little so edges blend; up to 45% of the image. */
+async function aiRepair(original: Asset, blob: Blob, boxes: Crop[]): Promise<Asset> {
+  const full = await pixelsOf(blob);
+  const { width: W, height: H } = full.image;
+  const mask = new Uint8Array(W * H).fill(255);
+  const grow = Math.max(2, Math.round(Math.min(W, H) * 0.006));
+  let holes = 0;
+  for (const b of boxes) {
+    const x0 = Math.max(0, Math.floor(b.x * W) - grow);
+    const y0 = Math.max(0, Math.floor(b.y * H) - grow);
+    const x1 = Math.min(W, Math.ceil((b.x + b.w) * W) + grow);
+    const y1 = Math.min(H, Math.ceil((b.y + b.h) * H) + grow);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (mask[y * W + x]) (mask[y * W + x] = 0), holes++;
+  }
+  if (!holes) throw new Error('Mark the areas to fill first.');
+  if (holes > W * H * 0.45) throw new Error('Select a smaller area (under 45% of the image).');
+  const keep = mask.slice();
+  const rgba = await inpaint(full.image, mask);
+  // Only masked pixels change: the rest stays the original, bit for bit.
+  const out = full.image.data;
+  for (let i = 0; i < W * H; i++) if (!keep[i]) for (let k = 0; k < 3; k++) out[i * 4 + k] = rgba[i * 4 + k];
+  full.ctx.putImageData(full.image, 0, 0);
+  const result = await derived(original, full.canvas, { ...original.edits, fills: [...(original.edits?.fills ?? []), ...boxes.map((box) => ({ box, method: 'ai' as const }))], overlays: (original.edits?.overlays ?? []).filter((o) => !boxes.some((r) => r.x <= o.x + 1e-6 && r.y <= o.y + 1e-6 && r.x + r.w >= o.x + o.w - 1e-6 && r.y + r.h >= o.y + o.h - 1e-6)) }, false);
+  if (original.analysis?.facesManual && result.analysis) result.analysis = { ...result.analysis, facesManual: true, faces: original.analysis.faces };
+  return result;
+}
+
+export async function repairImage(original: Asset, boxes: Crop[], mode: 'patch' | 'twin' | 'gradient' | 'ai', donor?: Asset): Promise<Asset> {
   const blob = getBlob(original.id);
   if (!blob) throw new Error('The original image is missing.');
+  if (mode === 'ai') return aiRepair(original, blob, boxes);
   const target = await pixelsOf(blob, mode === 'patch' ? 900 : Infinity);
   const sourceBlob = donor && getBlob(donor.id);
   const source = sourceBlob ? await pixelsOf(sourceBlob) : undefined;

@@ -212,7 +212,7 @@ export interface Asset {
 
 /** Automatic clean-up applied to an imported image (image-cleanup-plan.md M1). */
 export interface CleanEdits {
-  fills?: { box: Crop; method: 'twin' | 'patch'; twinId?: string }[];
+  fills?: { box: Crop; method: 'twin' | 'patch' | 'ai'; twinId?: string }[];
   gradientKey?: boolean;
   /** Flat strips cut off the edges (page background, letterbox bars). */
   crop?: Crop;

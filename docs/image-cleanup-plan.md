@@ -2,6 +2,12 @@
 
 **Status: M1 core built 2026-11-21** (see "M1 as built" below and done.md); M2/M3 planned. Requested 2026-11-15; plan refreshed 2026-11-21. Tasks are mirrored in `todo.md` → "Image clean-up".
 
+## M3 AI pack as built (2026-11-22)
+- **Find text (AI)** in Clean…: PP-OCRv4 detector (4.7 MB, Apache-2.0) at ≤ 960 px, DB map → boxes (`model/imaging/textBoxes.ts`, kernel grown 0.8 × its height). Adds the boxes as marks for review: it also finds graffiti and shirt prints (seen on BRAILLE), so nothing is filled automatically.
+- **Preview AI fill**: MI-GAN pipeline v2 (28 MB, MIT) on the full image; marks grown by 0.6% of the short side (inpainting continues any edge left on the mask border); only masked pixels change; up to 45% of the image (patch fill: 30%). Same preview → Apply → Revert flow; recorded as `edits.fills[].method = 'ai'`.
+- Runs in one lazy worker (`lib/aiWorker.ts`), CPU/WASM: ≈ 0.8 s to find text, ≈ 2.9 s to fill an 800 × 600 image (e2e, this PC). Models load on first click and stay loaded; bundled (offline), +33 MB in `public/models/`.
+- Not done: textured logo backgrounds (todo.md).
+
 ## M2 manual tools as built (2026-11-22)
 - Show details → Clean… on a photo or band logo opens the before/after slider and box/brush masks. Existing Instagram count boxes are preselected. "Mark story UI" / "Mark post UI" supply editable starting regions; "Suggest tags" finds dark rectangular text-tag candidates for review. These suggestions never alter pixels automatically.
 - Preview patch fill searches nearby exemplar patches in a worker (up to 900 px), then composites only masked regions into full-size pixels. It rejects masks above 30% of the image. Intended for small texture repairs, not reconstruction of faces or lettering.

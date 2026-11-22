@@ -11,7 +11,6 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Remaining, suggested order**
 1. Rebuild the installers (`npm run release`): the ones in `release/` predate everything above.
-4. Image clean-up M3: optional AI pack (inpainting, text detector), shares the model setup with cut-outs.
 5. Small test gaps: folder add/relink in the desktop e2e (needs a scripted dialog).
 - Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
 - On hold: faster face detection (`face-threads-plan.md`), only for 100+ photo imports or slow PCs. Second face model, only if missed faces keep coming up (Mark faces… is the manual fix).
@@ -29,7 +28,8 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 **Image clean-up** (plan: `image-cleanup-plan.md`; M1 core and M2 manual tools built; M3 remains)
 - M1 core (2026-11-21): edge strips, Instagram grid hover overlay, transparent logos, near-duplicates, badges + Revert.
 - M2 tools built: post/story region guides and conservative UI matches, dark-tag suggestions, before/after slider, box/brush masks, patch fill, aligned duplicate repair and gradient logo keying. Marked Instagram count regions can be filled in the Clean panel. Real-image calibration & labelled fixture test cases completed.
-- [ ] M3: optional AI pack (ONNX inpainting, text detector, segmentation), shared with Phase 4 cutouts
+- [x] M3: AI fill (MI-GAN) + Find text (PP-OCRv4 det) in Clean… (2026-11-22, done.md); person segmentation = the cut-out masks
+- [ ] M3 leftover: textured logo backgrounds (key a logo off a photo/texture). The u2netp mask is trained on people, not lettering; needs its own test set before picking a model
 
 **2b. Smarter choices**
 - [x] Calibrate a useful clutter signal: photoWeight incorporates `clutterOf(photo.analysis)`, penalizing busy backgrounds (gear, posters, clutter) up to 30%, and up to 45% for the lineup strip's wide aspect ratio.
