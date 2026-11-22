@@ -17,6 +17,10 @@
  * the one covering the least face area wins (the gallery then marks it).
  */
 import { coveredFaceArea, textBox, type Rect } from '../faceLayout';
+import { subjectCovered } from '../subject';
+
+/** Face-safe layouts compared for how much text sits on the band (subject mask). */
+const SUBJECT_CHOICES = 6;
 import { leveledLuma, regionLuma, textColorForLuma, treatedLuma } from '../photoMetrics';
 import {
   addressText,
@@ -316,14 +320,28 @@ export const posterTemplate: Template = {
       coveredFaceArea({ artboard: ctx.artboard, show: ctx.show, assets: ctx.assets, elements: r.elements }, ctx.measure);
     let best: TemplateResult | null = null;
     let bestArea = Infinity;
+    // Among the first few layouts that clear every face, keep text off the band's bodies and instruments
+    // when the photo has a subject mask: the least-change one unless another covers clearly less of it.
+    const docOf = (r: TemplateResult) => ({ artboard: ctx.artboard, show: ctx.show, assets: ctx.assets, elements: r.elements });
+    const hasMask = !!ctx.photo.analysis?.subject;
+    const clear: { r: TemplateResult; subj: number }[] = [];
     for (const o of CANDIDATES) {
       const r = layout(ctx, o);
       const a = covered(r);
-      if (a === 0) return r;
+      if (a === 0) {
+        if (!hasMask) return r;
+        clear.push({ r, subj: subjectCovered(docOf(r), ctx.measure) });
+        if (clear.length >= SUBJECT_CHOICES) break;
+        continue;
+      }
       if (a < bestArea) {
         bestArea = a;
         best = r;
       }
+    }
+    if (clear.length) {
+      const least = clear.reduce((p, q) => (q.subj < p.subj ? q : p));
+      return least.subj < clear[0].subj * 0.7 ? least.r : clear[0].r;
     }
     return best ?? layout(ctx, DEFAULT);
   },

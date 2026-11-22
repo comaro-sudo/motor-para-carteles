@@ -4,6 +4,7 @@ import { bundledFonts } from '../lib/fonts';
 /** Third-party parts shipped with the app, besides the fonts (listed from public/fonts/fonts.json). */
 const OTHER = [
   { name: 'UltraFace RFB-320 face detector', license: 'MIT', file: '/models/ultraface-LICENSE.txt' },
+  { name: 'U²-Net small (u2netp) subject mask', license: 'Apache-2.0', file: '/models/u2netp-LICENSE.txt' },
   { name: 'ONNX Runtime Web', license: 'MIT', file: null },
   { name: 'Tauri, React, Konva, zustand', license: 'MIT / Apache-2.0', file: null },
 ];

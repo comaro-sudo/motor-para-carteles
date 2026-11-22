@@ -137,6 +137,8 @@ export interface PhotoAnalysis {
   faces?: Crop[];
   /** dHash (16 hex digits) for spotting near-duplicate photos. */
   hash?: string;
+  /** Subject mask (24 × 32, row-major, 0–1): how much each cell is the band (u2netp at import). */
+  subject?: number[];
 }
 
 export const GRID_W = 12;
@@ -240,6 +242,8 @@ export interface ShowInfo {
   batch?: BatchOptions;
   /** Photos kept in the pool but not used for new flyers (gallery card → "Don't use this photo"). */
   unusedPhotoIds?: string[];
+  /** Find the band's shape in each photo (subject mask, ~2 s per photo) so poster text stays off bodies and instruments. Off by default. */
+  findSubject?: boolean;
 }
 
 export interface Insets {

@@ -2,6 +2,16 @@
 
 Status: **planned 2026-11-21, not built.** User decision 2026-11-21: the installer may grow by **up to ~50 MB**, so prefer a model that finds people and instruments and can be reused for background removal. Still run the comparison spike first. TODO "Next up" item 6 (Phase 4).
 
+## Result (2026-11-21)
+**Spike** (Python, 27 BRAILLE photos): u2netp 4.6 MB, ~100 ms/photo; silueta 44 MB, ~240 ms, not better (lost the drummer); MODNet 26 MB, ~200 ms, people only (no instruments) and it also picks the faces on wall posters. **Chosen: u2netp** (Apache-2.0): people + instruments, smallest, fastest. No model separates wall posters from the band (they are salient too), so problem 2 is **not** solved by the mask.
+
+**In the app** (WASM, 1 thread) u2netp takes **~2 s per photo** (52.6 s for 27 photos), far over the +5 s budget. So:
+- it is **off by default**: Show details → "Find the band's shape in each photo"; when on, masks are made while generating (with progress), not at import, and stored in `analysis.subject` (24 × 32 grid);
+- it is used for **text placement**: among the first 6 face-safe poster layouts, the one whose text/logo covers clearly less of the band (< 70% of the first) wins. BRAILLE new photos: 8 of 16 posters changed; e.g. the logo moves from the members' bodies to the sky above them; 0 faces covered;
+- the **clutter score** (busy background outside the mask) did not calibrate: textured backgrounds (city, walls) max it out just like the cluttered drummer shot. It exists (`clutterOf`) but is **not applied** to photo weights.
+
+**Next:** faster inference (worker pool or threads: `face-threads-plan.md`; or WebGPU for this model only) would allow it on by default; a better clutter signal; poster-face filtering needs something other than saliency (e.g. faces inside a flat rectangle).
+
 ## Why (problems it would fix)
 1. **Clutter:** a sharp photo full of posters and gear (the BRAILLE drummer shot) ranks as well as a clean band photo, and the lineup strip keeps picking it.
 2. **Faces that aren't members:** faces printed on wall posters count as members, so the drummer photo switches to `_mirrors` for no reason (BRAILLE 323/325).

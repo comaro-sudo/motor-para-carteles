@@ -13,7 +13,8 @@
 7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
 8. ~~Image clean-up M1~~: core done 2026-11-21 (`image-cleanup-plan.md` "M1 as built"); the rest moved to M2.
 9. ~~Grit effects M1~~: done 2026-11-21 (review set `output/finishes-2026-11-21/`); M2: xerox, riso, paper/folds textures, whole-flyer grain.
-10. **Subject detection** (Phase 4): clutter, wall-poster faces in `_mirrors`, text placement. Plan: `subject-detection-plan.md`.
+10. ~~Subject detection~~: done 2026-11-21 as an opt-in (u2netp; ~2 s per photo in the app, so off by default). Keeps poster text off the band. Not solved: clutter score, wall-poster faces (`subject-detection-plan.md` "Result").
+- **Decide**: subject detection on by default? Only after making it faster (worker pool / threads / WebGPU for this model).
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
@@ -105,6 +106,6 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Phase 4 — Print and AI
 - [ ] Evaluate background removal: ONNX in-process vs rembg sidecar. Feeds the generator: cutout templates and "text behind the subject".
-- [ ] Subject detection (face detection is done: UltraFace at import) for clutter rejection and text placement
+- [x] Subject detection (u2netp, opt-in): text placement done; clutter rejection and poster-face filtering still open (`subject-detection-plan.md`)
 - [ ] CMYK export + ICC + bleed/crop marks + PDF/X validation
 - [ ] QR code element

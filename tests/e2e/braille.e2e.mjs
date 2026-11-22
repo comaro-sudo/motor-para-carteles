@@ -45,6 +45,8 @@ export default async function () {
     // Lineup as in source/event info.txt (order updated by the user 2026-11-18).
     acts: [['Punkis'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
   });
+  // FIND_SUBJECT=1: also find the band's shape (subject masks; slower).
+  if (process.env.FIND_SUBJECT) await page.click('[data-testid=find-subject]');
   const tSubmit = Date.now();
   await page.click('.show-dialog button[type=submit]');
   // First screen: the first 24 cards with their thumbnails (the rest stream in).
@@ -56,8 +58,8 @@ export default async function () {
   // Import benchmark (todo §Performance step 1): where the time goes per photo, and the batch itself.
   const it = await page.evaluate(() => window.__flyer.importTimings.map((t) => ({ ...t })));
   const sum = (k) => it.reduce((s, t) => s + t[k], 0) / 1000;
-  const total = sum('decode') + sum('resize') + sum('analyze') + sum('faces');
-  check('import timing', it.length > 0, `${it.length} photos: ${total.toFixed(1)}s (decode ${sum('decode').toFixed(1)}, resize ${sum('resize').toFixed(1)}, analyse ${sum('analyze').toFixed(1)}, faces ${sum('faces').toFixed(1)}; slowest faces ${Math.max(...it.map((t) => t.faces)).toFixed(0)} ms); batch of ${n} flyers ${tBatch.toFixed(1)}s, first 24 cards ${tFirst.toFixed(1)}s`);
+  const total = sum('decode') + sum('resize') + sum('analyze') + sum('faces') + sum('subject');
+  check('import timing', it.length > 0, `${it.length} photos: ${total.toFixed(1)}s (decode ${sum('decode').toFixed(1)}, resize ${sum('resize').toFixed(1)}, analyse ${sum('analyze').toFixed(1)}, faces ${sum('faces').toFixed(1)}, subject ${sum('subject').toFixed(1)}; slowest faces ${Math.max(...it.map((t) => t.faces)).toFixed(0)} ms); batch of ${n} flyers ${tBatch.toFixed(1)}s, first 24 cards ${tFirst.toFixed(1)}s`);
   const bt = await page.evaluate(() => window.__flyer.batchTimings.map((t) => ({ ...t })));
   const pt = await page.evaluate(() => ({ ...window.__flyer.prepTimings }));
   check('batch timing', bt.length > 0, `mirrors ${(pt.mirrors / 1000).toFixed(1)}s, fonts ${(pt.env / 1000).toFixed(1)}s; ` + bt.map((t) => `${t.flyers} flyers: build ${(t.build / 1000).toFixed(1)}s, thumbnails ${(t.thumbs / 1000).toFixed(1)}s`).join('; '));
@@ -108,6 +110,13 @@ export default async function () {
     };
   });
   check('clean-up on import', true, JSON.stringify(cleanup));
+  // Subject masks (subject-detection-plan.md): every photo has one; clutter score per photo (busy background).
+  const subj = await page.evaluate(() => {
+    const { show, assets } = window.__flyer.useProject.getState();
+    const ps = show.photoIds.map((id) => assets[id]);
+    return { withMask: ps.filter((a) => a.analysis?.subject?.length === 768).length, n: ps.length, clutter: ps.map((a) => [a.name.slice(0, 22), Math.round((window.__flyer.clutterOf(a.analysis) ?? -1) * 100) / 100]).sort((p, q) => q[1] - p[1]) };
+  });
+  check('subject masks only when asked (FIND_SUBJECT=1)', process.env.FIND_SUBJECT ? subj.withMask === subj.n : subj.withMask === 0, `${subj.withMask} of ${subj.n}`);
   const logosOk = (o) => o.at.length === Math.min(12, o.outlined);
   // User 2026-11-21: white logos over light photos get a very subtle black outline.
   const outlinedLogos = await page.evaluate(() => {

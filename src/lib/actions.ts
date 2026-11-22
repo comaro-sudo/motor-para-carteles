@@ -16,6 +16,7 @@ import { useUi } from '../store/uiStore';
 import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
 import { mirroredFaces, mirrorUseful } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
+import { detectSubject } from './subject';
 import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
@@ -180,6 +181,30 @@ async function rebuildAll(env: BuildEnv) {
  * Every photo that is too square for the tall frames gets its `<name>_mirrors` companion
  * (model/mirror.ts) before flyers are built. Existing companions whose pixels are gone are rebuilt.
  */
+/** Show option "find the band's shape": subject masks for photos that lack one (subject-detection-plan.md). */
+async function ensureSubjects() {
+  const { show, assets } = useProject.getState();
+  if (!show.findSubject) return;
+  const todo = show.photoIds.filter((id) => assets[id] && !assets[id].analysis?.subject && hasPixels(id) && assets[id].mime !== 'image/svg+xml');
+  if (!todo.length) return;
+  const next = { ...useProject.getState().assets };
+  for (const [i, id] of todo.entries()) {
+    busy(`Finding the band in photo ${i + 1} of ${todo.length}…`);
+    try {
+      const bmp = await createImageBitmap(getBlob(id)!);
+      try {
+        const subject = await detectSubject(bmp, bmp.width, bmp.height);
+        if (subject) next[id] = { ...next[id], analysis: { ...next[id].analysis!, subject } };
+      } finally {
+        bmp.close();
+      }
+    } catch (e) {
+      console.warn('subject detection failed', e);
+    }
+  }
+  useProject.setState({ assets: next });
+}
+
 async function ensureMirrors() {
   const { show, assets } = useProject.getState();
   const next = { ...assets };
@@ -229,6 +254,7 @@ export const actions = {
       const assets = { ...useProject.getState().assets };
       for (const a of newAssets) assets[a.id] = a;
       useProject.setState({ show, assets, dirty: true });
+      await ensureSubjects();
       const tm = performance.now();
       await ensureMirrors();
       prepTimings.mirrors = performance.now() - tm;

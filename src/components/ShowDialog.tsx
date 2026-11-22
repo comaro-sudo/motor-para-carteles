@@ -16,9 +16,10 @@ import { useUi } from '../store/uiStore';
 /** Font pairs for counting only (fonts never change how many flyers a batch has). */
 const countPairs = resolveFontPairs([]);
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject'>;
 
 interface Form extends TextFields {
+  findSubject: boolean;
   /** Originals of cleaned copies (kept for Revert, and saved with the project). */
   originals: Asset[];
   batch: BatchOptions;
@@ -206,13 +207,14 @@ export function ShowDialog() {
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, ...textFields } = show;
     setForm({
       ...textFields,
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
       batch: { ...DEFAULT_BATCH, ...batch },
       originals: Object.values(assets).filter((a) => Object.values(assets).some((b) => b.derivedFrom === a.id)),
       unusedPhotoIds: unusedPhotoIds ?? [],
+      findSubject: !!findSubject,
       support: support.length ? support : [{ name: '', origin: '' }],
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
@@ -397,7 +399,7 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, v.trim()])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
@@ -407,6 +409,7 @@ export function ShowDialog() {
       bandLogoId: bandLogo?.id ?? null,
       batch,
       unusedPhotoIds: unusedPhotoIds.filter((id) => photos.some((p) => p.id === id)),
+      findSubject,
     };
     close();
     await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : []), ...originals], mode);
@@ -616,6 +619,9 @@ export function ShowDialog() {
                 </label>
               )}
             </div>
+            <label className="find-subject" title="Uses a small AI model on this PC (offline). Poster text then avoids the band's bodies and instruments, not only faces.">
+              <input type="checkbox" checked={form.findSubject} onChange={(e) => set({ findSubject: e.target.checked })} data-testid="find-subject" /> Find the band's shape in each photo (keeps poster text off bodies and instruments; about 2 s per photo, once)
+            </label>
             <span className="hint" data-testid="batch-count">
               {batchCount === null ? 'Add photos to see how many flyers.' : `≈ ${batchCount} flyers`}
             </span>

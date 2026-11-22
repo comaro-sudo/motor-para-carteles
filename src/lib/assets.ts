@@ -191,6 +191,7 @@ export interface ImportTiming {
   resize: number;
   analyze: number;
   faces: number;
+  subject: number;
 }
 export const importTimings: ImportTiming[] = [];
 
@@ -212,7 +213,7 @@ export async function importImageFile(file: File): Promise<Asset> {
 
   const t0 = performance.now();
   const bmp = await createImageBitmap(file);
-  const t: ImportTiming = { name, decode: performance.now() - t0, resize: 0, analyze: 0, faces: 0 };
+  const t: ImportTiming = { name, decode: performance.now() - t0, resize: 0, analyze: 0, faces: 0, subject: 0 };
   try {
     let tt = performance.now();
     let blob: Blob = file;
@@ -242,6 +243,7 @@ export async function importImageFile(file: File): Promise<Asset> {
       console.warn('face detection failed', e);
     }
     t.faces = performance.now() - tt;
+
     analysis.hash = hashOf(bmp, bmp.width, bmp.height);
     importTimings.push(t);
     const asset = makeAsset({ name, width, height, mime: blob.type || file.type, analysis });
