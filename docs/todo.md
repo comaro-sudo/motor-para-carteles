@@ -7,12 +7,17 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Done 2026-11-21/22** (details in done.md): logo outline, batch switches, faster batches, photo pool controls, low-res warning, ARM64 installer + bundle ID, image clean-up M1 & M2, grain & folds & paper+folds finishes (xerox/riso rejected by user decision), subject masks on by default, show-info extras (2d: room/stage, free-with-RSVP, release note, extras), editor follow-ups (store unit tests, inspector controls for duotone, crop/pan, stretch, shadow, re-fit font size, palette bg picker), smarter choices (2b: calibrated clutter signal penalizing busy backgrounds in photo weights/lineup, empty-space text placement using brightness grid calmness, wall-poster face filtering via memberFaces), cleanup review & calibration (tuned tag & screenshot UI detection, labelled fixture cases). Skipped by decision: clean-VM tests, code signing.
 
-**Suggested order for remaining work**
-Completed all immediate next tasks from 1. Immediate Next Tasks (Ready to Build). Remaining roadmap items:
-1. ~~Neon in random batches~~: done 2026-11-22 (sampled batches only, ~1 in 10; first batch unchanged).
-2. ~~Gallery interactions~~: done 2026-11-22 (drag a card onto another; lock chips).
-3. **Phase 2c / 3 / 4** — additional templates (tour admat, modular grid, etc.) and AI pack / cutouts.
-- On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
+**Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
+
+**Remaining, suggested order**
+1. Rebuild the installers (`npm run release`): the ones in `release/` predate everything above.
+2. Sharper cut-outs (Phase 4): test `silueta` / MODNet / an edge refine on BRAILLE.
+3. Logo walls: needs a logo per support act (Show details) before a layout can use it.
+4. Image clean-up M3: optional AI pack (inpainting, text detector), shares the model setup with cut-outs.
+5. Small test gaps: folder add/relink in the desktop e2e (needs a scripted dialog).
+- Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
+- On hold: faster face detection (`face-threads-plan.md`), only for 100+ photo imports or slow PCs. Second face model, only if missed faces keep coming up (Mark faces… is the manual fix).
+- Only if needed: CMYK PDF (if a print shop rejects RGB); plastic-wrap overlay (low value).
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
@@ -87,8 +92,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Phase 3 — Shader and grit pipeline (plan: `grit-effects-plan.md`: a "Finish" style axis, CPU first, WebGL2 only if measured; procedural textures, no image files)
 - [x] ~~WebGL2 effect pipeline~~ measured, not built (2026-11-22). CPU finishes on BRAILLE posters, steady state: full 1080×1440 PNG export clean 235 ms, grain 366 ms, paper+folds 559 ms; thumbnails +28 ms (grain) / +115 ms (paper+folds). Grain in a first batch (100 posters) costs ≈ 3 s of a 33 s thumbnail pass. A GPU path would save seconds, not minutes, and adds a second renderer to keep identical. Revisit only if new finishes are much heavier.
-- [ ] One-ink photocopy (xerox), RGB split. (Grain built 2026-11-21; halftone built and removed 2026-11-22: user didn't like it.)
-- [ ] Riso two-ink look with misregistration (as in De La Montaña)
+- [x] ~~One-ink photocopy (xerox), RGB split~~: rejected by the user after seeing samples (2026-11-22). Grain built 2026-11-21; halftone built and removed 2026-11-22.
+- [x] ~~Riso two-ink look~~: rejected by the user after seeing samples (2026-11-22).
 - [x] Tape (2026-11-22, done.md); paper texture exists as the Paper + Folds finish
 - [ ] Plastic-wrap overlay (not started; low value)
 
