@@ -18,7 +18,8 @@ Flyer Engine (Motor para Carteles): a local Windows 11 desktop app (Tauri v2 + R
 | Planned photo clean-up + transparent logos | `docs/image-cleanup-plan.md` |
 | Installer, offline on fresh W10/W11, x64 + ARM64 | `docs/installer-plan.md` |
 | Planned: logo outline, batch size/speed, photo pool + low-res, subject detection | `docs/logo-outline-plan.md`, `docs/batch-plan.md`, `docs/photo-pool-plan.md`, `docs/subject-detection-plan.md` |
-| Planned: grit effects (halftone, riso, dithering, textures), faster face detection | `docs/grit-effects-plan.md`, `docs/face-threads-plan.md` |
+| Grit effects (grain; halftone/dither removed), faster face detection (on hold) | `docs/grit-effects-plan.md`, `docs/face-threads-plan.md` |
+| Planned: optional Instagram Reels 9:16 format (off by default) | `docs/reels-format-plan.md` |
 
 ## Rules
 - `src/model/` is pure (no DOM) and unit-tested. Keep layout and generation logic there.
