@@ -10,8 +10,7 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 **Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
 
 **Remaining, suggested order**
-- Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
-- `on-hold-plan.md` (2026-11-22): faster face detection done (worker pool; 25-photo upload 4.8 → 3.0 s); second face model evaluated, not adopted (YuNet found no useful extra face on BRAILLE), CMYK PDF built (LittleCMS, PDF/X-1a, the shop's profile or Windows' SWOP), plastic-wrap overlay (samples first).
+- `on-hold-plan.md` (2026-11-22): faster face detection done (worker pool; 25-photo upload 4.8 → 3.0 s); second face model evaluated, not adopted (YuNet found no useful extra face on BRAILLE), CMYK PDF built (LittleCMS, PDF/X-1a, the shop's profile or Windows' SWOP), plastic-wrap samples ready for the user's decision (`output/wrap-samples-2026-11-22/`).
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
@@ -48,7 +47,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 ## Installer (x64 and ARM64 built; see done.md and `installer-plan.md`)
 - Deferred by user decision (2026-11-21): clean-VM checks on W10/W11. Only tested on this dev PC; revisit when suitable machines are available.
 - Deferred by user decision (2026-11-21): code signing. Accept the SmartScreen warning for now; revisit before public release.
-- [ ] Ask the user before deleting the stale `%LOCALAPPDATA%\com.flyerengine.app` folder (only an old WebView2 cache, left over from the identifier change)
+- [x] Stale `%LOCALAPPDATA%\com.flyerengine.app` deleted (user OK, 2026-11-22)
 
 ## Performance (planned 2026-11-21; measured the same day)
 **Historical baseline** (2026-11-21, ARM64 running x64 Edge): 26-photo import 3.4 s, faces 2.3 s. Batch rendering was the bottleneck. After thumbnail-queue fixes: first 24 cards 2.5 s, 588 flyers 9.7 s. With subject masks on by default (2026-11-22): BRAILLE batch 14.6 s, first cards 7.6 s. These are different runs/batch configurations; benchmark the current workload before optimizing further.
