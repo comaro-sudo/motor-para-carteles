@@ -20,6 +20,7 @@ Flyer Engine (Motor para Carteles): a local Windows 11 desktop app (Tauri v2 + R
 | Planned: logo outline, batch size/speed, photo pool + low-res, subject detection | `docs/logo-outline-plan.md`, `docs/batch-plan.md`, `docs/photo-pool-plan.md`, `docs/subject-detection-plan.md` |
 | Grit effects (grain; halftone/dither removed), faster face detection (on hold) | `docs/grit-effects-plan.md`, `docs/face-threads-plan.md` |
 | Planned: optional Instagram Reels 9:16 format (off by default) | `docs/reels-format-plan.md` |
+| On hold, with triggers: faster faces, second face model, CMYK PDF, plastic wrap | `docs/on-hold-plan.md` |
 
 ## Rules
 - `src/model/` is pure (no DOM) and unit-tested. Keep layout and generation logic there.

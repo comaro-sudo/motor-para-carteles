@@ -12,8 +12,7 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 **Remaining, suggested order**
 1. Rebuild the installers (`npm run release`): the ones in `release/` predate everything above.
 - Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
-- On hold: faster face detection (`face-threads-plan.md`), only for 100+ photo imports or slow PCs. Second face model, only if missed faces keep coming up (Mark faces… is the manual fix).
-- Only if needed: CMYK PDF (if a print shop rejects RGB); plastic-wrap overlay (low value).
+- On hold, planned in `on-hold-plan.md` (2026-11-22): faster face detection (**close to triggered**: faces took 9.3 s of a 13.5 s BRAILLE import on 2026-11-22, likely contention with the mask workers; step 0 checks that), second face model (YuNet), CMYK PDF (LittleCMS, PDF/X-1a, the shop's profile), plastic-wrap overlay (samples first).
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
