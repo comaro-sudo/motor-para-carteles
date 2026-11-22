@@ -7,9 +7,13 @@ import {
   formatShowDate,
   formatTime,
   headlineOf,
+  localeFor,
+  priceText,
   supportText,
   ticketsText,
   timeText,
+  venueName,
+  venueText,
 } from '../showLayout';
 import type { TextElement } from '../types';
 import { act } from './helpers';
@@ -18,6 +22,20 @@ const ES = copyFor('es-MX');
 const EN = copyFor('en-US');
 
 describe('dates and times', () => {
+  it('applies custom date order, ordinals and toggles without changing template defaults', () => {
+    expect(formatShowDate('2026-11-21', 'en-US', 'dots', { preset: 'plain', ordinals: true, year: false })).toBe('NOV 21ST');
+    expect(formatShowDate('2026-11-11', 'en-US', 'dots', { preset: 'plain', ordinals: true, year: false })).toBe('NOV 11TH');
+    expect(formatShowDate('2026-11-21', 'es-MX', 'dots', { preset: 'numeric', year: true })).toBe('21/11/2026');
+    expect(formatShowDate('2026-11-21', 'en-US', 'dots', { preset: 'numeric' })).toBe('11/21/2026');
+    expect(formatShowDate('2026-11-21', 'en-US', 'dots', { preset: 'template' })).toBe(formatShowDate('2026-11-21', 'en-US', 'dots'));
+  });
+  it('uses the saved language override and otherwise follows the system', () => {
+    expect(localeFor({ language: 'es-MX' }, 'en-US')).toBe('es-MX');
+    expect(localeFor({ language: 'en-US' }, 'es-MX')).toBe('en-US');
+    expect(localeFor({ language: 'auto' }, 'es-MX')).toBe('es-MX');
+    expect(localeFor({}, 'en-US')).toBe('en-US');
+  });
+
   it('formats the dot style in both languages', () => {
     expect(formatShowDate('2026-01-31', 'en-US')).toBe('31 . JAN . 2026');
     expect(formatShowDate('2026-11-27', 'es-MX')).toBe('27 . NOV . 2026');
@@ -56,6 +74,23 @@ describe('lines', () => {
     expect(ticketsText(s, ES)).toBe('');
   });
 
+  it('formats Free with RSVP price option and extras', () => {
+    const s = emptyShow();
+    expect(priceText({ ...s, freeWithRsvp: true }, EN)).toBe('FREE W/ RSVP');
+    expect(priceText({ ...s, freeWithRsvp: true }, ES)).toBe('ENTRADA LIBRE C/ RSVP');
+    expect(priceText({ ...s, freeWithRsvp: true, priceDoor: '$10' }, EN)).toBe('FREE W/ RSVP / $10 DOS');
+    expect(priceText({ ...s, freeWithRsvp: true, priceDoor: '$150' }, ES)).toBe('ENTRADA LIBRE C/ RSVP / TAQUILLA $150');
+    expect(ticketsText({ ...s, freeWithRsvp: true, extras: '+ VIP meet & greet' }, EN)).toBe('FREE W/ RSVP · + VIP MEET & GREET');
+  });
+
+  it('formats venue with room or stage', () => {
+    const s = emptyShow();
+    expect(venueName({ ...s, venue: 'Paper Tiger', room: 'Side Room' })).toBe('Paper Tiger (Side Room)');
+    expect(venueName({ ...s, venue: 'Paper Tiger (Side Room)', room: 'Side Room' })).toBe('Paper Tiger (Side Room)');
+    expect(venueName({ ...s, venue: 'Nodriza Estudio' })).toBe('Nodriza Estudio');
+    expect(venueText({ ...s, venue: 'Paper Tiger', room: 'Small Room', doorsTime: '20:00' }, EN)).toBe('PAPER TIGER (SMALL ROOM) / 8PM');
+  });
+
   it('address and support', () => {
     expect(addressText({ ...emptyShow(), city: 'Monterrey', state: 'N.L.' })).toBe('MONTERREY, N.L.');
     expect(supportText([act('Clique', 'LA'), act('Felon')])).toBe('Clique (LA)\nFelon');
@@ -79,6 +114,15 @@ describe('applyShowToDoc', () => {
     expect(el.text).toBe('New');
     expect(el.x).toBe(0.33);
     expect(el.fill).toBe('#ff0000');
+  });
+
+  it('re-fits headliner font size and stretch on name change', () => {
+    const d = { ...doc(), elements: [{ ...head('Short'), fontSize: 0.15, stretch: 1.0 }] };
+    const out = applyShowToDoc(d, emptyShow(), [{ ...head('A Very Long Band Name In Concert'), fontSize: 0.07, stretch: 0.85 }], false);
+    const el = out.elements[0] as TextElement;
+    expect(el.text).toBe('A Very Long Band Name In Concert');
+    expect(el.fontSize).toBe(0.07);
+    expect(el.stretch).toBe(0.85);
   });
 
   it('adds new bound layers, removes cleared ones, keeps free layers', () => {

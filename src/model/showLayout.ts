@@ -2,7 +2,7 @@
  * Shared text formatting for show info + merging generated layers into an
  * existing (edited) flyer. The layouts themselves live in model/templates/.
  */
-import type { Act, FlyerDoc, FlyerElement, ShowInfo } from './types';
+import type { Act, DateStyle, FlyerDoc, FlyerElement, ShowInfo, TextElement } from './types';
 
 export type { LayoutFonts } from './fontPairs';
 
@@ -22,6 +22,7 @@ export interface Copy {
   door: string;
   cover: string;
   with: string;
+  freeWithRsvp: string;
 }
 
 const COPY_ES: Copy = {
@@ -33,6 +34,7 @@ const COPY_ES: Copy = {
   door: 'TAQUILLA',
   cover: 'COVER',
   with: 'CON',
+  freeWithRsvp: 'ENTRADA LIBRE C/ RSVP',
 };
 const COPY_EN: Copy = {
   presents: 'PRESENTS',
@@ -43,10 +45,15 @@ const COPY_EN: Copy = {
   door: 'DOS',
   cover: 'COVER',
   with: 'W/',
+  freeWithRsvp: 'FREE W/ RSVP',
 };
 
 export const isSpanish = (locale?: string) => !!locale?.toLowerCase().startsWith('es');
 export const copyFor = (locale?: string): Copy => (isSpanish(locale) ? COPY_ES : COPY_EN);
+
+/** The saved override wins; missing or `auto` keeps following the system language. */
+export const localeFor = (show: Pick<ShowInfo, 'language'>, systemLocale: string): string =>
+  show.language && show.language !== 'auto' ? show.language : systemLocale;
 
 // --- Dates & times -------------------------------------------------------------------
 
@@ -64,9 +71,25 @@ const monthShort = (d: Date, locale?: string) =>
  * - 'plain': "OCT 16 2026" (en) / "16 OCT 2026" (es)
  * - 'long':  "SATURDAY, NOVEMBER 14" (en) / "SÁBADO 14 DE NOVIEMBRE" (es)
  */
-export function formatShowDate(iso: string, locale?: string, style: 'dots' | 'plain' | 'long' = 'dots'): string {
+export function formatShowDate(iso: string, locale?: string, style: 'dots' | 'plain' | 'long' = 'dots', options?: DateStyle): string {
   const d = parseIso(iso);
   if (!d) return iso;
+  if (options && options.preset !== 'template') {
+    const es = isSpanish(locale);
+    const preset = options.preset;
+    const numeric = preset === 'numeric';
+    const ordinal = !es && options.ordinals && !numeric;
+    const dayNumber = d.getDate();
+    const suffix = dayNumber % 100 >= 11 && dayNumber % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[dayNumber % 10] ?? 'th');
+    const day = String(dayNumber).padStart(numeric || preset === 'dots' ? 2 : 1, '0') + (ordinal ? suffix : '');
+    const month = numeric ? String(d.getMonth() + 1).padStart(2, '0') : d.toLocaleString(locale, { month: options.month ?? (preset === 'long' ? 'long' : 'short') }).replace(/\./g, '');
+    const sep = options.separator ?? (numeric ? '/' : preset === 'dots' ? ' . ' : ' ');
+    const parts = es || preset === 'dots' ? [day, month] : [month, day];
+    if (options.year ?? preset !== 'long') parts.push(String(d.getFullYear()));
+    let text = parts.join(sep);
+    if (options.weekday ?? preset === 'long') text = `${d.toLocaleString(locale, { weekday: 'long' })}, ${text}`;
+    return options.case === 'title' ? text : text.toUpperCase();
+  }
   const day = String(d.getDate()).padStart(2, '0');
   const year = d.getFullYear();
   if (style === 'dots') return `${day} . ${monthShort(d, locale)} . ${year}`;
@@ -104,8 +127,17 @@ export function supportText(acts: Act[]): string {
   return list.join(list.length <= STACK_MAX ? '\n' : SUPPORT_SEPARATOR);
 }
 
+export function venueName(show: ShowInfo): string {
+  const v = show.venue.trim();
+  const r = show.room?.trim();
+  if (!v) return r ? `(${r})` : '';
+  if (!r) return v;
+  if (v.toLowerCase().includes(r.toLowerCase())) return v;
+  return `${v} (${r})`;
+}
+
 export function venueText(show: ShowInfo, copy: Copy): string {
-  return [show.venue.trim(), timeText(show, copy)].filter(Boolean).join(' / ').toUpperCase();
+  return [venueName(show), timeText(show, copy)].filter(Boolean).join(' / ').toUpperCase();
 }
 
 export function addressText(show: ShowInfo): string {
@@ -126,14 +158,19 @@ export function cityText(show: ShowInfo): string {
 
 /**
  * Price wording per language, as on the reference flyers:
- *   es: "PREVENTA $150 / TAQUILLA $200", "COVER $100"
- *   en: "$20 ADV / $25 DOS", "$20 ADV", "COVER $20"
+ *   es: "PREVENTA $150 / TAQUILLA $200", "COVER $100", "ENTRADA LIBRE C/ RSVP"
+ *   en: "$20 ADV / $25 DOS", "$20 ADV", "COVER $20", "FREE W/ RSVP"
  */
 export function priceText(show: ShowInfo, copy: Copy): string {
   const pre = show.pricePresale.trim();
   const door = show.priceDoor.trim();
+  const freeRsvp = !!show.freeWithRsvp;
   const labelFirst = copy === COPY_ES;
   const fmt = (label: string, v: string) => (labelFirst ? `${label} ${v}` : `${v} ${label}`);
+  if (freeRsvp) {
+    if (door) return `${copy.freeWithRsvp} / ${fmt(copy.door, door)}`;
+    return copy.freeWithRsvp;
+  }
   if (pre && door) return `${fmt(copy.presale, pre)} / ${fmt(copy.door, door)}`;
   if (pre) return fmt(copy.presale, pre);
   if (door) return `${copy.cover} ${door}`;
@@ -145,6 +182,7 @@ export function ticketsText(show: ShowInfo, copy: Copy): string {
   if (show.tickets.trim()) parts.push(`${copy.ticketsAt} ${show.tickets.trim()}`);
   const price = priceText(show, copy);
   if (price) parts.push(price);
+  if (show.extras?.trim()) parts.push(show.extras.trim().toUpperCase());
   return parts.join(' · ').toUpperCase();
 }
 
@@ -174,7 +212,14 @@ export function applyShowToDoc(doc: FlyerDoc, show: ShowInfo, generated: FlyerEl
       const g = byBind.get(e.bind);
       if (!g || g.type !== e.type) return [];
       byBind.delete(e.bind);
-      if (e.type === 'text' && g.type === 'text') return [{ ...e, text: g.text }];
+      if (e.type === 'text' && g.type === 'text') {
+        const next: TextElement = { ...e, text: g.text };
+        if (e.bind === 'headliner' || e.role === 'headliner' || e.bind === 'eventName') {
+          if (g.fontSize) next.fontSize = g.fontSize;
+          if (g.stretch !== undefined) next.stretch = g.stretch;
+        }
+        return [next];
+      }
       if (e.type === 'image' && g.type === 'image') return [{ ...e, assetId: g.assetId, crop: g.crop }];
       return [e];
     });

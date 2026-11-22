@@ -3,7 +3,7 @@ import { FINISHES, knownFinish, type Finish } from '../model/effects/grit';
 import { actions } from '../lib/actions';
 import { faceOverlaps } from '../model/faceLayout';
 import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type GalleryFacets } from '../model/gallery';
-import type { Treatment, Variant } from '../model/types';
+import type { Recipe, Treatment, Variant } from '../model/types';
 import { measureText } from '../lib/measure';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { getTemplate, TEMPLATES } from '../model/templates';
@@ -18,7 +18,7 @@ const TREATMENTS: { id: Treatment; label: string }[] = [
 ];
 
 const treatmentLabel = (t: Treatment) => TREATMENTS.find((x) => x.id === t)?.label ?? t;
-const FINISH_LABEL: Record<Finish, string> = { clean: 'Clean', grain: 'Grain' };
+const FINISH_LABEL: Record<Finish, string> = { clean: 'Clean', grain: 'Grain', folds: 'Folds', paper_folds: 'Paper + Folds' };
 const finishOf = (v: Variant): Finish => knownFinish(v.recipe?.style.finish);
 const lookLabel = (v: Variant) =>
   (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom') + (finishOf(v) !== 'clean' ? ` ${FINISH_LABEL[finishOf(v)].toLowerCase()}` : '');
@@ -32,7 +32,8 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   const [treatment, setTreatment] = useState<Treatment>(style.treatment);
   const [band, setBand] = useState<BandName>(current);
   const [finish, setFinish] = useState<Finish>(knownFinish(style.finish));
-  const unchanged = treatment === style.treatment && band === current && finish === knownFinish(style.finish);
+  const [format, setFormat] = useState<NonNullable<Recipe['format']>>(v.recipe!.format ?? 'ig-3x4');
+  const unchanged = treatment === style.treatment && band === current && finish === knownFinish(style.finish) && format === (v.recipe!.format ?? 'ig-3x4');
   const options: { id: BandName; label: string; title: string }[] = [
     ...(hasLogo ? [{ id: 'logo' as const, label: 'Logo', title: 'Band logo' }] : []),
     { id: 'text', label: 'Text', title: 'Band name typed' },
@@ -49,6 +50,10 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
         ))}
       </div>
       <div className="var-title">Finish</div>
+      <div className="var-row">
+        <button data-format="ig-3x4" className={format === 'ig-3x4' ? 'active' : ''} onClick={() => setFormat('ig-3x4')}>3:4</button>
+        <button data-format="portrait-9x16" className={format === 'portrait-9x16' ? 'active' : ''} onClick={() => setFormat('portrait-9x16')}>9:16</button>
+      </div>
       <div className="var-row">
         {FINISHES.map((f) => (
           <button key={f} className={finish === f ? 'active' : ''} onClick={() => setFinish(f)} data-finish={f}>
@@ -69,7 +74,7 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
         disabled={unchanged}
         onClick={() => {
           onClose();
-          void actions.deriveVariant(v.id, { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish });
+          void actions.deriveVariant(v.id, { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish }, format);
         }}
       >
         Create
@@ -129,7 +134,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
         <div className="twin-row" data-testid="twins">
           {card.twins.map((x) => (
             <button key={x.id} className={`twin${x.id === v.id ? ' active' : ''}`} onClick={() => setPick(x.id)} title="Show this version" data-twin={x.id}>
-              {lookLabel(x)}
+              {lookLabel(x)}{x.doc.artboard.presetId === 'portrait-9x16' ? ' · 9:16' : ''}
               {x.starred ? ' ★' : ''}
             </button>
           ))}
@@ -141,6 +146,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
         </button>
         <span className="card-label">
           {t?.name ?? 'Custom'}
+          {v.doc.artboard.presetId === 'portrait-9x16' && <em> · 9:16</em>}
           {v.recipe && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
           {v.edited && <em className="edited"> · edited</em>}
           {photoUnused && <em className="unused" data-testid="photo-unused"> · photo not used</em>}
@@ -198,6 +204,9 @@ function FacetBar({ variants }: { variants: Variant[] }) {
   const changed = JSON.stringify(facets) !== JSON.stringify(DEFAULT_FACETS);
   return (
     <div className="facet-bar" data-testid="facet-bar">
+      <select value={facets.format} onChange={(e) => set({ format: e.target.value })} data-facet="format" title="Format">
+        <option value="all">All formats</option><option value="ig-3x4">3:4</option><option value="portrait-9x16">9:16</option>
+      </select>
       <select value={facets.photo} onChange={(e) => set({ photo: e.target.value })} data-facet="photo" title="Photo">
         <option value="all">All photos ({photos.length})</option>
         {photos.map((id, i) => (

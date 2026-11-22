@@ -3,6 +3,7 @@ import { useDoc } from '../store/docStore';
 export function LayerPanel() {
   const elements = useDoc((s) => s.doc.elements);
   const selectedId = useDoc((s) => s.selectedId);
+  const selectedIds = useDoc((s) => s.selectedIds);
   const select = useDoc((s) => s.select);
   const update = useDoc((s) => s.updateElement);
   const move = useDoc((s) => s.moveElement);
@@ -19,8 +20,8 @@ export function LayerPanel() {
         {topFirst.map((el) => (
           <li
             key={el.id}
-            className={el.id === selectedId ? 'selected' : ''}
-            onMouseDown={() => select(el.id)}
+            className={selectedIds.includes(el.id) ? 'selected' : ''}
+            onMouseDown={(e) => select(el.id, e.shiftKey)}
           >
             <span className="kind">{el.type === 'text' ? 'T' : '▣'}</span>
             <span className={`lname${el.visible ? '' : ' muted'}`}>

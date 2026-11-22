@@ -32,6 +32,17 @@ export default async function () {
     priceDoor: '$20',
     acts: [['Glass Teeth'], ['Low Orbit', 'Austin']],
   });
+  await page.select('[data-testid=venue-preset]', 'Nodriza Estudio');
+  const nodriza = await state(() => ['venue', 'address', 'city', 'state'].map((name) => document.querySelector(`input[name=${name}]`).value));
+  await page.select('[data-testid=venue-preset]', 'Paper Tiger');
+  const paperTiger = await state(() => ['venue', 'address', 'city', 'state'].map((name) => document.querySelector(`input[name=${name}]`).value));
+  await page.select('[data-testid=show-language]', 'es-MX');
+  check(
+    'venue presets fill the venue, address, city and state',
+    JSON.stringify(nodriza) === JSON.stringify(['Nodriza Estudio', 'C. Mariano Matamoros 534, Centro', 'Monterrey', 'N.L.']) &&
+      JSON.stringify(paperTiger) === JSON.stringify(['Paper Tiger', "2410 N St Mary's St", 'San Antonio', 'TX']),
+    JSON.stringify({ nodriza, paperTiger }),
+  );
   await page.click('.show-dialog button[type=submit]');
 
   // 3. Gallery
@@ -44,6 +55,16 @@ export default async function () {
   const labels = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('every applicable template in the batch (4: no event name → no themed night)', new Set(labels).size === 4, JSON.stringify([...new Set(labels)]));
   const v = await state(() => window.__flyer.useProject.getState().variants);
+  const languageOverride = await state(() => {
+    const p = window.__flyer.useProject.getState();
+    const presenterText = p.variants.map((variant) => variant.doc.elements.find((element) => element.bind === 'presenter' && element.type === 'text')?.text).filter(Boolean);
+    return { language: p.show.language, presenters: [...new Set(presenterText)], presenterCount: presenterText.length, variants: p.variants.length };
+  });
+  check(
+    'language override: Spanish copy is used even with an English system locale',
+    languageOverride.language === 'es-MX' && languageOverride.presenterCount > 0 && languageOverride.presenters.length === 1 && languageOverride.presenters[0] === 'RESOUND PRESENTA',
+    JSON.stringify(languageOverride),
+  );
   check('band logo used on every flyer (typed name = a variation)', v.every((x) => x.recipe.style.useLogo));
   check('dark twins only for house/editorial colour flyers', v.filter((x) => x.recipe.style.darkTwin).every((x) => ['house', 'editorial'].includes(x.recipe.templateId) && x.recipe.style.treatment === 'color'));
   check('every flyer has its twin (B&W ↔ colour)', v.filter((x) => !x.recipe.style.darkTwin).every((x) => v.some((o) => o !== x && o.recipe.seed === x.recipe.seed && (o.recipe.style.treatment === 'bw') !== (x.recipe.style.treatment === 'bw'))));
@@ -277,7 +298,7 @@ export default async function () {
     for (let k = 0; k < a.d.length; k += 4) if (Math.abs(a.d[k] - b.d[k]) > 2) changed++;
     return { finish: grainV.recipe.style.finish, changed: changed / (a.d.length / 4), meanDiff: Math.abs(a.mean - b.mean), label: document.querySelector(`.card[data-variant="${grainV.id}"] .card-label`)?.textContent };
   }, src);
-  check('finish variation: grain on the photo (most pixels change, brightness kept), labelled; only Clean/Grain offered', JSON.stringify(finishes) === '["clean","grain"]' && grainy.finish === 'grain' && grainy.changed > 0.5 && grainy.meanDiff < 4 && /grain/i.test(grainy.label ?? ''), JSON.stringify({ finishes, ...grainy }));
+  check('finish variation: grain on the photo (most pixels change, brightness kept), labelled; Clean, Grain, Folds and Paper+Folds offered', finishes.includes('grain') && finishes.includes('folds') && finishes.includes('paper_folds') && !finishes.includes('xerox') && !finishes.includes('riso') && grainy.finish === 'grain' && grainy.changed > 0.5 && grainy.meanDiff < 4 && /grain/i.test(grainy.label ?? ''), JSON.stringify({ finishes, ...grainy }));
   await page.select('[data-facet=finish]', 'grain');
   const grainCards = await page.$$eval('.card-label', (l) => l.map((x) => /grain/i.test(x.textContent)));
   const grainNow = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe?.style.finish === 'grain' && !v.rejected).length);

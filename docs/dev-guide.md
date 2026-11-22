@@ -34,6 +34,10 @@ Everything needed to build, run, test and ship the app on Windows 11.
 
 ## Testing
 
+`npm run test:e2e:features` exercises date-style settings, optional 9:16 generation/export/filtering, canvas text editing, zoom/pan, group selection/nudging and cleanup preview/apply with Revert.
+
+Editor controls: Ctrl+wheel zooms around the pointer; space-drag or middle-button drag pans; Fit resets the view. Shift-click selects multiple layers, and dragging from empty space makes a marquee. Multiple layers move, resize, rotate, nudge or delete together; grouped geometry commits as one undo step. Double-click text to edit; Ctrl+Enter or blur commits, Escape cancels. Alt bypasses snapping while dragging a single layer.
+
 **Unit tests** cover the pure model:
 - `showLayout.test.ts`: dates, prices, merging
 - `generator.test.ts`: planning, determinism, density, every template's geometry

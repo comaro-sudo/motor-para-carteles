@@ -29,7 +29,8 @@ export default async function () {
   const twinsOff = await count();
   await page.click('[data-version=noBand]');
   await page.click('[data-version=twins]');
-  check('versions: all on by default; live count; without-band-name halves it', boxes.length === 4 && boxes.every(([, c]) => c) && noBandOff * 2 === all && twinsOff < noBandOff && (await count()) === all, JSON.stringify({ all, noBandOff, twinsOff, boxes }));
+  const defaultOn = boxes.filter(([k]) => k !== 'portrait916');
+  check('versions: all on by default; live count; without-band-name halves it', defaultOn.length === 4 && defaultOn.every(([, c]) => c) && noBandOff * 2 === all && twinsOff < noBandOff && (await count()) === all, JSON.stringify({ all, noBandOff, twinsOff, boxes }));
 
   // "Find the band's shape" (subject-detection-plan.md): off by default; on → every photo gets a mask while generating.
   check("find the band's shape: on by default", await page.$eval('[data-testid=find-subject]', (e) => e.checked));

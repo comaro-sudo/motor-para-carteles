@@ -4,23 +4,28 @@ import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../li
 import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
 import { cleanLogo, cleanPhoto, describeEdits, dupes } from '../lib/clean';
 import { prefetchSubjects } from '../lib/subject';
-import { bandInEventName, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
+import { bandInEventName, findVenue, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo, VENUES } from '../model/eventInfo';
 import { DEFAULT_BATCH, firstBatch } from '../model/generator';
 import { resolveFontPairs } from '../model/fontPairs';
 import { emptyShow } from '../model/doc';
+import { formatShowDate, localeFor } from '../model/showLayout';
 
 import { looksLikeLogo } from '../model/photoMetrics';
-import type { Act, Asset, BatchOptions, ShowInfo } from '../model/types';
+import type { Act, Asset, BatchOptions, DateStyle, FlyerLanguage, ShowInfo } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
+import { CleanPanel } from './CleanPanel';
 
 /** Font pairs for counting only (fonts never change how many flyers a batch has). */
 const countPairs = resolveFontPairs([]);
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject' | 'language' | 'dateStyle' | 'freeWithRsvp'>;
 
 interface Form extends TextFields {
+  dateStyle: DateStyle;
+  language: FlyerLanguage;
   findSubject: boolean;
+  freeWithRsvp: boolean;
   /** Originals of cleaned copies (kept for Revert, and saved with the project). */
   originals: Asset[];
   batch: BatchOptions;
@@ -131,6 +136,7 @@ function Thumbs({
   onToggleUse,
   onRevert,
   dupOf,
+  onClean,
 }: {
   items: Asset[];
   onRemove: (i: number) => void;
@@ -141,6 +147,7 @@ function Thumbs({
   onRevert?: (i: number) => void;
   /** Near-duplicates: id → the photo number (1-based) it duplicates. */
   dupOf?: Record<string, number>;
+  onClean?: (asset: Asset) => void;
 }) {
   useAssetUrls((s) => s.urls); // re-render when pixels arrive
   return (
@@ -148,6 +155,7 @@ function Thumbs({
       {items.map((p, i) => (
         <div key={p.id} className={`thumb${contain ? ' contain' : ''}${unused?.includes(p.id) ? ' unused' : ''}`}>
           <img src={assetUrl(p.id)} alt={p.name} title={`${p.name}: ${p.width} × ${p.height} px`} />
+          {onClean && <button type="button" style={{ position: 'absolute', bottom: 0, left: 0, zIndex: 2 }} onClick={() => onClean(p)} data-testid="photo-clean">Clean…</button>}
           {!contain && Math.min(p.width, p.height) < SMALL_PHOTO && (
             <span className="thumb-small" title={`${p.width} × ${p.height} px: fine for Instagram, soft when printed or used full-page`} data-testid="photo-small">
               small
@@ -203,14 +211,18 @@ export function ShowDialog() {
   const [logoGuess, setLogoGuess] = useState<Asset | null>(null);
   const dupSeen = useRef(new Set<string>());
   const [folderBusy, setFolderBusy] = useState(false);
+  const [cleaning, setCleaning] = useState<Asset | null>(null);
 
   // Load the current show info whenever the dialog opens.
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, language, dateStyle, freeWithRsvp, ...textFields } = show;
     setForm({
       ...textFields,
+      freeWithRsvp: freeWithRsvp ?? false,
+      language: language ?? 'auto',
+      dateStyle: dateStyle ?? { preset: 'template' },
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
       batch: { ...DEFAULT_BATCH, ...batch },
       originals: Object.values(assets).filter((a) => Object.values(assets).some((b) => b.derivedFrom === a.id)),
@@ -223,6 +235,7 @@ export function ShowDialog() {
     setTouched(false);
     setFolderNote(null);
     setLogoGuess(null);
+    setCleaning(null);
   }, [mode]);
 
   if (!mode || !form) return null;
@@ -234,7 +247,7 @@ export function ShowDialog() {
     return fresh.length ? { ...f, unusedPhotoIds: [...new Set([...f.unusedPhotoIds, ...fresh.map((d) => d.id)])] } : f;
   }
 
-  const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+  const set = (patch: Partial<Form>) => setForm((prev) => (prev ? { ...prev, ...patch } : prev));
 
   /** Automatic clean-up of new photos (user: safe fixes apply by themselves, with Revert). */
   const cleanAll = async (as: Asset[]) => {
@@ -403,14 +416,17 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, ...textFields } = form;
-    const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, v.trim()])) as TextFields;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, ...textFields } = form;
+    const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
+      freeWithRsvp: !!freeWithRsvp,
       support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim() })).filter((a) => a.name),
       photoIds: photos.map((p) => p.id),
       logoIds: logos.map((p) => p.id),
       bandLogoId: bandLogo?.id ?? null,
+      language: language === 'auto' ? undefined : language,
+      dateStyle: dateStyle.preset === 'template' ? undefined : dateStyle,
       batch,
       unusedPhotoIds: unusedPhotoIds.filter((id) => photos.some((p) => p.id === id)),
       findSubject,
@@ -421,6 +437,11 @@ export function ShowDialog() {
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      {cleaning && <CleanPanel asset={cleaning} original={form.originals.find((a) => a.id === cleaning.derivedFrom)} donors={form.photos.filter((a) => a.id !== cleaning.id)} onClose={() => setCleaning(null)} onApply={(fixed) => {
+        setForm((prev) => prev && { ...prev, photos: prev.photos.map((a) => a.id === cleaning.id ? fixed : a), bandLogo: prev.bandLogo?.id === cleaning.id ? fixed : prev.bandLogo, originals: [...prev.originals, cleaning], unusedPhotoIds: prev.unusedPhotoIds.map((id) => id === cleaning.id ? fixed.id : id) });
+        if (form.findSubject) prefetchSubjects([fixed.id]);
+        setCleaning(null);
+      }} />}
       <form
         className="modal show-dialog"
         onSubmit={(e) => {
@@ -478,6 +499,7 @@ export function ShowDialog() {
             <div className="photo-row">
               <Thumbs
                 items={form.photos}
+                onClean={setCleaning}
                 onRemove={(i) => set({ photos: form.photos.filter((_, j) => j !== i) })}
                 unused={form.unusedPhotoIds}
                 onRevert={(i) => revert(form.photos[i])}
@@ -507,10 +529,13 @@ export function ShowDialog() {
           <div className="field">
             <span className="field-label">Band logo (optional): used instead of the typed name on most flyers, recoloured to fit</span>
             <div className="photo-row band-logo">
-              {form.bandLogo && <Thumbs items={[form.bandLogo]} contain onRemove={() => set({ bandLogo: null })} onRevert={() => revert(form.bandLogo!)} />}
+              {form.bandLogo && <Thumbs items={[form.bandLogo]} contain onClean={setCleaning} onRemove={() => set({ bandLogo: null })} onRevert={() => revert(form.bandLogo!)} />}
               {!form.bandLogo && <DropZone label="+ Logo" testId="band-logo-input" onFiles={([a]) => a && void setBandLogo(a)} />}
             </div>
           </div>
+          <Field label="Release note">
+            {input('releaseNote', 'e.g. Presentando nuevo álbum, New album out now')}
+          </Field>
           <Field label="Support acts label">
             {input('supportLabel', 'e.g. Invitados especiales, with special guests', { list: 'support-labels' })}
           </Field>
@@ -551,6 +576,23 @@ export function ShowDialog() {
             <Field label="Tour / event name">{input('eventName', 'e.g. Fall Tour 2026, Emo Nite', { req: 'headline' })}</Field>
             <Field label="Presented by">{input('presenter', 'e.g. Resound, Negative Days')}</Field>
           </div>
+          <Field label="Extras / notes">
+            {input('extras', 'e.g. + VIP meet & greet, Matinee, Costume contest', { list: 'event-extras' })}
+          </Field>
+          <datalist id="event-extras">
+            <option value="+ VIP meet & greet" />
+            <option value="Matinee" />
+            <option value="Costume contest" />
+            <option value="Giveaways" />
+          </datalist>
+          <Field label="Flyer language">
+            <select value={form.language} onChange={(e) => set({ language: e.target.value as FlyerLanguage })} data-testid="show-language">
+              <option value="auto">System language</option>
+              <option value="es-MX">Spanish</option>
+              <option value="en-US">English</option>
+            </select>
+          </Field>
+          <p className="hint">Controls printed words and date order only; flyer detail can still be minimal or full.</p>
           <p className="hint">No main band (themed night, party)? Leave it empty and fill in the event name: it becomes the headline.</p>
           <div className="grid4 gap">
             <Field label="Date" required>
@@ -566,15 +608,60 @@ export function ShowDialog() {
             <option value="All ages" />
             <option value="Todas las edades" />
           </datalist>
+          <Field label="Date style">
+            <select data-testid="date-style" value={form.dateStyle.preset} onChange={(e) => set({ dateStyle: { preset: e.target.value as DateStyle['preset'] } })}>
+              <option value="template">Template default</option>
+              <option value="dots">Dots</option><option value="plain">Plain</option>
+              <option value="long">Long</option><option value="numeric">Numeric</option>
+            </select>
+          </Field>
+          {form.dateStyle.preset !== 'template' && <>
+            <div className="version-row">
+              <label><input type="checkbox" checked={form.dateStyle.weekday ?? form.dateStyle.preset === 'long'} onChange={(e) => set({ dateStyle: { ...form.dateStyle, weekday: e.target.checked } })} /> Weekday</label>
+              <label><input type="checkbox" checked={form.dateStyle.year ?? form.dateStyle.preset !== 'long'} onChange={(e) => set({ dateStyle: { ...form.dateStyle, year: e.target.checked } })} /> Year</label>
+              <label><input type="checkbox" checked={form.dateStyle.ordinals ?? false} onChange={(e) => set({ dateStyle: { ...form.dateStyle, ordinals: e.target.checked } })} /> English ordinals</label>
+            </div>
+            <div className="grid3 gap">
+              <Field label="Month"><select value={form.dateStyle.month ?? (form.dateStyle.preset === 'long' ? 'long' : 'short')} onChange={(e) => set({ dateStyle: { ...form.dateStyle, month: e.target.value as 'short' | 'long' } })}><option value="short">Short</option><option value="long">Long</option></select></Field>
+              <Field label="Separator"><select value={form.dateStyle.separator ?? 'default'} onChange={(e) => set({ dateStyle: { ...form.dateStyle, separator: e.target.value === 'default' ? undefined : e.target.value } })}><option value="default">Default</option><option value=" ">Space</option><option value=" . ">Dots</option><option value="/">Slash</option><option value="-">Dash</option></select></Field>
+              <Field label="Case"><select value={form.dateStyle.case ?? 'upper'} onChange={(e) => set({ dateStyle: { ...form.dateStyle, case: e.target.value as 'upper' | 'title' } })}><option value="upper">Uppercase</option><option value="title">Natural case</option></select></Field>
+            </div>
+          </>}
+          <p className="hint" data-testid="date-preview">{formatShowDate(form.date, localeFor(form, navigator.language), 'dots', form.dateStyle)}</p>
         </fieldset>
 
         {/* ---- Venue ---- */}
         <fieldset>
           <legend>Venue</legend>
           <div className="grid2 gap">
+            <Field label="Saved venue">
+              <select
+                value={findVenue(form.venue)?.name ?? ''}
+                onChange={(e) => {
+                  const preset = VENUES.find((venue) => venue.name === e.target.value);
+                  if (preset) set({ venue: preset.name, address: preset.address, city: preset.city, state: preset.state });
+                }}
+                data-testid="venue-preset"
+              >
+                <option value="">Custom venue</option>
+                {VENUES.map((venue) => (
+                  <option key={venue.name} value={venue.name}>
+                    {venue.name} — {venue.city}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field label="Venue" required>
               {input('venue', 'e.g. Nodriza Estudio, Paper Tiger', { req: 'venue' })}
             </Field>
+            <Field label="Room / stage">
+              {input('room', 'e.g. Side Room, Small Room, Main Stage', { list: 'room-stages' })}
+            </Field>
+            <datalist id="room-stages">
+              <option value="Side Room" />
+              <option value="Small Room" />
+              <option value="Main Stage" />
+            </datalist>
             <Field label="Address">{input('address', 'e.g. 2410 N St Mary’s St')}</Field>
             <Field label="City">{input('city', 'e.g. Monterrey, San Antonio')}</Field>
             <Field label="State">{input('state', 'e.g. N.L., TX')}</Field>
@@ -588,6 +675,16 @@ export function ShowDialog() {
             <Field label="Where to buy">{input('tickets', 'e.g. Passline, resoundpresents.com')}</Field>
             <Field label="Presale price">{input('pricePresale', 'e.g. $150')}</Field>
             <Field label="Door price">{input('priceDoor', 'e.g. $200')}</Field>
+          </div>
+          <div className="row gap" style={{ marginTop: '0.5rem' }}>
+            <label>
+              <input
+                type="checkbox"
+                data-testid="free-with-rsvp"
+                checked={form.freeWithRsvp ?? false}
+                onChange={(e) => set({ freeWithRsvp: e.target.checked })}
+              /> Free with RSVP
+            </label>
           </div>
         </fieldset>
 
@@ -605,6 +702,7 @@ export function ShowDialog() {
 
         <fieldset className="versions" data-testid="versions">
           <legend>Versions</legend>
+          <label><input type="checkbox" checked={form.batch.portrait916 ?? false} onChange={(e) => set({ batch: { ...form.batch, portrait916: e.target.checked } })} data-version="portrait916" /> Also as 9:16 (1080×1920)</label>
           <div className="field">
             <span className="field-label">
               Every photo goes into every layout that fits. Each one can also come in these versions

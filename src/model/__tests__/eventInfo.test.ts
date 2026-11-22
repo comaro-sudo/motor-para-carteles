@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandFromEventName, bandInEventName, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseDate, parseEventInfo } from '../eventInfo';
+import { bandFromEventName, bandInEventName, findVenue, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseDate, parseEventInfo } from '../eventInfo';
 
 const today = new Date(2026, 10, 16); // 16 Nov 2026
 
@@ -36,22 +36,26 @@ Punkis
   it('reads an English Paper Tiger style note', () => {
     const txt = `NIGHT STATIC Fall Tour
 Nov 28
-Paper Tiger
+Paper Tiger (Side Room)
 doors 7pm / show 8pm
 with special guests:
 Glass Teeth (Austin)
 Low Orbit
-$15 adv / $20 dos`;
+Free with RSVP
+new album 'Half Cut' out 5 March
++ VIP meet & greet`;
     const s = parseEventInfo(txt, today);
     expect(s.date).toBe('2026-11-28');
     expect(s.venue).toBe('Paper Tiger');
+    expect(s.room).toBe('Side Room');
     expect(s.city).toBe('San Antonio');
     expect(s.doorsTime).toBe('19:00');
     expect(s.showTime).toBe('20:00');
     expect(s.support?.map((a) => a.name)).toEqual(['Glass Teeth', 'Low Orbit']);
-    expect(s.pricePresale).toBe('$15');
-    expect(s.priceDoor).toBe('$20');
+    expect(s.freeWithRsvp).toBe(true);
     expect(s.headliner).toBe('NIGHT STATIC');
+    expect(s.releaseNote).toBe("new album 'Half Cut' out 5 March");
+    expect(s.extras).toBe('+ VIP meet & greet');
   });
 
   it('dates', () => {
@@ -78,5 +82,13 @@ describe('folder rules', () => {
     expect(isScreenshotFileName('band1.jpg')).toBe(false);
     expect(isMirrorFileName('insta_213quintas_mirrors.png')).toBe(true);
     expect(isMirrorFileName('mirrors of the band.jpg')).toBe(false);
+  });
+});
+
+describe('venue presets', () => {
+  it('finds saved venues by name and alias', () => {
+    expect(findVenue('Nodriza')).toMatchObject({ name: 'Nodriza Estudio', city: 'Monterrey', state: 'N.L.' });
+    expect(findVenue('Paper Tiger (Side Room)')).toMatchObject({ name: 'Paper Tiger', city: 'San Antonio', state: 'TX' });
+    expect(findVenue('A custom venue')).toBeUndefined();
   });
 });

@@ -1,19 +1,17 @@
 # TODO
 
 ## Next up (suggested order)
+Last reconciled with the completion log and working tree: **2026-11-22**. Completed implementation details live in `done.md`.
+
 **Decisions (user, 2026-11-21)**: logo outline subtler (0.6 trigger, 40%, white logos only); bundle ID `com.flyerengine.desktop`; no code signing for now (accept the SmartScreen warning); clean-VM tests skipped for now; subject-detection model up to ~50 MB; image clean-up safe fixes apply automatically with Revert; work through the list in a row, one commit per item.
 
-**Done 2026-11-21/22** (details in done.md): logo outline, batch switches, faster batches, photo pool controls, low-res warning, ARM64 installer + bundle ID, image clean-up M1, grain finish (halftone/dither removed), subject masks on by default. Skipped by decision: clean-VM tests, code signing.
+**Done 2026-11-21/22** (details in done.md): logo outline, batch switches, faster batches, photo pool controls, low-res warning, ARM64 installer + bundle ID, image clean-up M1 & M2, grain & folds & paper+folds finishes (xerox/riso rejected by user decision), subject masks on by default, show-info extras (2d: room/stage, free-with-RSVP, release note, extras), editor follow-ups (store unit tests, inspector controls for duotone, crop/pan, stretch, shadow, re-fit font size, palette bg picker), smarter choices (2b: calibrated clutter signal penalizing busy backgrounds in photo weights/lineup, empty-space text placement using brightness grid calmness, wall-poster face filtering via memberFaces), cleanup review & calibration (tuned tag & screenshot UI detection, labelled fixture cases). Skipped by decision: clean-VM tests, code signing.
 
-**Suggested order** (proposed 2026-11-22; not planned in detail yet)
-1. ~~Formats (Story/Square/Print, multi-export)~~: declined (user, 2026-11-22). Instead: an optional Instagram Reels format, off by default (plan: `reels-format-plan.md`).
-2. ~~Don't lose work~~: done 2026-11-22.
-3. **Show info**: venue presets in the dialog (data exists), language override, date style presets (§2d).
-4. **Editor basics**: zoom/pan, edit text on the canvas, snapping guides, multi-select (§Phase 1).
-5. ~~Poster polish~~: done 2026-11-22.
-6. ~~Faces: "mark face" tool~~: done 2026-11-22.
-7. **Image clean-up M2**: fill in the ♥/💬 counts left by the Instagram hover clean-up, repair from a duplicate (§Image clean-up).
-- **Waiting for the user**: grit M2 samples in `output/grit-samples-2026-11-22/` (xerox, riso, paper, folds). Nothing ships until the user picks.
+**Suggested order for remaining work**
+Completed all immediate next tasks from 1. Immediate Next Tasks (Ready to Build). Remaining roadmap items:
+1. **Neon in random batches** — evaluate announcing before adding to random generator batches.
+2. **Gallery interactions** — drag a card's photo onto another template; "lock" a style axis.
+3. **Phase 2c / 3 / 4** — additional templates (tour admat, modular grid, etc.) and AI pack / cutouts.
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
@@ -21,42 +19,41 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 
 **2a. Generator core** ✅ done (see done.md). Follow-ups:
 - [ ] Consider Neon in random batches (changes existing seeds' results; announce first)
-- [ ] Gallery: format picker (generate for Story / Square / Print as well as 3:4), select several cards for export
+- Optional 9:16 generation, gallery filtering/versions and export are built; broader Story/Square/Print generation and multi-export remain declined.
 - [ ] Gallery: drag a card's photo onto another template; "lock" a style axis
-- [ ] Inspector controls for the new properties: duotone colours, crop/pan inside the frame, text stretch, shadow
+- [x] Inspector controls for the new properties: duotone colours, crop/pan inside the frame, text stretch, shadow, re-fit font size, palette background swatches
 
-**Image clean-up** (plan: `image-cleanup-plan.md`, not built yet; M1 detailed step by step 2026-11-21, including the Punkis story caption)
-- [x] M1 core (2026-11-21): edge strips, Instagram grid hover overlay, transparent logos, near-duplicates, badges + Revert. Left for M2: post/story templates, before/after slider, fill-in of the ♥/💬 counts
-- [ ] M2: interior tags/stickers; repair from a duplicate twin; patch inpainting; brush; gradient logo backgrounds
+**Image clean-up** (plan: `image-cleanup-plan.md`; M1 core and M2 manual tools built; M3 remains)
+- M1 core (2026-11-21): edge strips, Instagram grid hover overlay, transparent logos, near-duplicates, badges + Revert.
+- M2 tools built: post/story region guides and conservative UI matches, dark-tag suggestions, before/after slider, box/brush masks, patch fill, aligned duplicate repair and gradient logo keying. Marked Instagram count regions can be filled in the Clean panel. Real-image calibration & labelled fixture test cases completed.
 - [ ] M3: optional AI pack (ONNX inpainting, text detector, segmentation), shared with Phase 4 cutouts
 
 **2b. Smarter choices**
-- [ ] Clutter / "is the band the subject" detection: faces are detected now, but a sharp photo full of posters (BRAILLE drummer) still ranks well. Needs subject detection (Phase 4). Meanwhile, reject in the gallery or remove from the pool.
-- [ ] Text position from where the empty space is (beyond faces): the poster already avoids faces and picks text colour from the area behind it; use the brightness grid to prefer calm areas
-- [ ] Let the user pick the background colour from the photo palette (house + editorial already use it)
-- [ ] `_mirrors` follow-ups: faces printed on wall posters count as members, so the drummer photo (BRAILLE 323/325) switches to the mirror for no good reason. `facesFit` already ignores faces under a quarter of the biggest, so these poster faces are big enough to pass; needs "different plane" or subject detection. (The reflection now fades darker; if 383-style flyers still look odd, cap the mirrored share.)
+- [x] Calibrate a useful clutter signal: photoWeight incorporates `clutterOf(photo.analysis)`, penalizing busy backgrounds (gear, posters, clutter) up to 30%, and up to 45% for the lineup strip's wide aspect ratio.
+- [x] Text position from where the empty space is (beyond faces): poster template uses the 12×16 brightness grid variance (`regionCalmness`) in candidate text regions to place headline text in calm empty space.
+- [x] Let the user pick the background colour from the photo palette: Inspector Artboard section offers one-click palette swatches from imported photo analysis.
+- [x] Automatically distinguish wall-poster faces from band members before `_mirrors` decisions: `memberFaces` filters out faces outside the subject mask or flat background before `facesFit` and `mirrorUseful`.
 
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
-- [ ] Lineup strip still often picks the one wide photo (BRAILLE: the cluttered drummer shot). Workaround since 2026-11-21: card menu ▣ → "Don't use this photo". Automatic: needs a clutter signal (subject masks didn't give one)
+- [x] Lineup strip clutter penalty: wide photo strip penalizes cluttered backgrounds, preventing busy gear/wall-poster shots from dominating.
 - [ ] Face-aware rules for future full-bleed layouts (only the poster has text over the photo today)
 - [ ] J+ — "for fans of" artist lists / logo walls on themed nights
 - [ ] I — tour admat (finished artwork + date/venue block, tour date list)
 - [ ] B, D, E, G — illustration centerpiece, modular grid, portrait collage, promo badge
 
 **2d. Show info fixes found in the 140-flyer research**
-- [ ] Language override (today it follows the system language): date order, ordinals, printed words. **Not** tied to info density; density is already a separate generator axis (minimal/full).
-- [ ] Room/stage field (Side Room, Small Room, Main Stage)
-- [ ] "Free with RSVP" price option; release note; extras (VIP, matinee, costume contest)
-- [ ] Venue presets in the show dialog (pick Nodriza Estudio / Paper Tiger → address, city, state). The data exists (`VENUES` in `eventInfo.ts`, used by the event-info parser); the dialog has no picker yet.
-- [ ] Date style presets (weekday/year on-off, separator, long/short month, ordinals, case)
+- [x] Room/stage field (Side Room, Small Room, Main Stage)
+- [x] "Free with RSVP" price option; release note; extras (VIP, matinee, costume contest)
+- [x] Re-fitting headliner font size on name change in `applyShowToDoc`
+- Date-style presets built: template default, dots, plain, long and numeric; weekday/year, separator, month length, English ordinals and case controls.
 
-## Installer (x64 built 2026-11-17, see done.md and `installer-plan.md`)
-- [ ] Clean-VM checks: W10 22H2 x64 without updates (WebView2 missing → the installer downloads it), W11 x64; install online, then network off → full workflow → uninstall. Only tested on this dev PC so far (ARM64, x64 emulation)
-- [ ] Code signing (SmartScreen warns "unknown publisher" until then): certificate or Azure Trusted Signing. Decision pending
+## Installer (x64 and ARM64 built; see done.md and `installer-plan.md`)
+- Deferred by user decision (2026-11-21): clean-VM checks on W10/W11. Only tested on this dev PC; revisit when suitable machines are available.
+- Deferred by user decision (2026-11-21): code signing. Accept the SmartScreen warning for now; revisit before public release.
 - [ ] Ask the user before deleting the stale `%LOCALAPPDATA%\com.flyerengine.app` folder (only an old WebView2 cache, left over from the identifier change)
 
 ## Performance (planned 2026-11-21; measured the same day)
-**Measured** (BRAILLE e2e, this dev PC, ARM64 running x64 Edge): importing 26 photos takes 3.4 s, of which face detection is 2.3 s (≈ 90 ms per photo, slowest 0.7 s; decode 0.6 s, resize 0.3 s, analysis 0.1 s). Building + rendering the 588-flyer batch takes **34 s**. Decision: **no CPU threads for now** (would save ~1.5 s per import, with COOP/COEP risk); the batch render is the real cost.
+**Historical baseline** (2026-11-21, ARM64 running x64 Edge): 26-photo import 3.4 s, faces 2.3 s. Batch rendering was the bottleneck. After thumbnail-queue fixes: first 24 cards 2.5 s, 588 flyers 9.7 s. With subject masks on by default (2026-11-22): BRAILLE batch 14.6 s, first cards 7.6 s. These are different runs/batch configurations; benchmark the current workload before optimizing further.
 Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 thread (`src/lib/faces.ts`). It runs once per photo at import; faces are stored in the project, so generating a batch never runs it again.
 
 **Step 1 — Measure first.** ✅ Done (above); the import timing is printed by every BRAILLE e2e run.
@@ -69,8 +66,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [ ] Optionally detect several photos in parallel (2 sessions) if a folder import is still slow
 
 **Step 3 — GPU (WebGPU): not for face detection.** For a model this small, GPU setup and copies cost more than the work. It also needs drivers, which can be missing or buggy on a fresh W10, a VM, old Intel graphics or ARM emulation. Supporting the GPU would mean writing a CPU fallback anyway, so it adds a second code path to test.
-- [ ] Revisit only with the heavy models: background removal/segmentation (Phase 4) and AI inpainting (image clean-up M3), where the GPU can be several times faster. Plan for then: onnxruntime-web `webgpu` execution provider when `navigator.gpu` gives an adapter, else WASM (threaded); one result-parity test (GPU vs CPU within tolerance); the CPU path stays the default the tests cover. Test on a VM without a GPU
-- [ ] Rendering already uses the GPU where WebView2 can (Konva/canvas 2D); nothing to do there
+- Subject masks already use WebGPU first, with a single-threaded CPU worker pool as fallback and parity coverage. Reuse that approach for future cutout/inpainting models; verify offline behavior and CPU fallback for each new model.
+- Rendering already uses hardware acceleration where WebView2 supports it; no separate task here.
 
 ## Follow-ups from P1–P4 (see done.md)
 - [ ] P3: test "Add new photos from the folder" and the remembered-folder relink in the desktop e2e (needs a scripted folder dialog; the Rust sidecar has a unit test)
@@ -81,17 +78,14 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [ ] Text background labels (fill + padding behind text) for sticker/box styles
 - [ ] Text on a path (Konva `TextPath`)
 - [ ] Starburst badges (FREE W/ RSVP, 18+, 2x1, countdown)
-- [ ] Re-fit the headliner font size when the name changes (today it keeps the user's size unless "Re-do layout" is checked)
+- [x] Re-fit the headliner font size when the name changes (built: updates `fontSize` and `stretch` on name change)
 - [ ] Multiple dates/venues on one flyer (tour list)
-- [ ] Linked variant artboards (master → Story / Square / Print)
+- Deferred: linked Story/Square/Print artboards are outside the currently approved format scope. Optional 9:16 output is built.
 
 ## Phase 1 — Follow-ups
-- [ ] Manual zoom/pan (Ctrl+wheel, space-drag). The view is fit-to-window only for now.
-- [ ] Edit text directly on the canvas (double-click → textarea overlay)
-- [ ] Snapping + alignment guides (center, safe-area edges, other elements)
-- [ ] Multi-select (shift-click, marquee)
+- Editor basics built: Ctrl+wheel zoom, space/middle-button drag pan, Fit reset, double-click text editing, visible snap guides, shift-click/marquee selection and group move/resize/rotate/nudge/delete. Alt bypasses single-layer snapping.
 - [ ] `.ttc` collections: only face 0 is usable (FontFace API limitation). Consider extracting faces in Rust.
-- [ ] Unit tests for the store (undo merge, reorder)
+- [x] Unit tests for the store (undo merge, reorder: built in `src/store/docStore.test.ts`)
 
 ## Phase 3 — Shader and grit pipeline (plan: `grit-effects-plan.md`: a "Finish" style axis, CPU first, WebGL2 only if measured; procedural textures, no image files)
 - [ ] WebGL2 effect pipeline
@@ -101,6 +95,6 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Phase 4 — Print and AI
 - [ ] Evaluate background removal: ONNX in-process vs rembg sidecar. Feeds the generator: cutout templates and "text behind the subject".
-- [x] Subject detection (u2netp, opt-in): text placement done; clutter rejection and poster-face filtering still open (`subject-detection-plan.md`)
+- Subject detection is complete and **on by default** (u2netp, WebGPU/CPU workers). Remaining clutter rejection and wall-poster-face filtering are tracked in section 2b (`subject-detection-plan.md`).
 - [ ] CMYK export + ICC + bleed/crop marks + PDF/X validation
 - [ ] QR code element

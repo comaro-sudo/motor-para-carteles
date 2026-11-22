@@ -18,6 +18,7 @@ import {
   supportActs,
   ticketsText,
   timeText,
+  venueName,
 } from '../showLayout';
 import type { FlyerElement } from '../types';
 import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
@@ -69,6 +70,12 @@ export const editorialTemplate: Template = {
       top.push(w.text('eventName', 'meta', 'Event name', v, display, px, y, { ...center }));
       y += px * 1.3;
     }
+    if (show.releaseNote?.trim()) {
+      const v = show.releaseNote.trim();
+      const px = w.fit(v, display, 0, f.sw * 0.8, smallPx * 0.9, f.sw * 0.02);
+      top.push(w.text('releaseNote', 'meta', 'Release note', v, display, px, y, { ...center, italic: true }));
+      y += px * 1.3;
+    }
     const acts = supportActs(show.support);
     if (acts.length) {
       const label = show.supportLabel.trim() || (copy.with === 'W/' ? 'with' : 'con');
@@ -101,14 +108,14 @@ export const editorialTemplate: Template = {
     small('tickets', 'Tickets', [ticketsText(show, copy), show.ageLimit.trim().toUpperCase()].filter(Boolean).join(' · '));
     small('address', 'Address', show.address.trim() ? addressText(show) : '');
 
-    const venue = [show.venue.trim(), cityText(show)].filter(Boolean).join(' · ').toUpperCase();
+    const venue = [venueName(show), cityText(show)].filter(Boolean).join(' · ').toUpperCase();
     if (venue) {
       const px = w.fit(venue, meta, TRACK, f.sw * 0.85, f.sw * 0.03, f.sw * 0.02);
       cursor -= px * w.lines(venue, meta, px, TRACK);
       bottom.push(w.text('venue', 'meta', 'Venue', venue, meta, px, cursor, { ...center, letterSpacing: TRACK }));
       cursor -= f.gap * 0.7;
     }
-    const date = [formatShowDate(show.date, ctx.locale, 'long'), timeText(show, copy)].filter(Boolean).join(' · ');
+    const date = [formatShowDate(show.date, ctx.locale, 'long', show.dateStyle), timeText(show, copy)].filter(Boolean).join(' · ');
     if (date) {
       const px = w.fit(date, meta, TRACK, f.sw * 0.85, f.sw * 0.032, f.sw * 0.02);
       cursor -= px;

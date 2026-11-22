@@ -1,6 +1,6 @@
-# Plan: optional Instagram Reels format (9:16)
+# Optional 9:16 output
 
-Status: **planned 2026-11-22, not built.** User: "there should be an option to match Instagram reels aspect ratio, but it will be off by default." (The broader "Story / Square / Print formats + multi-export" item was declined the same day.)
+Status: **built 2026-11-22**. User-facing name: **9:16 output**. Show details → Versions → "Also as 9:16 (1080×1920)", off by default. The sections below preserve the original design proposal; the implementation uses `show.batch.portrait916`, `recipe.format: 'portrait-9x16'`, and `-9x16` PNG names. A conservative rectangular safe area (x 54…950, y 240…1480) excludes all proposed UI zones without adding a separate zone list. Collapsed cards offer labelled look/format buttons; Variations also offers 3:4 / 9:16. Broader Story/Square/Print generation remains declined.
 
 ## What the user gets
 - **Show details → Versions:** a new checkbox **"Also as Instagram Reels (9:16)"**, **off by default**. Saved per project (`show.batch.reels`).

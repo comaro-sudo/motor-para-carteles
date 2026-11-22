@@ -7,6 +7,7 @@
  */
 import type { Asset, Crop } from './types';
 import { coverCrop } from './templates/common';
+import { subjectIn } from './subject';
 
 /** Photos less tall than this (height / width) get a `_mirrors` companion: anything flatter than the 3:4 poster frame. */
 export const MIRROR_BELOW = 1.3;
@@ -17,13 +18,28 @@ export function needsMirror(a: Asset): boolean {
 }
 
 /**
+ * Distinguishes real band members from wall-poster faces:
+ * - When a subject mask exists, faces outside the mask (posters on walls, album art) are dropped.
+ */
+export function memberFaces(faces: Crop[] | undefined, a?: Asset): Crop[] {
+  if (!faces || !faces.length) return [];
+  if (faces.length === 1) return faces;
+  if (a?.analysis?.subject) {
+    const s = a.analysis.subject;
+    const inSubject = faces.filter((f) => (subjectIn(s, f) ?? 1) >= 0.2);
+    if (inSubject.length > 0) return inSubject;
+  }
+  return faces;
+}
+
+/**
  * Worth making the companion at all: the photo is flatter than the frames, has faces, and the
  * faces don't fit a normal crop for the tallest frame (`frameAspect`, the artboard's h/w). Frames
  * less tall crop less, so they fit too. Skipping the rest saves encoding big 3×-tall images.
  */
 export function mirrorUseful(a: Asset, frameAspect: number): boolean {
-  const faces = a.analysis?.faces;
-  return needsMirror(a) && !!faces?.length && !facesFit(coverCrop(a.aspect, frameAspect, faces), faces);
+  const faces = memberFaces(a.analysis?.faces, a);
+  return needsMirror(a) && !!faces.length && !facesFit(coverCrop(a.aspect, frameAspect, faces), faces);
 }
 
 /** Faces of the original, as fractions of the mirrored image (the original is its middle third). */

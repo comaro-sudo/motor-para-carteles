@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grain, knownFinish, seedOf } from '../effects/grit';
+import { folds, grain, knownFinish, paper, seedOf } from '../effects/grit';
 import type { Pixels } from '../imaging/clean';
 
 const img = (W: number, H: number, f: (x: number, y: number) => number[]): Pixels => {
@@ -32,10 +32,26 @@ describe('grit finishes', () => {
     expect(new Set(a.data).size).toBeGreaterThan(10); // there is noise
   });
 
-  it('removed finishes (halftone, dither) in older files are drawn clean', () => {
+  it('handles folds and paper finishes', () => {
+    const a = img(120, 120, grey(128));
+    const b = img(120, 120, grey(128));
+    folds(a, 42);
+    folds(b, 42);
+    expect([...a.data]).toEqual([...b.data]);
+    expect(a.data.some((v) => v !== 128)).toBe(true);
+
+    const p = img(120, 120, grey(200));
+    paper(p, 10);
+    expect(p.data.some((v) => v !== 200)).toBe(true);
+  });
+
+  it('known finishes include folds and paper_folds, removed finishes drawn clean', () => {
     expect(knownFinish('halftone')).toBe('clean');
     expect(knownFinish('dither')).toBe('clean');
     expect(knownFinish('grain')).toBe('grain');
+    expect(knownFinish('folds')).toBe('folds');
+    expect(knownFinish('paper_folds')).toBe('paper_folds');
+    expect(knownFinish('paper+folds')).toBe('paper_folds');
     expect(knownFinish(undefined)).toBe('clean');
   });
 

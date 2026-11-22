@@ -4,6 +4,7 @@
  * - a weight per photo and frame shape, for ranking photos
  */
 import { hexToHsl } from './color';
+import { clutterOf } from './subject';
 import { GRID_H, GRID_W, type Asset, type Crop, type FlyerDoc, type ImageElement, type Levels, type PhotoAnalysis, type Style } from './types';
 
 /**
@@ -85,7 +86,7 @@ export const textColorForLuma = (l: number | undefined) => ((l ?? 0.3) > 0.56 ? 
  * How suitable a photo is for a frame of aspect `frameAspect` (h/w), 0–1:
  * sharpness relative to the pool, exposure, and how much cropping the frame needs.
  */
-export function photoWeight(photo: Asset, pool: Asset[], frameAspect: number): number {
+export function photoWeight(photo: Asset, pool: Asset[], frameAspect: number, templateId?: string): number {
   const q = photo.analysis?.quality;
   const maxSharp = Math.max(0, ...pool.map((p) => p.analysis?.quality?.sharpness ?? 0));
   // Only blur is penalised: anything above a third of the sharpest photo counts as sharp
@@ -98,7 +99,10 @@ export function photoWeight(photo: Asset, pool: Asset[], frameAspect: number): n
   // Small files look soft on a 1080+ px flyer: below 900 px on the short side, weight drops.
   const shortSide = Math.min(photo.width, photo.height);
   const resolution = Math.min(1, Math.max(0.2, shortSide / 900));
-  return (0.35 + 0.65 * s) * exposure * fit * resolution;
+  // Clutter penalty: busy background texture outside the subject is penalized (especially for lineup's wide strip).
+  const clutter = clutterOf(photo.analysis);
+  const calm = clutter !== undefined ? Math.max(0.3, 1 - (templateId === 'lineup' ? 0.45 : 0.3) * clutter) : 1;
+  return (0.35 + 0.65 * s) * exposure * fit * resolution * calm;
 }
 
 /**

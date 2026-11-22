@@ -4,7 +4,7 @@
  */
 import { luminance } from '../color';
 import { wrapCount } from '../wrap';
-import { facesFit, inOriginal, mirrorCrop } from '../mirror';
+import { facesFit, inOriginal, memberFaces, mirrorCrop } from '../mirror';
 import { makeImage, makeText } from '../doc';
 import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
 import { knownFinish, seedOf } from '../effects/grit';
@@ -178,7 +178,7 @@ export function photoBox(
   const { photo, artboard: ab, style } = ctx;
   if (!photo) return null;
   const frameAspect = box.h / box.w;
-  const faces = photo.analysis?.faces;
+  const faces = memberFaces(photo.analysis?.faces, photo);
   let src = photo;
   let crop = coverCrop(photo.aspect, frameAspect, faces, cropOpts);
   // Too square for this frame to show every member: use the `_mirrors` companion at full width.

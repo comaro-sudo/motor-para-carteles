@@ -2,6 +2,14 @@
 
 **Status: M1 core built 2026-11-21** (see "M1 as built" below and done.md); M2/M3 planned. Requested 2026-11-15; plan refreshed 2026-11-21. Tasks are mirrored in `todo.md` → "Image clean-up".
 
+## M2 manual tools as built (2026-11-22)
+- Show details → Clean… on a photo or band logo opens the before/after slider and box/brush masks. Existing Instagram count boxes are preselected. "Mark story UI" / "Mark post UI" supply editable starting regions; "Suggest tags" finds dark rectangular text-tag candidates for review. These suggestions never alter pixels automatically.
+- Preview patch fill searches nearby exemplar patches in a worker (up to 900 px), then composites only masked regions into full-size pixels. It rejects masks above 30% of the image. Intended for small texture repairs, not reconstruction of faces or lettering.
+- Preview repair from duplicate aligns a selected donor with normalized luminance correlation (initial scale 0.8…1.2, translation ±12%, refined locally), ignores masks during alignment, tone-matches surrounding pixels, and feathers patch edges. Correlation under 0.8 or an uncovered donor region produces an error instead of a repair.
+- Preview gradient logo key estimates a bilinear background from corner patches and removes it with partial alpha and edge decontamination. Check the preview when artwork touches corners or the background is textured.
+- Apply preview creates a PNG, retains its source through `derivedFrom`, and supports Revert after saving/reopening. No schema bump; optional metadata is documented in `file-format.md`.
+- "Suggest screenshot UI" matches post/story header/footer bands only when both show flat fields with small contrasting marks; an uncertain match asks for manual guides. These are review-only suggestions, as with tags. Labelled real-screenshot regression cases and broader tuning of suggestions/repair quality remain follow-ups. The remainder of this file is the original design proposal; these notes describe what actually ships.
+
 ## M1 as built (2026-11-21)
 The real screenshots in `reference/flyers/` turned out to be Instagram **profile-grid** captures, so M1 targets what they show instead of the post/story templates of step 2:
 - **Flat strips at the edges** (`flatEdgeCrop`): only screen-made strips (near-pure white page or black letterbox, very even, ending at a sharp edge). Skies, walls and dark floors are never cut (unit-tested with a gradient like the fixtures).

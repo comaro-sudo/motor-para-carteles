@@ -1,6 +1,6 @@
 import type Konva from 'konva';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Group, Layer, Rect, Stage, Text, Transformer } from 'react-konva';
+import { Group, Layer, Line, Rect, Stage, Text, Transformer } from 'react-konva';
 import { useFonts } from '../lib/fonts';
 import { importImageFile, isImageFile } from '../lib/assets';
 import { useDoc } from '../store/docStore';
@@ -33,6 +33,14 @@ function useElementSize<T extends HTMLElement>() {
 export function FlyerStage() {
   const doc = useDoc((s) => s.doc);
   const selectedId = useDoc((s) => s.selectedId);
+  const selectedIds = useDoc((s) => s.selectedIds);
+  const view = useUi((s) => s.view);
+  const guides = useUi((s) => s.guides);
+  const editingTextId = useUi((s) => s.editingTextId);
+  const [textDraft, setTextDraft] = useState('');
+  const [space, setSpace] = useState(false);
+  const pan = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const [marquee, setMarquee] = useState<{ x: number; y: number; x1: number; y1: number; additive: boolean } | null>(null);
   const select = useDoc((s) => s.select);
   const addImage = useDoc((s) => s.addImage);
   const fontsVersion = useFonts((s) => s.version);
@@ -47,21 +55,55 @@ export function FlyerStage() {
   const [dropActive, setDropActive] = useState(false);
 
   const ab = doc.artboard;
-  const zoom = Math.max(0.01, Math.min((size.width - PAD * 2) / ab.width, (size.height - PAD * 2) / ab.height));
-  const offX = (size.width - ab.width * zoom) / 2;
-  const offY = (size.height - ab.height * zoom) / 2;
+  const fit = Math.max(0.01, Math.min((size.width - PAD * 2) / ab.width, (size.height - PAD * 2) / ab.height));
+  const zoom = fit * view.zoom;
+  const offX = (size.width - ab.width * zoom) / 2 + view.panX;
+  const offY = (size.height - ab.height * zoom) / 2 + view.panY;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const next = Math.min(12, Math.max(0.25, view.zoom * Math.exp(-e.deltaY * 0.002)));
+      const nextZoom = fit * next;
+      useUi.getState().setView({ zoom: next, panX: x - (x - offX) / zoom * nextZoom - (size.width - ab.width * nextZoom) / 2, panY: y - (y - offY) / zoom * nextZoom - (size.height - ab.height * nextZoom) / 2 });
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [view, size, ab.width, ab.height, fit, zoom, offX, offY]);
 
   const selected = doc.elements.find((e) => e.id === selectedId);
+  const editingText = doc.elements.find((e) => e.id === editingTextId && e.type === 'text');
+  useEffect(() => {
+    setTextDraft(editingText?.type === 'text' ? editingText.text : '');
+  }, [editingTextId]);
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) { e.preventDefault(); setSpace(true); }
+    };
+    const up = () => { setSpace(false); pan.current = null; };
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', up);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', up); };
+  }, []);
+  const finishText = (save: boolean) => {
+    if (save && editingText?.type === 'text' && textDraft !== editingText.text) useDoc.getState().updateElement(editingText.id, { text: textDraft });
+    useUi.getState().setEditingTextId(null);
+  };
 
   // Attach the transformer to the selected node (re-run when nodes remount).
   useEffect(() => {
     const tr = trRef.current;
     if (!tr) return;
-    const node =
-      selected && !selected.locked && selected.visible ? groupRef.current?.findOne(`#${selected.id}`) : undefined;
-    tr.nodes(node ? [node] : []);
+    const nodes = doc.elements.filter((e) => selectedIds.includes(e.id) && !e.locked && e.visible).flatMap((e) => {
+      const node = groupRef.current?.findOne(`#${e.id}`); return node ? [node] : [];
+    });
+    tr.nodes(editingTextId ? [] : nodes);
     tr.getLayer()?.batchDraw();
-  }, [selected, fontsVersion, doc]);
+  }, [selectedIds, fontsVersion, doc, editingTextId]);
 
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
@@ -97,19 +139,52 @@ export function FlyerStage() {
     <div
       ref={containerRef}
       className={`stage-wrap${dropActive ? ' drop-active' : ''}`}
+      data-view-zoom={view.zoom}
+      data-view-pan-x={view.panX}
+      data-view-pan-y={view.panY}
       onDragOver={(e) => {
         e.preventDefault();
         setDropActive(true);
       }}
       onDragLeave={() => setDropActive(false)}
       onDrop={onDrop}
+      onMouseDownCapture={(e) => {
+        if (space || e.button === 1) {
+          e.preventDefault(); e.stopPropagation();
+          pan.current = { x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY };
+        }
+      }}
+      onMouseMove={(e) => {
+        if (pan.current) useUi.getState().setView({ panX: pan.current.panX + e.clientX - pan.current.x, panY: pan.current.panY + e.clientY - pan.current.y });
+      }}
+      onMouseUp={() => { pan.current = null; }}
+      onMouseLeave={() => { pan.current = null; setMarquee(null); }}
     >
       {size.width > 0 && (
         <Stage
           width={size.width}
           height={size.height}
           onMouseDown={(e) => {
-            if (e.target === e.target.getStage()) select(null);
+            if (faceMode || space || e.evt.button !== 0) return;
+            if (e.target === e.target.getStage() || e.target.name() === 'artboard-background' || e.evt.shiftKey && !e.target.name().includes('element')) {
+              const p = e.target.getStage()!.getPointerPosition()!;
+              setMarquee({ x: p.x, y: p.y, x1: p.x, y1: p.y, additive: e.evt.shiftKey });
+              if (!e.evt.shiftKey) select(null);
+            }
+          }}
+          onMouseMove={(e) => { if (marquee) { const p = e.target.getStage()!.getPointerPosition()!; setMarquee({ ...marquee, x1: p.x, y1: p.y }); } }}
+          onMouseUp={() => {
+            if (!marquee) return;
+            const x = Math.min(marquee.x, marquee.x1), y = Math.min(marquee.y, marquee.y1);
+            const w = Math.abs(marquee.x1 - marquee.x), h = Math.abs(marquee.y1 - marquee.y);
+            if (w > 3 && h > 3) {
+              const ids = doc.elements.filter((el) => !el.locked && el.visible).flatMap((el) => {
+                const r = groupRef.current?.findOne(`#${el.id}`)?.getClientRect();
+                return r && r.x >= x && r.y >= y && r.x + r.width <= x + w && r.y + r.height <= y + h ? [el.id] : [];
+              });
+              useDoc.getState().selectMany([...new Set([...(marquee.additive ? selectedIds : []), ...ids])]);
+            }
+            setMarquee(null);
           }}
         >
           <Layer>
@@ -124,7 +199,7 @@ export function FlyerStage() {
               clipWidth={ab.width}
               clipHeight={ab.height}
             >
-              <Rect width={ab.width} height={ab.height} fill={ab.background} onMouseDown={() => select(null)} />
+              <Rect name="artboard-background" width={ab.width} height={ab.height} fill={ab.background} />
               {doc.elements.map((el) => (
                 <ElementNode key={el.id} el={el} ab={ab} />
               ))}
@@ -190,6 +265,8 @@ export function FlyerStage() {
 
           <Layer listening={false}>
             <Group x={offX} y={offY} scaleX={zoom} scaleY={zoom}>
+              {guides.xs.map((x) => <Line key={`x${x}`} points={[x, 0, x, ab.height]} stroke="#f472b6" strokeWidth={hair} />)}
+              {guides.ys.map((y) => <Line key={`y${y}`} points={[0, y, ab.width, y]} stroke="#f472b6" strokeWidth={hair} />)}
               {showFaces &&
                 !faceMode &&
                 facesOnFlyer(doc).map((r, i) => (
@@ -213,12 +290,30 @@ export function FlyerStage() {
           </Layer>
 
           <Layer>
+            {marquee && <Rect x={Math.min(marquee.x, marquee.x1)} y={Math.min(marquee.y, marquee.y1)} width={Math.abs(marquee.x1 - marquee.x)} height={Math.abs(marquee.y1 - marquee.y)} fill="#a78bfa22" stroke="#a78bfa" listening={false} />}
             <Transformer
               ref={trRef}
               rotateEnabled
               keepRatio
               flipEnabled={false}
-              enabledAnchors={selected?.type === 'text' ? TEXT_ANCHORS : IMAGE_ANCHORS}
+              enabledAnchors={selectedIds.length === 1 && selected?.type === 'text' ? TEXT_ANCHORS : IMAGE_ANCHORS}
+              onTransformEnd={() => {
+                if (selectedIds.length < 2) return;
+                const state = useDoc.getState();
+                const elements = state.doc.elements.map((el) => {
+                  if (!selectedIds.includes(el.id) || el.locked || !el.visible) return el;
+                  const node = groupRef.current?.findOne(`#${el.id}`);
+                  if (!node) return el;
+                  const stretch = el.type === 'text' ? el.stretch || 1 : 1;
+                  const sx = node.scaleX() / stretch, sy = node.scaleY();
+                  const position = { x: node.x() / ab.width, y: node.y() / ab.height, rotation: node.rotation() };
+                  node.scale({ x: stretch, y: 1 });
+                  return el.type === 'text'
+                    ? { ...el, ...position, w: el.w * sx, fontSize: el.fontSize * sy }
+                    : { ...el, ...position, w: el.w * sx };
+                });
+                state.apply({ ...state.doc, elements });
+              }}
               anchorSize={9}
               borderStroke="#a78bfa"
               anchorStroke="#a78bfa"
@@ -228,8 +323,15 @@ export function FlyerStage() {
           </Layer>
         </Stage>
       )}
+      {editingText?.type === 'text' && <textarea
+        autoFocus data-testid="canvas-text-editor" value={textDraft} onChange={(e) => setTextDraft(e.target.value)}
+        onBlur={() => finishText(true)}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finishText(false); } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finishText(true); } }}
+        style={{ position: 'absolute', left: offX + editingText.x * ab.width * zoom, top: offY + editingText.y * ab.height * zoom, width: Math.max(80, editingText.w * ab.width * zoom), minHeight: 60, fontFamily: editingText.fontFamily, fontSize: Math.max(12, editingText.fontSize * ab.width * zoom), color: editingText.fill, transform: `rotate(${editingText.rotation}deg)`, transformOrigin: 'top left', zIndex: 5 }}
+      />}
       <div className="zoom-badge">
         {ab.width}×{ab.height}px · {Math.round(zoom * 100)}%
+        <button onClick={() => useUi.getState().setView({ zoom: 1, panX: 0, panY: 0 })} style={{ pointerEvents: 'auto', marginLeft: 8 }}>Fit</button>
       </div>
     </div>
   );

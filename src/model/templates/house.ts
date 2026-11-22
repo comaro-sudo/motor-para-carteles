@@ -18,6 +18,7 @@ import {
   supportActs,
   ticketsText,
   timeText,
+  venueName,
 } from '../showLayout';
 import type { FlyerElement, TextElement } from '../types';
 import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
@@ -63,7 +64,8 @@ export const houseTemplate: Template = {
     const bottom: FlyerElement[] = [];
 
     // --- Top -----------------------------------------------------------------------
-    let y = f.sy * 0.6;
+    const tallFormat = ctx.artboard.presetId === 'portrait-9x16';
+    let y = f.sy * (tallFormat ? 1 : 0.6);
     if (show.presenter.trim()) {
       const v = `${show.presenter.trim()} ${copy.presents}`.toUpperCase();
       const px = f.sw * 0.026;
@@ -72,8 +74,8 @@ export const houseTemplate: Template = {
     }
 
     const head = headlineOf(show);
-    const edgeX = f.W * 0.02;
-    const edgeW = f.W - 2 * edgeX;
+    const edgeX = tallFormat ? f.sx : f.W * 0.02;
+    const edgeW = tallFormat ? f.sw : f.W - 2 * edgeX;
     const logo = head.bind === 'headliner' ? bandLogo(ctx) : undefined;
     if (logo) {
       const { el, h } = logoHeadline(ctx, logo, y, f.sw, f.H * 0.2, style.fg);
@@ -111,10 +113,16 @@ export const houseTemplate: Template = {
       els.push(w.text('eventName', 'meta', 'Event name', v, display, px, y, { align: 'center', letterSpacing: 0.04 }));
       y += px + f.gap;
     }
+    if (show.releaseNote?.trim()) {
+      const v = show.releaseNote.trim().toUpperCase();
+      const px = w.fit(v, display, 0.02, f.sw * 0.7, f.sw * 0.038, f.sw * 0.022);
+      els.push(w.text('releaseNote', 'meta', 'Release note', v, display, px, y, { align: 'center', letterSpacing: 0.02 }));
+      y += px + f.gap * 0.8;
+    }
     y += f.gap * 0.5;
 
     // --- Bottom, stacked upwards -----------------------------------------------------
-    const logos = logoStrip(ctx, f.sy + f.sh + f.sy * 0.4);
+    const logos = logoStrip(ctx, f.sy + f.sh + (tallFormat ? 0 : f.sy * 0.4));
     let cursor = logos.top;
 
     const footer = [timeText(show, copy), ticketsText(show, copy), show.ageLimit.trim().toUpperCase()].filter(Boolean).join(' · ');
@@ -125,7 +133,7 @@ export const houseTemplate: Template = {
       cursor -= f.gap * 1.2;
     }
 
-    const venueLine = show.venue.trim().toUpperCase();
+    const venueLine = venueName(show).toUpperCase();
     if (venueLine) {
       const px = w.fit(venueLine, heavy, 0, f.sw * 0.8, f.sw * 0.09, f.sw * 0.045);
       cursor -= px * w.lines(venueLine, heavy, px);
@@ -134,7 +142,7 @@ export const houseTemplate: Template = {
       cursor -= f.gap * 0.2;
     }
     const city = cityText(show);
-    const date = [formatShowDate(show.date, ctx.locale, 'plain'), city].filter(Boolean).join(city ? ' · ' : '');
+    const date = [formatShowDate(show.date, ctx.locale, 'plain', show.dateStyle), city].filter(Boolean).join(city ? ' · ' : '');
     if (date) {
       const px = w.fit(date, heavy, 0, f.sw * 0.8, f.sw * 0.09, f.sw * 0.04);
       cursor -= px;

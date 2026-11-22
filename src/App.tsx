@@ -45,7 +45,7 @@ function useShortcuts() {
       const el = s.doc.elements.find((x) => x.id === id);
       if (!el) return;
 
-      if (k === 'delete' || k === 'backspace') return e.preventDefault(), s.removeElement(id);
+      if (k === 'delete' || k === 'backspace') return e.preventDefault(), s.selectedIds.length > 1 ? s.removeSelected() : s.removeElement(id);
       if (ctrl && k === 'd') return e.preventDefault(), s.duplicateElement(id);
       if (ctrl && e.key === ']') return e.preventDefault(), s.moveElement(id, e.shiftKey ? 'top' : 1);
       if (ctrl && e.key === '[') return e.preventDefault(), s.moveElement(id, e.shiftKey ? 'bottom' : -1);
@@ -62,11 +62,14 @@ function useShortcuts() {
         arrowdown: [0, 1],
       };
       const d = arrows[k];
-      if (d && !el.locked) {
+      if (d) {
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
         const { width, height } = s.doc.artboard;
-        s.updateElement(id, { x: el.x + (d[0] * step) / width, y: el.y + (d[1] * step) / height }, `${id}:nudge`);
+        // Every selected (unlocked) layer moves together.
+        const moving = s.doc.elements.filter((x) => (s.selectedIds.length ? s.selectedIds : [id]).includes(x.id) && !x.locked);
+        if (moving.length === 1) s.updateElement(moving[0].id, { x: moving[0].x + (d[0] * step) / width, y: moving[0].y + (d[1] * step) / height }, `${moving[0].id}:nudge`);
+        else if (moving.length) s.moveMany(moving.map((x) => ({ id: x.id, x: x.x + (d[0] * step) / width, y: x.y + (d[1] * step) / height })));
       }
     };
     window.addEventListener('keydown', onKey);

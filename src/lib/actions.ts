@@ -8,7 +8,7 @@ import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetId
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
 import { autoVariations, avoidCoveredFaces, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
-import { applyShowToDoc, headlineOf } from '../model/showLayout';
+import { applyShowToDoc, headlineOf, localeFor } from '../model/showLayout';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
@@ -57,7 +57,8 @@ async function buildEnv(): Promise<BuildEnv> {
   // Make sure every family the generator may use is loaded before measuring text.
   await Promise.all(fontPairs.flatMap((p) => [ensureFamily(p.display.family), ensureFamily(p.meta.family), ...(p.note ? [ensureFamily(p.note.family)] : [])]));
   await document.fonts.ready;
-  return { presetId: useProject.getState().presetId, fontPairs, measure: measureText, locale: navigator.language };
+  const { presetId, show } = useProject.getState();
+  return { presetId, fontPairs, measure: measureText, locale: localeFor(show, navigator.language) };
 }
 
 const newVariant = (recipe: Recipe | null, doc: FlyerDoc): Variant => ({
@@ -216,7 +217,7 @@ async function ensureSubjects() {
   useProject.setState({ assets: next });
 }
 
-async function ensureMirrors() {
+async function ensureMirrors(minAspect = 0) {
   const { show, assets } = useProject.getState();
   const next = { ...assets };
   let changed = false;
@@ -237,7 +238,7 @@ async function ensureMirrors() {
   };
   const ids = [...show.photoIds];
   const ab = artboardFromPreset(useProject.getState().presetId);
-  const tallest = ab.height / ab.width;
+  const tallest = Math.max(ab.height / ab.width, show.batch?.portrait916 ? 1920 / 1080 : 0, minAspect);
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (ids.length) await one(ids.shift()!);
   }));
@@ -386,12 +387,15 @@ export const actions = {
   },
 
   /** A variation of one flyer: same layout + photo, some style choices changed (logo, treatment). Inserted next to it. */
-  deriveVariant: (id: string, patch: Partial<Style>) =>
+  deriveVariant: (id: string, patch: Partial<Style>, format?: Recipe['format']) =>
     run('Variation', async () => {
       const src = useProject.getState().variants.find((v) => v.id === id);
       if (!src?.recipe) return;
       busy('Making variation…');
-      await addGenerated([deriveRecipe(src.recipe, patch)], id);
+      await ensureMirrors(format === 'portrait-9x16' ? 1920 / 1080 : 0);
+      const recipe = deriveRecipe(src.recipe, patch);
+      if (format) recipe.format = format;
+      await addGenerated([recipe], id);
     }),
 
   toggleStar: (id: string) => {
@@ -420,6 +424,7 @@ export const actions = {
     syncEditor();
     const v = useProject.getState().variants.find((x) => x.id === id);
     if (!v) return;
+    useUi.setState({ editingTextId: null, guides: { xs: [], ys: [] }, view: { zoom: 1, panX: 0, panY: 0 } });
     useDoc.getState().loadDoc({ ...v.doc, assets: useProject.getState().assets }, null);
     useProject.setState({ view: 'editor', editingId: id });
   },
@@ -551,7 +556,7 @@ export const actions = {
       if (!dir) return;
       for (const [i, v] of list.entries()) {
         busy(`Exporting ${i + 1}/${list.length}…`);
-        await backend.writeExport(await renderPng(v.doc), `${exportBase(v.doc)}-${String(i + 1).padStart(2, '0')}-${v.recipe?.templateId ?? 'custom'}.png`);
+        await backend.writeExport(await renderPng(v.doc), `${exportBase(v.doc)}-${String(i + 1).padStart(2, '0')}-${v.recipe?.templateId ?? 'custom'}${v.doc.artboard.presetId === 'portrait-9x16' ? '-9x16' : ''}.png`);
       }
       const soft = list.filter((v) => (photoResolution(v.doc)?.scale ?? 1) < LOW_RES).length;
       notify(`Exported ${list.length} flyer${list.length > 1 ? 's' : ''} to ${dir}${soft ? ` · ⚠ ${soft} with a low-res photo (soft when printed)` : ''}`);

@@ -11,7 +11,7 @@
  *   NODRIZA ESTUDIO             (bold, stretched)
  *   address · tickets · logos
  */
-import { addressText, cityText, formatShowDate, headlineOf, ticketsText, timeText } from '../showLayout';
+import { addressText, cityText, formatShowDate, headlineOf, ticketsText, timeText, venueName } from '../showLayout';
 import type { FlyerElement } from '../types';
 import { bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
@@ -64,14 +64,14 @@ export const lineupTemplate: Template = {
       bottom.push(w.text('tickets', 'meta', 'Tickets', small, meta, px, cursor, { align: 'center', letterSpacing: 0.08 }));
       cursor -= f.gap;
     }
-    const venue = [show.venue.trim(), show.address.trim() ? '' : cityText(show)].filter(Boolean).join(' · ').toUpperCase();
+    const venue = [venueName(show), show.address.trim() ? '' : cityText(show)].filter(Boolean).join(' · ').toUpperCase();
     if (venue) {
       const s = fitStretch(w, venue, heavy, f.sw * 0.07, f.sw);
       cursor -= s.px;
       bottom.push(w.text('venue', 'meta', 'Venue', venue, heavy, s.px, cursor, { align: 'center', stretch: s.stretch, fill: style.accent }));
       cursor -= f.gap * 0.4;
     }
-    const date = [formatShowDate(show.date, ctx.locale, 'plain'), timeText(show, copy)].filter(Boolean).join(' · ');
+    const date = [formatShowDate(show.date, ctx.locale, 'plain', show.dateStyle), timeText(show, copy)].filter(Boolean).join(' · ');
     if (date) {
       const s = fitStretch(w, date, heavy, f.sw * 0.07, f.sw);
       cursor -= s.px;

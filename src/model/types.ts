@@ -32,6 +32,8 @@ export type Binding =
   | 'ageLimit'
   | 'headliner'
   | 'headlinerOrigin'
+  | 'releaseNote'
+  | 'extras'
   | 'supportLabel'
   | 'support'
   | 'date'
@@ -187,6 +189,8 @@ export interface Asset {
 
 /** Automatic clean-up applied to an imported image (image-cleanup-plan.md M1). */
 export interface CleanEdits {
+  fills?: { box: Crop; method: 'twin' | 'patch'; twinId?: string }[];
+  gradientKey?: boolean;
   /** Flat strips cut off the edges (page background, letterbox bars). */
   crop?: Crop;
   /** Instagram grid hover darkening undone. */
@@ -213,6 +217,20 @@ export interface BatchOptions {
   noBand: boolean;
   /** Every poster (colour and B&W) also with film grain (user, 2026-11-22: option C). */
   grain?: boolean;
+  portrait916?: boolean;
+}
+
+/** Language for printed flyer copy and date order. Missing or `auto` follows the system language. */
+export type FlyerLanguage = 'auto' | 'es-MX' | 'en-US';
+
+export interface DateStyle {
+  preset: 'template' | 'dots' | 'plain' | 'long' | 'numeric';
+  weekday?: boolean;
+  year?: boolean;
+  month?: 'short' | 'long';
+  separator?: string;
+  ordinals?: boolean;
+  case?: 'upper' | 'title';
 }
 
 export interface ShowInfo {
@@ -223,14 +241,17 @@ export interface ShowInfo {
   doorsTime: string; // HH:MM (24h), '' if unset
   showTime: string;
   ageLimit: string;
+  extras?: string;
   // Venue
   venue: string;
+  room?: string;
   address: string;
   city: string;
   state: string;
   // Lineup
   headliner: string;
   headlinerOrigin: string;
+  releaseNote?: string;
   /** Asset id of the main band's logo; when set, flyers can show it instead of the typed name. */
   bandLogoId: string | null;
   supportLabel: string;
@@ -239,6 +260,10 @@ export interface ShowInfo {
   tickets: string;
   pricePresale: string;
   priceDoor: string;
+  freeWithRsvp?: boolean;
+  /** Overrides the system language for printed words and date order; independent of info density. */
+  language?: FlyerLanguage;
+  dateStyle?: DateStyle;
   // Images (asset ids)
   photoIds: string[]; // pool of main-band photos; the generator picks from these
   logoIds: string[];
@@ -305,6 +330,7 @@ export interface Style {
 }
 
 export interface Recipe {
+  format?: 'ig-3x4' | 'portrait-9x16';
   templateId: string;
   photoId: string;
   seed: number;

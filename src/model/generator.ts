@@ -59,7 +59,7 @@ export interface PlanInput {
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : ''].join('|');
+  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : ''].join('|');
 
 /** No band name (logo or text) when the style hides it and the event name already carries it. */
 export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
@@ -78,10 +78,13 @@ export function showForDensity(show: ShowInfo, density: Style['density'] | undef
     ageLimit: '',
     address: '',
     headlinerOrigin: '',
+    releaseNote: '',
+    extras: '',
     supportLabel: '',
     tickets: '',
     pricePresale: '',
     priceDoor: '',
+    freeWithRsvp: false,
     logoIds: [],
   };
 }
@@ -178,7 +181,7 @@ export function planRecipes(input: PlanInput): Recipe[] {
   // Per template: weight of every photo for that template's frame shape.
   const weights = new Map(
     templates.map((t) => {
-      const ws = pool.map((p) => photoWeight(p, pool, t.photoAspect));
+      const ws = pool.map((p) => photoWeight(p, pool, t.photoAspect, t.id));
       const best = Math.max(0, ...ws);
       return [t.id, ws.map((w) => (pool.length >= 6 && w < best * WEAK_PHOTO ? 0 : w))];
     }),
@@ -290,7 +293,7 @@ export const batchOptions = (show: ShowInfo): BatchOptions => ({ ...DEFAULT_BATC
  */
 export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPairs: FontPair[], seed: number): Recipe[] {
   const o = batchOptions(show);
-  return planRecipes({
+  const recipes = planRecipes({
     show,
     assets,
     fontPairs,
@@ -303,6 +306,7 @@ export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPa
     alsoDarkTwin: o.dark,
     alsoGrainPosters: o.grain !== false,
   });
+  return o.portrait916 ? recipes.flatMap((r) => [r, { ...r, format: 'portrait-9x16' as const }]) : recipes;
 }
 
 /** Layouts on a plain background that get a dark-palette twin when their background is light. */
@@ -357,7 +361,7 @@ export function avoidCoveredFaces(recipes: Recipe[], input: Pick<PlanInput, 'sho
 /** Builds the flyer a recipe describes. */
 export function buildFlyer(recipe: Recipe, show: ShowInfo, assets: Record<string, Asset>, env: BuildEnv): FlyerDoc {
   const template = getTemplate(recipe.templateId) ?? TEMPLATES[0];
-  const artboard = artboardFromPreset(env.presetId);
+  const artboard = artboardFromPreset(recipe.format ?? env.presetId);
   const fonts = findPair(env.fontPairs, recipe.style.fontPairId);
   const style = monoStyle(recipe.style);
   const result = template.build({

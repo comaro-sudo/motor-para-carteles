@@ -87,4 +87,23 @@ describe('making the companion only when it can be used', () => {
     expect(mirrorUseful(square([{ x: 0.45, y: 0.3, w: 0.1, h: 0.1 }]), POSTER)).toBe(false); // one face in the middle fits
     expect(mirrorUseful(makeAsset({ width: 1080, height: 1440, analysis: { faces: FOUR } as Asset['analysis'] }), POSTER)).toBe(false); // already tall
   });
+
+  it('filters wall-poster faces outside the subject mask to prevent unnecessary mirror', async () => {
+    const { memberFaces, mirrorUseful } = await import('../mirror');
+    const drummer = { x: 0.45, y: 0.4, w: 0.15, h: 0.15 };
+    const posterFace = { x: 0.05, y: 0.1, w: 0.08, h: 0.08 };
+    // Subject mask covering only the drummer in the center (x: 0.35 to 0.65)
+    const subject = Array.from({ length: 24 * 32 }, (_, i) => {
+      const x = (i % 24) / 24;
+      return x >= 0.35 && x <= 0.65 ? 1 : 0;
+    });
+    const asset = makeAsset({
+      width: 1440,
+      height: 1440,
+      analysis: { faces: [drummer, posterFace], subject } as Asset['analysis'],
+    });
+    expect(memberFaces([drummer, posterFace], asset)).toEqual([drummer]);
+    // With only drummer face in the center, mirrorUseful is false!
+    expect(mirrorUseful(asset, POSTER)).toBe(false);
+  });
 });

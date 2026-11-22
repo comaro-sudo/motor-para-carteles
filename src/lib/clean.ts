@@ -11,9 +11,22 @@
 import { borderColour, duplicates, flatEdgeCrop, hoverOverlay, keyFlatBackground, undarken } from '../model/imaging/clean';
 import type { Asset, CleanEdits, Crop } from '../model/types';
 import { getBlob, importImageFile } from './assets';
+import { detectScreenshotUi, detectTags } from '../model/imaging/repair';
 
 /** Detection runs on a copy at most this wide/tall (fast; enough for strips and the hover overlay). */
 const PROBE = 900;
+
+export async function suggestRepairRegions(asset: Asset): Promise<Crop[]> {
+  const blob = getBlob(asset.id);
+  if (!blob) return [];
+  return detectTags((await pixelsOf(blob, 240)).image);
+}
+
+export async function suggestScreenshotRegions(asset: Asset): Promise<Crop[]> {
+  const blob = getBlob(asset.id);
+  if (!blob) return [];
+  return detectScreenshotUi((await pixelsOf(blob, 240)).image)?.boxes ?? [];
+}
 
 async function pixelsOf(blob: Blob, maxSide = Infinity) {
   const bmp = await createImageBitmap(blob);
@@ -127,8 +140,41 @@ export function describeEdits(e: CleanEdits | undefined): string {
     e.key ? 'background made transparent' : '',
     e.crop && !e.key ? 'flat strip cut off the edge' : '',
     e.undarken ? 'Instagram hover darkening undone' : '',
-    e.overlays?.length ? 'app icons still in the middle (fill-in comes later)' : '',
+    e.overlays?.length ? 'app icons marked for repair' : '',
+    e.fills?.length ? `${e.fills.length} repaired region(s)` : '',
+    e.gradientKey ? 'gradient background removed' : '',
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** Manual M2 repair, always a derived asset; the caller previews before applying. */
+export async function repairImage(original: Asset, boxes: Crop[], mode: 'patch' | 'twin' | 'gradient', donor?: Asset): Promise<Asset> {
+  const blob = getBlob(original.id);
+  if (!blob) throw new Error('The original image is missing.');
+  const target = await pixelsOf(blob, mode === 'patch' ? 900 : Infinity);
+  const sourceBlob = donor && getBlob(donor.id);
+  const source = sourceBlob ? await pixelsOf(sourceBlob) : undefined;
+  const worker = new Worker(new URL('./repairWorker.ts', import.meta.url), { type: 'module' });
+  try {
+    const image = await new Promise<ImageData>((resolve, reject) => {
+      worker.onmessage = (e) => e.data.error ? reject(new Error(e.data.error)) : resolve(new ImageData(new Uint8ClampedArray(e.data.image.data), e.data.image.width, e.data.image.height));
+      worker.onerror = (e) => reject(new Error(e.message));
+      worker.postMessage({ image: target.image, donor: source?.image, boxes, mode });
+    });
+    target.ctx.putImageData(image, 0, 0);
+    // Keep the original pixels outside repaired regions, even when patch search uses a smaller copy.
+    const full = mode === 'patch' ? await pixelsOf(blob) : target;
+    if (full !== target) for (const box of boxes) {
+      full.ctx.drawImage(target.canvas, box.x * target.canvas.width, box.y * target.canvas.height, box.w * target.canvas.width, box.h * target.canvas.height, box.x * full.canvas.width, box.y * full.canvas.height, box.w * full.canvas.width, box.h * full.canvas.height);
+    }
+    const result = await derived(original, full.canvas, {
+      ...original.edits,
+      ...(mode === 'gradient' ? { gradientKey: true } : { fills: [...(original.edits?.fills ?? []), ...boxes.map((box) => ({ box, method: mode, ...(donor ? { twinId: donor.id } : {}) }))], overlays: (original.edits?.overlays ?? []).filter((b) => !boxes.some((r) => r.x <= b.x + 1e-6 && r.y <= b.y + 1e-6 && r.x + r.w >= b.x + b.w - 1e-6 && r.y + r.h >= b.y + b.h - 1e-6)) }),
+    }, true);
+    if (original.analysis?.facesManual && result.analysis) {
+      result.analysis = { ...result.analysis, facesManual: true, faces: original.analysis.faces };
+    }
+    return result;
+  } finally { worker.terminate(); }
 }

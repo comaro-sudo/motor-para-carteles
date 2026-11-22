@@ -60,6 +60,20 @@ describe('photo ranking', () => {
     expect(photoWeight(tiny, [big, tiny], 1.33)).toBeLessThan(photoWeight(big, [big, tiny], 1.33) * 0.6);
   });
 
+  it('penalizes photos with high background clutter', () => {
+    const clean = photo('clean', 0.02, 900, 1200);
+    const cluttered = photo('cluttered', 0.02, 900, 1200);
+    // Add subject mask (centered subject) and high background contrast grid to cluttered photo
+    cluttered.analysis = {
+      ...cluttered.analysis!,
+      subject: Array.from({ length: 24 * 32 }, (_, i) => (i % 24 > 6 && i % 24 < 18 ? 1 : 0)),
+      grid: Array.from({ length: GRID_W * GRID_H }, (_, i) => (i % 2 === 0 ? 0 : 1)),
+    };
+    expect(photoWeight(cluttered, [clean, cluttered], 1.33)).toBeLessThan(photoWeight(clean, [clean, cluttered], 1.33));
+    // Lineup penalizes clutter even more
+    expect(photoWeight(cluttered, [clean, cluttered], 0.6, 'lineup')).toBeLessThan(photoWeight(cluttered, [clean, cluttered], 1.33));
+  });
+
   it('very sharp (cluttered) photos get no bonus over merely sharp ones', () => {
     const a = photo('a', 0.015, 900, 1200); // above a third of the sharpest = "sharp enough"
     const b = photo('b', 0.04, 900, 1200);

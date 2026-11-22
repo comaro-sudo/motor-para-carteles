@@ -24,6 +24,28 @@ const binds = (d: FlyerDoc) => d.elements.map((e) => e.bind);
 const textOf = (d: FlyerDoc, bind: string) => (d.elements.find((e) => e.bind === bind) as TextElement | undefined)?.text;
 
 describe('planRecipes', () => {
+  it('9:16 is opt-in, doubles the first batch and keeps every look/seed', async () => {
+    const { firstBatch } = await import('../generator');
+    const { textBox, blockOverlaps } = await import('../faceLayout');
+    const { info, assets } = fixture(fullInfo());
+    const base = firstBatch(info, assets, pairs, 42);
+    const both = firstBatch({ ...info, batch: { twins: true, dark: true, noBand: true, portrait916: true } }, assets, pairs, 42);
+    expect(both).toHaveLength(base.length * 2);
+    expect(both.filter((r) => !r.format)).toEqual(base);
+    for (const r of both.filter((r) => r.format)) {
+      const doc = buildFlyer(r, info, assets, env());
+      expect([doc.artboard.width, doc.artboard.height]).toEqual([1080, 1920]);
+      for (const el of doc.elements.filter((e) => e.type === 'text')) {
+        expect(el.x * 1080).toBeGreaterThanOrEqual(53);
+        expect((el.x + el.w) * 1080).toBeLessThanOrEqual(951);
+        expect(el.y * 1920).toBeGreaterThanOrEqual(239);
+        expect(el.y * 1920).toBeLessThan(1480);
+        const box = textBox(el as TextElement, 1080, 1920, measure);
+        expect(box.y + box.h).toBeLessThanOrEqual(1481);
+      }
+      expect(blockOverlaps(doc, measure)).toHaveLength(0);
+    }
+  });
   it('is deterministic for a seed', () => {
     const { assets, info } = fixture();
     const a = planRecipes({ show: info, assets, fontPairs: pairs, count: 12, seed: 42, existing: [] });
@@ -94,11 +116,16 @@ describe('buildFlyer', () => {
     }
   });
 
-  it('showForDensity keeps band, date, venue and city', () => {
-    const { info } = fixture({ ...fullInfo() });
+  it('showForDensity keeps band, date, venue, room and city', () => {
+    const { info } = fixture({ ...fullInfo(), room: 'Side Room', releaseNote: 'New Album', extras: 'VIP', freeWithRsvp: true });
     const m = showForDensity(info, 'minimal');
     expect(m.headliner).toBe(info.headliner);
+    expect(m.venue).toBe(info.venue);
+    expect(m.room).toBe('Side Room');
     expect(m.city).toBe('Monterrey');
+    expect(m.releaseNote).toBe('');
+    expect(m.extras).toBe('');
+    expect(m.freeWithRsvp).toBe(false);
     expect(m.tickets).toBe('');
     expect(m.address).toBe('');
   });
@@ -380,6 +407,21 @@ describe('poster: text colour per text box', () => {
     expect(head.fill).toBe('#ffffff');
     expect(head.shadow).toBe(true);
     expect(head.stroke).toBe('#000000');
+  });
+
+  it('empty space text placement: prefers calm bottom region when top is busy', () => {
+    const { assets, info, photos } = fixture();
+    const p = photos[0];
+    // Grid 12 × 16: top 6 rows busy alternating black and white, bottom 10 rows calm solid dark
+    const grid = Array.from({ length: 16 * 12 }, (_, i) => {
+      const y = Math.floor(i / 12);
+      return y < 6 ? (i % 2 === 0 ? 0.05 : 0.95) : 0.1;
+    });
+    const photo = { ...p, aspect: 1440 / 1080, analysis: { ...p.analysis!, faces: [], grid } };
+    const d = buildFlyer({ templateId: 'poster', photoId: p.id, seed: 1, style: style({ treatment: 'color' }) }, info, { ...assets, [p.id]: photo }, env());
+    const head = d.elements.find((e): e is TextElement => e.type === 'text' && e.bind === 'headliner')!;
+    // Headline placed at bottom (y > 0.4) because top is busy
+    expect(head.y).toBeGreaterThan(0.4);
   });
 });
 

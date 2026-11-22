@@ -14,6 +14,7 @@ export type Look = Treatment | 'dark';
 export type BandShown = 'logo' | 'text' | 'none';
 
 export interface GalleryFacets {
+  format: string;
   photo: string; // asset id or 'all'
   finish: Finish | 'all';
   layout: string; // template id or 'all'
@@ -25,7 +26,7 @@ export interface GalleryFacets {
   group: 'none' | 'photo' | 'layout';
 }
 
-export const DEFAULT_FACETS: GalleryFacets = { finish: 'all', photo: 'all', layout: 'all', look: 'all', band: 'all', collapseTwins: false, sort: 'batch', group: 'none' };
+export const DEFAULT_FACETS: GalleryFacets = { format: 'all', finish: 'all', photo: 'all', layout: 'all', look: 'all', band: 'all', collapseTwins: false, sort: 'batch', group: 'none' };
 
 export const lookOf = (v: Variant): Look | undefined => (v.recipe ? (v.recipe.style.darkTwin ? 'dark' : v.recipe.style.treatment) : undefined);
 export const bandOf = (v: Variant): BandShown | undefined =>
@@ -39,6 +40,7 @@ export function twinKey(v: Variant): string {
 
 export function matchesFacets(v: Variant, f: GalleryFacets): boolean {
   const r = v.recipe;
+  if (f.format && f.format !== 'all' && v.doc.artboard.presetId !== f.format) return false;
   if (f.photo !== 'all' && r?.photoId !== f.photo) return false;
   if (f.layout !== 'all' && r?.templateId !== f.layout) return false;
   if (f.look !== 'all' && lookOf(v) !== f.look) return false;

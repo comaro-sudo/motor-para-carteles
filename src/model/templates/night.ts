@@ -11,7 +11,7 @@
  *   tickets · logos
  * on a deep solid colour with a bright accent.
  */
-import { cityText, formatShowDate, supportActs, ticketsText, timeText } from '../showLayout';
+import { cityText, formatShowDate, supportActs, ticketsText, timeText, venueName } from '../showLayout';
 import type { FlyerElement } from '../types';
 import { balanceLines, bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
@@ -75,14 +75,14 @@ export const nightTemplate: Template = {
       bottom.push(w.text('tickets', 'meta', 'Tickets', tickets, meta, px, cursor, { ...center, letterSpacing: 0.08 }));
       cursor -= f.gap;
     }
-    const venue = [show.venue.trim(), cityText(show)].filter(Boolean).join(' · ').toUpperCase();
+    const venue = [venueName(show), cityText(show)].filter(Boolean).join(' · ').toUpperCase();
     if (venue) {
       const px = w.fit(venue, heavy, 0.04, f.sw * 0.9, f.sw * 0.045, f.sw * 0.025);
       cursor -= px * w.lines(venue, heavy, px, 0.04);
       bottom.push(w.text('venue', 'meta', 'Venue', venue, heavy, px, cursor, { ...center, letterSpacing: 0.04 }));
       cursor -= f.gap * 0.5;
     }
-    const date = [formatShowDate(show.date, ctx.locale, 'long'), timeText(show, copy)].filter(Boolean).join(' · ');
+    const date = [formatShowDate(show.date, ctx.locale, 'long', show.dateStyle), timeText(show, copy)].filter(Boolean).join(' · ');
     if (date) {
       const px = w.fit(date, heavy, 0.04, f.sw * 0.9, f.sw * 0.05, f.sw * 0.025);
       cursor -= px;

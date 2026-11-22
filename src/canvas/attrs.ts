@@ -4,7 +4,7 @@
  */
 import Konva from 'konva';
 import { hexToRgb } from '../model/color';
-import { grain, GRAIN_CELL, GRAIN_STRENGTH } from '../model/effects/grit';
+import { folds, grain, GRAIN_CELL, GRAIN_STRENGTH, paper } from '../model/effects/grit';
 import type { Artboard, ImageElement, TextElement } from '../model/types';
 
 export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
@@ -186,14 +186,23 @@ export function Outline(this: Konva.Node, imageData: ImageData) {
 }
 
 /**
- * Grit finish (grit-effects-plan.md): grain, sized in artboard px (node px), converted to the cache's
- * pixels so thumbnails and exports show the same pattern. Removed finishes (halftone, dither) draw clean.
+ * Grit finish (grit-effects-plan.md): grain, folds, or paper+folds, sized in artboard px (node px), converted to the cache's
+ * pixels so thumbnails and exports show the same pattern.
  */
 export function Grit(this: Konva.Node, imageData: ImageData) {
-  if (this.getAttr('finishKind') !== 'grain') return;
+  const kind = this.getAttr('finishKind');
+  if (!kind || kind === 'clean') return;
   const pad = this.getAttr('outlinePad') ?? 0;
   const scale = imageData.width / (this.width() + 2 * pad);
-  grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, this.getAttr('finishSeed') ?? 0);
+  const seed = this.getAttr('finishSeed') ?? 0;
+  if (kind === 'grain') {
+    grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, seed);
+  } else if (kind === 'folds') {
+    folds(imageData, seed);
+  } else if (kind === 'paper_folds') {
+    paper(imageData, seed);
+    folds(imageData, seed);
+  }
 }
 
 export function imageFilters(el: ImageElement) {

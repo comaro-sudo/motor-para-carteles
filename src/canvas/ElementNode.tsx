@@ -5,6 +5,8 @@ import { getImage, useAssetUrls } from '../lib/assets';
 import { ensureFamily, useFonts } from '../lib/fonts';
 import type { Artboard, FlyerElement, ImageElement, TextElement } from '../model/types';
 import { useDoc } from '../store/docStore';
+import { useUi } from '../store/uiStore';
+import { snap, snapTargets } from '../model/snap';
 import { imageAttrs, isFiltered, outlinePad, textAttrs } from './attrs';
 
 type KEvt = Konva.KonvaEventObject<Event>;
@@ -37,10 +39,45 @@ function useHandlers(el: FlyerElement, ab: Artboard) {
   const updateElement = useDoc((s) => s.updateElement);
   return {
     draggable: !el.locked,
-    onMouseDown: () => select(el.id),
+    onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => {
+      const { selectedIds } = useDoc.getState();
+      // Shift-click adds/removes; a click on a layer that is already part of a multi-selection keeps it (to drag them all).
+      if (e.evt.shiftKey) select(el.id, true);
+      else if (!(selectedIds.length > 1 && selectedIds.includes(el.id))) select(el.id);
+    },
     onTap: () => select(el.id),
-    onDragEnd: (e: KEvt) => {
+    onDragMove: (e: KEvt) => {
       const n = e.target;
+      const { selectedIds, doc } = useDoc.getState();
+      // Snapping only for a single layer (Alt turns it off).
+      if (selectedIds.length > 1 || (e.evt as MouseEvent).altKey) return useUi.getState().setGuides({ xs: [], ys: [] });
+      const parent = n.getParent()!;
+      const r = n.getClientRect({ relativeTo: parent as unknown as Konva.Container });
+      const others = parent
+        .find('.element')
+        .filter((o) => o !== n && o.visible())
+        .map((o) => o.getClientRect({ relativeTo: parent as unknown as Konva.Container }))
+        // A full-bleed photo would make every edge "snap"; skip layers covering most of the artboard.
+        .filter((o) => o.width * o.height < doc.artboard.width * doc.artboard.height * 0.6)
+        .map((o) => ({ x: o.x, y: o.y, w: o.width, h: o.height }));
+      const scale = n.getAbsoluteScale().x / (n.scaleX() || 1);
+      const s = snap({ x: r.x, y: r.y, w: r.width, h: r.height }, snapTargets(doc.artboard, others), 6 / (scale || 1));
+      if (s.dx || s.dy) n.position({ x: n.x() + s.dx, y: n.y() + s.dy });
+      useUi.getState().setGuides({ xs: s.guidesX, ys: s.guidesY });
+    },
+    onDragEnd: (e: KEvt) => {
+      useUi.getState().setGuides({ xs: [], ys: [] });
+      const n = e.target;
+      const { selectedIds, moveMany } = useDoc.getState();
+      if (selectedIds.length > 1 && selectedIds.includes(el.id)) {
+        // The transformer moved the other selected layers along: save every position in one undo step.
+        const layer = n.getLayer()!;
+        const moves = selectedIds.flatMap((id) => {
+          const node = layer.findOne(`#${id}`);
+          return node ? [{ id, x: node.x() / ab.width, y: node.y() / ab.height }] : [];
+        });
+        return moveMany(moves);
+      }
       updateElement(el.id, { x: n.x() / ab.width, y: n.y() / ab.height });
     },
   };
@@ -63,7 +100,10 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
       {...textAttrs(el, ab)}
       {...handlers}
       name="element"
+      onDblClick={() => { if (!el.locked) useUi.getState().setEditingTextId(el.id); }}
+      onDblTap={() => { if (!el.locked) useUi.getState().setEditingTextId(el.id); }}
       onTransform={(e: KEvt) => {
+        if (useDoc.getState().selectedIds.length > 1) return;
         // Side handles: change wrap width instead of stretching glyphs further.
         const n = e.target as Konva.Text;
         if (Math.abs(n.scaleY() - 1) < 1e-6) {
@@ -71,6 +111,7 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
         }
       }}
       onTransformEnd={(e: KEvt) => {
+        if (useDoc.getState().selectedIds.length > 1) return;
         const n = e.target as Konva.Text;
         const sx = n.scaleX() / stretch;
         const sy = n.scaleY();
@@ -112,6 +153,7 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
       {...handlers}
       name="element"
       onTransformEnd={(e: KEvt) => {
+        if (useDoc.getState().selectedIds.length > 1) return;
         const n = e.target as Konva.Image;
         const s = n.scaleX();
         n.scaleX(1);

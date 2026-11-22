@@ -53,6 +53,12 @@ export const norm = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** A saved venue matching its display name or one of its aliases. */
+export const findVenue = (value: string): Venue | undefined => {
+  const venue = norm(value);
+  return VENUES.find((v) => v.aliases.some((alias) => venue === alias || venue.startsWith(`${alias} `) || venue.endsWith(` ${alias}`)));
+};
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** A date found in a line, as YYYY-MM-DD; without a year, the next such date on/after `today`. */
@@ -157,7 +163,7 @@ export function parseEventInfo(text: string, today = new Date()): ParsedShow {
       if (after) for (const part of after.split(',')) { const a = act(part); if (a) support.push(a); }
       continue;
     }
-    if (inSupport && !MONEY.test(raw) && !parseDate(raw, today)) {
+    if (inSupport && !MONEY.test(raw) && !parseDate(raw, today) && !/\b(free|gratis|cover|doors|puertas|show|vip|album|release)\b/i.test(l)) {
       const a = act(raw);
       if (a) support.push(a);
       continue;
@@ -167,6 +173,13 @@ export function parseEventInfo(text: string, today = new Date()): ParsedShow {
     const date = !out.date ? parseDate(raw, today) : null;
     if (date) {
       out.date = date;
+      continue;
+    }
+    if (/\b(free\s*(w\/|with)\s*rsvp|gratis\s*(c\/|con)\s*rsvp|entrada\s*libre\s*(c\/|con)\s*rsvp)\b/i.test(raw)) {
+      out.freeWithRsvp = true;
+      if (MONEY.test(raw) || /taquilla|door|dos|day of/i.test(raw)) {
+        out.priceDoor = money(raw);
+      }
       continue;
     }
     if (MONEY.test(raw) || /\b(gratis|free|cover)\b/i.test(raw)) {
@@ -180,6 +193,14 @@ export function parseEventInfo(text: string, today = new Date()): ParsedShow {
       else out.priceDoor = money(raw) || raw.toUpperCase();
       continue;
     }
+    if (/\b(presentando(\s+su)?\s+nuevo\s+albu?m|new\s+album|album\s+release|ep\s+release|playing\s+["'].*?["']\s+in\s+full)\b/i.test(l)) {
+      out.releaseNote = raw;
+      continue;
+    }
+    if (/\b(vip(\s+meet\s*&\s*greet)?|meet\s*&\s*greet|costume\s+contest|matinee|giveaways?|concurso\s+de\s+disfraces|trae\s+tu\s+cosplay)\b/i.test(l)) {
+      out.extras = raw;
+      continue;
+    }
     if (/\b(puertas|doors|acceso|inicio|show|music|musica|hora|hrs)\b/i.test(l) || /^\d{1,2}(:\d{2})?\s*(am|pm|hrs)$/i.test(raw)) {
       const parts = raw.split(/\/|\|/);
       for (const p of parts) {
@@ -191,9 +212,15 @@ export function parseEventInfo(text: string, today = new Date()): ParsedShow {
       }
       continue;
     }
-    const venue = VENUES.find((v) => v.aliases.some((a) => l === a || l.startsWith(`${a} `) || l.endsWith(` ${a}`)));
+    const venue = findVenue(raw);
     if (venue && !out.venue) {
       Object.assign(out, { venue: venue.name, address: venue.address, city: venue.city, state: venue.state });
+      const mRoom = /\(([^)]+)\)/.exec(raw);
+      if (mRoom) out.room = mRoom[1].trim();
+      continue;
+    }
+    if (!out.room && /\b(side room|small room|main stage|escenario principal)\b/i.test(l)) {
+      out.room = raw.replace(/[()]/g, '').trim();
       continue;
     }
     leftovers.push(raw);

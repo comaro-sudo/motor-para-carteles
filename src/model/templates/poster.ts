@@ -31,7 +31,7 @@ import {
   ticketsText,
   venueText,
 } from '../showLayout';
-import type { FlyerElement, ImageElement, TextElement } from '../types';
+import { GRID_H, GRID_W, type FlyerElement, type ImageElement, type TextElement } from '../types';
 import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, behindSlices, logoOutlineFor, withSubtleOutline, writer, type BuildCtx, type Template, type TemplateResult } from './common';
 
 const TRACK = 0.12; // em, fine print
@@ -197,6 +197,18 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   if (show.headlinerOrigin.trim() && head.bind === 'headliner' && !o.headAtBottom) {
     const px = f.sw * 0.03;
     top.push(w.text('headlinerOrigin', 'meta', 'Main band origin', show.headlinerOrigin.trim().toUpperCase(), meta, px, y, metaStyle));
+    y += px + f.gap * 0.3;
+  }
+  if (show.releaseNote?.trim() && !o.headAtBottom) {
+    const v = show.releaseNote.trim().toUpperCase();
+    const px = w.fit(v, meta, TRACK, f.sw * 0.8, f.sw * 0.03, f.sw * 0.02);
+    top.push(w.text('releaseNote', 'meta', 'Release note', v, meta, px, y, metaStyle));
+    y += px + f.gap * 0.4;
+  }
+  if (show.releaseNote?.trim() && o.headAtBottom) {
+    const v = show.releaseNote.trim().toUpperCase();
+    const bpx = bw.fit(v, meta, TRACK, bf.sw * 0.8, bf.sw * 0.03, bf.sw * 0.02);
+    upper.push({ h: bpx + f.gap * 0.4, make: (yAt) => bw.text('releaseNote', 'meta', 'Release note', v, meta, bpx, yAt, bottomMeta) });
   }
 
   // --- Bottom block ------------------------------------------------------------
@@ -220,7 +232,7 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
     bottom.push(bw.text('venue', 'meta', 'Venue', venue, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 0.6;
   }
-  const date = formatShowDate(show.date, ctx.locale, 'dots');
+  const date = formatShowDate(show.date, ctx.locale, 'dots', show.dateStyle);
   if (date) {
     const px = bw.fit(date, meta, TRACK, bf.sw * 0.6, bf.sw * 0.06, bf.sw * 0.03);
     cursor -= px;
@@ -312,6 +324,33 @@ function textPerBox(ctx: BuildCtx, p: ImageElement | null, els: FlyerElement[]):
   });
 }
 
+/**
+ * Variance/standard deviation of an area in the photo brightness grid (0 = flat/calm, higher = busy).
+ */
+export function regionCalmness(grid: number[] | undefined, r: { x: number; y: number; w: number; h: number }): number {
+  if (!grid || grid.length !== GRID_W * GRID_H) return 0.5;
+  const x0 = Math.max(0, Math.floor(r.x * GRID_W));
+  const x1 = Math.min(GRID_W, Math.ceil((r.x + r.w) * GRID_W));
+  const y0 = Math.max(0, Math.floor(r.y * GRID_H));
+  const y1 = Math.min(GRID_H, Math.ceil((r.y + r.h) * GRID_H));
+  let sum = 0, count = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      sum += grid[y * GRID_W + x];
+      count++;
+    }
+  }
+  if (count <= 1) return 0;
+  const mean = sum / count;
+  let variance = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      variance += (grid[y * GRID_W + x] - mean) ** 2;
+    }
+  }
+  return Math.sqrt(variance / count);
+}
+
 export const posterTemplate: Template = {
   id: 'poster',
   name: 'Photo poster',
@@ -323,7 +362,17 @@ export const posterTemplate: Template = {
   treatments: { bw: 4, color: 3, duotone: 3 },
 
   build(ctx) {
-    if (!ctx.photo?.analysis?.faces?.length) return layout(ctx, DEFAULT);
+    const grid = ctx.photo?.analysis?.grid;
+    if (!ctx.photo?.analysis?.faces?.length) {
+      if (grid) {
+        const topCalm = regionCalmness(grid, { x: 0, y: 0, w: 1, h: 0.35 });
+        const bottomCalm = regionCalmness(grid, { x: 0, y: 0.65, w: 1, h: 0.35 });
+        if (topCalm > bottomCalm + 0.1) {
+          return layout(ctx, { ...DEFAULT, headAtBottom: true });
+        }
+      }
+      return layout(ctx, DEFAULT);
+    }
     // Faces known: the first layout (least change) that covers no face; else the least covering one.
     const covered = (r: TemplateResult) =>
       coveredFaceArea({ artboard: ctx.artboard, show: ctx.show, assets: ctx.assets, elements: r.elements }, ctx.measure);
@@ -338,8 +387,8 @@ export const posterTemplate: Template = {
       const r = layout(ctx, o);
       const a = covered(r);
       if (a === 0) {
-        if (!hasMask) return r;
-        clear.push({ r, subj: subjectCovered(docOf(r), ctx.measure) });
+        if (!hasMask && !grid) return r;
+        clear.push({ r, subj: hasMask ? subjectCovered(docOf(r), ctx.measure) : 0 });
         if (clear.length >= SUBJECT_CHOICES) break;
         continue;
       }
@@ -349,8 +398,21 @@ export const posterTemplate: Template = {
       }
     }
     if (clear.length) {
-      const least = clear.reduce((p, q) => (q.subj < p.subj ? q : p));
-      return least.subj < clear[0].subj * 0.7 ? least.r : clear[0].r;
+      if (hasMask) {
+        const least = clear.reduce((p, q) => (q.subj < p.subj ? q : p));
+        if (least.subj < clear[0].subj * 0.7) return least.r;
+      }
+      if (grid) {
+        const headlineCalm = (r: TemplateResult) => {
+          const head = r.elements.find((e) => e.bind === 'headliner');
+          if (!head) return 0.5;
+          const h = head.type === 'text' ? head.fontSize : head.aspect ? head.w * head.aspect : 0.1;
+          return regionCalmness(grid, { x: head.x, y: head.y, w: head.w, h });
+        };
+        const calmest = clear.reduce((p, q) => (headlineCalm(q.r) < headlineCalm(p.r) ? q : p));
+        if (headlineCalm(calmest.r) < headlineCalm(clear[0].r) - 0.08) return calmest.r;
+      }
+      return clear[0].r;
     }
     return best ?? layout(ctx, DEFAULT);
   },

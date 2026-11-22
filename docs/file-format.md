@@ -60,7 +60,12 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - `recipe: null` marks a hand-made flyer (from "Skip — blank canvas", or migrated from an old single-flyer file).
 - Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
 - Unused assets (not in the photo pool, logos or any element) are dropped on save.
+- 2026-11-22: `show.room?: string` (room/stage e.g. "Side Room", formatted alongside the venue name), `show.releaseNote?: string` (e.g. album release or special note), `show.extras?: string` (e.g. "+ VIP meet & greet", "costume contest"), `show.freeWithRsvp?: boolean` (formats price as "FREE W/ RSVP" or "ENTRADA LIBRE C/ RSVP", with optional door cover).
 - 2026-11-22: `analysis.facesManual` (face list corrected by hand in the editor).
+- 2026-11-22: `show.dateStyle?: { preset: 'template'|'dots'|'plain'|'long'|'numeric', weekday?, year?, month?: 'short'|'long', separator?, ordinals?, case?: 'upper'|'title' }`. Missing preserves each template's existing style; explicit options are saved per project.
+- 2026-11-22: `show.batch.portrait916` (missing/false = off) adds a 9:16 copy of every first-batch recipe. `recipe.format?: 'ig-3x4'|'portrait-9x16'` overrides the project preset. The 9:16 preset is 1080×1920, with text safe in x=54…950, y=240…1480; exports use `-9x16`.
+- 2026-11-22: manual cleanup adds `edits.fills?: { box: Crop, method: 'patch'|'twin', twinId?: string }[]` or `edits.gradientKey`. Each applied preview is a new PNG asset whose `derivedFrom` links to its source; the full source chain stays saved for Revert. These additive fields require no schema bump.
+- 2026-11-22: `show.language` is optional: `"es-MX"` or `"en-US"` forces printed copy and date order; missing follows the system language.
 - 2026-11-21: `show.findSubject` (Show details option, off by default); `analysis.subject` (24 × 32 subject mask grid, 0–1, from u2netp).
 - 2026-11-21: `style.finish` in recipes; image `finish: { kind, seed }` (seed from the photo id). Since 2026-11-22 only `clean` and `grain`; older `halftone`/`dither` values are drawn clean. `show.batch.grain` (grain versions of posters; missing = on).
 - 2026-11-21: assets may have `derivedFrom` (the original of a cleaned copy; kept in the project for Revert) and `edits` (`{ crop?, undarken?, overlays?, key? }`); `analysis.hash` (dHash, 16 hex digits).
