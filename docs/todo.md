@@ -11,7 +11,7 @@
 5. ~~Low-resolution warning~~: done 2026-11-21.
 6. ~~ARM64 installer + new bundle identifier~~: done 2026-11-21.
 7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
-8. **Image clean-up M1**: screenshot UI removal, transparent logos, duplicates. Plan: `image-cleanup-plan.md` ("Update 2026-11-21").
+8. ~~Image clean-up M1~~: core done 2026-11-21 (`image-cleanup-plan.md` "M1 as built"); the rest moved to M2.
 9. **Grit effects M1**: grain, halftone, dither as a "Finish" variation. Plan: `grit-effects-plan.md`.
 10. **Subject detection** (Phase 4): clutter, wall-poster faces in `_mirrors`, text placement. Plan: `subject-detection-plan.md`.
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
@@ -26,7 +26,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Inspector controls for the new properties: duotone colours, crop/pan inside the frame, text stretch, shadow
 
 **Image clean-up** (plan: `image-cleanup-plan.md`, not built yet; M1 detailed step by step 2026-11-21, including the Punkis story caption)
-- [ ] M1: screenshot UI detection (Instagram layouts) + crop fix; flat-background logo → transparent PNG (edge decontamination, trim); duplicate grouping; photo quality score → generator ranking; badges + before/after + revert
+- [x] M1 core (2026-11-21): edge strips, Instagram grid hover overlay, transparent logos, near-duplicates, badges + Revert. Left for M2: post/story templates, before/after slider, fill-in of the ♥/💬 counts
 - [ ] M2: interior tags/stickers; repair from a duplicate twin; patch inpainting; brush; gradient logo backgrounds
 - [ ] M3: optional AI pack (ONNX inpainting, text detector, segmentation), shared with Phase 4 cutouts
 

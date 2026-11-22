@@ -132,6 +132,8 @@ export interface PhotoAnalysis {
   quality?: PhotoQuality;
   /** Detected faces, fractions of the image, biggest first. Crops aim for these. */
   faces?: Crop[];
+  /** dHash (16 hex digits) for spotting near-duplicate photos. */
+  hash?: string;
 }
 
 export const GRID_W = 12;
@@ -170,6 +172,22 @@ export interface Asset {
   mirrorId?: string;
   /** Set on a `_mirrors` asset: the photo it was made from (it can be rebuilt from it). */
   mirrorOf?: string;
+  /** A cleaned copy (image-cleanup-plan.md): the original asset's id, kept for Revert. */
+  derivedFrom?: string;
+  /** What the clean-up did (shown on the badge). */
+  edits?: CleanEdits;
+}
+
+/** Automatic clean-up applied to an imported image (image-cleanup-plan.md M1). */
+export interface CleanEdits {
+  /** Flat strips cut off the edges (page background, letterbox bars). */
+  crop?: Crop;
+  /** Instagram grid hover darkening undone. */
+  undarken?: boolean;
+  /** Boxes still covered by app UI (e.g. the ♥/💬 counts), for a later fill-in. */
+  overlays?: Crop[];
+  /** Logo background keyed out to transparency (the background colour). */
+  key?: string;
 }
 
 export interface Act {

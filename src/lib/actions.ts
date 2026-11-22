@@ -442,7 +442,7 @@ export const actions = {
       const project = { presetId: p.presetId, show: p.show, assets: p.assets, variants: p.variants };
       let name: string | null;
       if (backend.inTauri) {
-        const used = usedAssetIds(p.show, p.variants.map((v) => v.doc));
+        const used = usedAssetIds(p.show, p.variants.map((v) => v.doc), p.assets);
         const files = Object.values(p.assets)
           .filter((a) => used.has(a.id))
           .map((a) => ({ name: assetFileName(a), blob: () => getBlob(a.id) }));

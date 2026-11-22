@@ -1,6 +1,15 @@
 # Plan: Image Clean-up (photos) and Transparent Logos
 
-**Status: planned, not built** (requested 2026-11-15; plan refreshed 2026-11-21, see the next section). Tasks are mirrored in `todo.md` → "Image clean-up".
+**Status: M1 core built 2026-11-21** (see "M1 as built" below and done.md); M2/M3 planned. Requested 2026-11-15; plan refreshed 2026-11-21. Tasks are mirrored in `todo.md` → "Image clean-up".
+
+## M1 as built (2026-11-21)
+The real screenshots in `reference/flyers/` turned out to be Instagram **profile-grid** captures, so M1 targets what they show instead of the post/story templates of step 2:
+- **Flat strips at the edges** (`flatEdgeCrop`): only screen-made strips (near-pure white page or black letterbox, very even, ending at a sharp edge). Skies, walls and dark floors are never cut (unit-tested with a gradient like the fixtures).
+- **Instagram grid hover overlay** (`hoverOverlay` + `undarken`): the tile is darkened to 70% with white ♥/💬 counts in the middle; nothing else is brighter than ~70%. The darkening is undone exactly; the counts box is stored in `edits.overlays` for the M2 fill-in. Run over the 146 reference screenshots: 14 hover tiles found, all correct; 9 edge strips cut (flyer margins).
+- **Transparent logo** (`borderColour` + `keyFlatBackground`): flat background keyed in Lab; edge pixels get partial alpha relative to the nearby logo colour, then decontaminated; trimmed + 2% padding; PNG. `Tint` uses the real alpha (`key: 'alpha'`). The BRAILLE logo (white on black) is now transparent.
+- **Near-duplicates** (`dHash` with a 1% dead zone + similar shape + brightness-grid correlation ≥ 0.93): the weaker copy (smaller, B&W, softer) is set to "not used" once, with a "dup of #n" badge. Hash alone gave false matches on simple drawings.
+- **Automatic, with Revert** (user decision): cleaned copies are new assets with `derivedFrom` + `edits`; originals stay in the project (saved too) and the "cleaned" badge's ↺ swaps back. Folder import now imports screenshots that can be cleaned and skips the rest.
+- Not done in M1 (moved to M2): post/story layout templates, the screenshot test-set JSON, the before/after slider, the counts fill-in.
 
 ## Update 2026-11-21: what exists now, and the next step in detail
 **Built since this plan was written** (use these; don't redo them):

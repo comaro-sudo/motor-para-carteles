@@ -98,10 +98,12 @@ export function makeImage(asset: Asset, partial: Partial<ImageElement> = {}): Im
 }
 
 /** Asset ids referenced by the show info or by any element. */
-export function usedAssetIds(show: ShowInfo, docs: { elements: FlyerDoc['elements'] }[]): Set<string> {
+export function usedAssetIds(show: ShowInfo, docs: { elements: FlyerDoc['elements'] }[], assets?: Record<string, Asset>): Set<string> {
   const used = new Set<string>([...show.photoIds, ...show.logoIds]);
   if (show.bandLogoId) used.add(show.bandLogoId);
   for (const d of docs) for (const el of d.elements) if (el.type === 'image') used.add(el.assetId);
+  // Originals of cleaned copies stay in the project, so Revert works after reopening.
+  if (assets) for (const id of [...used]) for (let a = assets[id]; a?.derivedFrom && !used.has(a.derivedFrom); a = assets[a.derivedFrom]) used.add(a.derivedFrom);
   return used;
 }
 
@@ -199,7 +201,7 @@ export function serializeProject(
   p: { presetId: string; show: ShowInfo; assets: Record<string, Asset>; variants: Variant[] },
   ref: (a: Asset) => { file?: string; src?: string },
 ): string {
-  const used = usedAssetIds(p.show, p.variants.map((v) => v.doc));
+  const used = usedAssetIds(p.show, p.variants.map((v) => v.doc), p.assets);
   const assets: Record<string, Asset> = {};
   for (const [id, a] of Object.entries(p.assets)) {
     if (!used.has(id)) continue;

@@ -875,3 +875,32 @@ button.link {
   background: rgba(146, 64, 14, 0.85);
   color: #fde68a;
 }
+.thumb .thumb-clean,
+.thumb .thumb-dup {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  font-size: 9px;
+  padding: 0 3px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.thumb .thumb-clean {
+  background: rgba(6, 95, 70, 0.9);
+  color: #a7f3d0;
+}
+.thumb .thumb-clean button {
+  font-size: 10px;
+  padding: 0 3px;
+  line-height: 1.1;
+  border: none;
+  background: rgba(0, 0, 0, 0.4);
+}
+.thumb .thumb-dup {
+  top: auto;
+  bottom: 18px;
+  background: rgba(124, 45, 18, 0.9);
+  color: #fed7aa;
+}

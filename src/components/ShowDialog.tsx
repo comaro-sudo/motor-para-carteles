@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions } from '../lib/actions';
 import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
 import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
+import { cleanLogo, cleanPhoto, describeEdits, dupes } from '../lib/clean';
 import { bandInEventName, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
 import { DEFAULT_BATCH, firstBatch } from '../model/generator';
 import { resolveFontPairs } from '../model/fontPairs';
@@ -18,6 +19,8 @@ const countPairs = resolveFontPairs([]);
 type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds'>;
 
 interface Form extends TextFields {
+  /** Originals of cleaned copies (kept for Revert, and saved with the project). */
+  originals: Asset[];
   batch: BatchOptions;
   unusedPhotoIds: string[];
   support: Act[];
@@ -118,7 +121,25 @@ function DropZone({
 /** Short side below this (px): the photo is fine on Instagram but soft full-page or printed. */
 const SMALL_PHOTO = 900;
 
-function Thumbs({ items, onRemove, contain, unused, onToggleUse }: { items: Asset[]; onRemove: (i: number) => void; contain?: boolean; unused?: string[]; onToggleUse?: (id: string) => void }) {
+function Thumbs({
+  items,
+  onRemove,
+  contain,
+  unused,
+  onToggleUse,
+  onRevert,
+  dupOf,
+}: {
+  items: Asset[];
+  onRemove: (i: number) => void;
+  contain?: boolean;
+  unused?: string[];
+  onToggleUse?: (id: string) => void;
+  /** Cleaned copies: back to the original. */
+  onRevert?: (i: number) => void;
+  /** Near-duplicates: id → the photo number (1-based) it duplicates. */
+  dupOf?: Record<string, number>;
+}) {
   useAssetUrls((s) => s.urls); // re-render when pixels arrive
   return (
     <>
@@ -128,6 +149,21 @@ function Thumbs({ items, onRemove, contain, unused, onToggleUse }: { items: Asse
           {!contain && Math.min(p.width, p.height) < SMALL_PHOTO && (
             <span className="thumb-small" title={`${p.width} × ${p.height} px: fine for Instagram, soft when printed or used full-page`} data-testid="photo-small">
               small
+            </span>
+          )}
+          {p.derivedFrom && (
+            <span className="thumb-clean" title={`Cleaned automatically: ${describeEdits(p.edits)}`} data-testid="photo-cleaned">
+              cleaned
+              {onRevert && (
+                <button type="button" title="Revert to the original" onClick={() => onRevert(i)} data-testid="photo-revert">
+                  ↺
+                </button>
+              )}
+            </span>
+          )}
+          {dupOf?.[p.id] && (
+            <span className="thumb-dup" title={`Near-duplicate of photo ${dupOf[p.id]}: not used for new flyers (click "not used" to use it anyway)`} data-testid="photo-dup">
+              dup of #{dupOf[p.id]}
             </span>
           )}
           {onToggleUse && (
@@ -163,6 +199,7 @@ export function ShowDialog() {
   const [folderNote, setFolderNote] = useState<string | null>(null);
   /** No logo.* file, but one image looks like a logo: asked before it becomes the band logo (P3). */
   const [logoGuess, setLogoGuess] = useState<Asset | null>(null);
+  const dupSeen = useRef(new Set<string>());
   const [folderBusy, setFolderBusy] = useState(false);
 
   // Load the current show info whenever the dialog opens.
@@ -174,6 +211,7 @@ export function ShowDialog() {
       ...textFields,
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
       batch: { ...DEFAULT_BATCH, ...batch },
+      originals: Object.values(assets).filter((a) => Object.values(assets).some((b) => b.derivedFrom === a.id)),
       unusedPhotoIds: unusedPhotoIds ?? [],
       support: support.length ? support : [{ name: '', origin: '' }],
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
@@ -186,7 +224,46 @@ export function ShowDialog() {
 
   if (!mode || !form) return null;
 
+  /** Near-duplicates found for the first time are set to "not used" (once: the user can turn them back on). */
+  function withDupes(f: Form): Form {
+    const fresh = dupes(f.photos).filter((d) => !dupSeen.current.has(d.id));
+    fresh.forEach((d) => dupSeen.current.add(d.id));
+    return fresh.length ? { ...f, unusedPhotoIds: [...new Set([...f.unusedPhotoIds, ...fresh.map((d) => d.id)])] } : f;
+  }
+
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+
+  /** Automatic clean-up of new photos (user: safe fixes apply by themselves, with Revert). */
+  const cleanAll = async (as: Asset[]) => {
+    const photos: Asset[] = [];
+    const originals: Asset[] = [];
+    for (const a of as) {
+      const c = await cleanPhoto(a).catch(() => null);
+      photos.push(c ?? a);
+      if (c) originals.push(a);
+    }
+    return { photos, originals };
+  };
+  const addPhotos = async (as: Asset[]) => {
+    const { photos, originals } = await cleanAll(as);
+    setForm((prev) => prev && withDupes({ ...prev, photos: [...prev.photos, ...photos], originals: [...prev.originals, ...originals] }));
+  };
+  const setBandLogo = async (a: Asset | null) => {
+    const c = a ? await cleanLogo(a).catch(() => null) : null;
+    setForm((prev) => prev && { ...prev, bandLogo: c ?? a, originals: c && a ? [...prev.originals, a] : prev.originals });
+  };
+  const revert = (cleaned: Asset) => {
+    const original = form.originals.find((o) => o.id === cleaned.derivedFrom) ?? useProject.getState().assets[cleaned.derivedFrom!];
+    if (!original) return;
+    setForm((prev) =>
+      prev && {
+        ...prev,
+        photos: prev.photos.map((p) => (p.id === cleaned.id ? original : p)),
+        bandLogo: prev.bandLogo?.id === cleaned.id ? original : prev.bandLogo,
+      },
+    );
+  };
+  const dupOf = Object.fromEntries(dupes(form.photos).map((d) => [d.id, form.photos.findIndex((p) => p.id === d.of) + 1]));
 
   /** One folder → photos, band logo (logo.*) and event info (.txt) pre-filled for the user to check. */
   const fromFolder = async () => {
@@ -195,34 +272,53 @@ export function ShowDialog() {
     setFolderBusy(true);
     try {
       const logoFile = src.images.find((f) => isLogoFileName(f.name));
-      const screenshots = src.images.filter((f) => isScreenshotFileName(f.name));
-      const photoFiles = src.images.filter((f) => f !== logoFile && !screenshots.includes(f) && !isMirrorFileName(f.name));
+      const screenshotFiles = src.images.filter((f) => isScreenshotFileName(f.name));
+      const photoFiles = src.images.filter((f) => f !== logoFile && !screenshotFiles.includes(f) && !isMirrorFileName(f.name));
       const toFile = async (f: (typeof src.images)[number]) => {
         const blob = await f.read();
         return new File([blob], f.name, { type: blob.type });
       };
-      const photos: Asset[] = [];
-      for (const f of photoFiles) photos.push(await importImageFile(await toFile(f)));
-      const bandLogo = logoFile ? await importImageFile(await toFile(logoFile)) : null;
+      const imported: Asset[] = [];
+      for (const f of photoFiles) imported.push(await importImageFile(await toFile(f)));
+      // Screenshots: kept only when the app UI can be cleaned off (else skipped, as before).
+      const screenshots: Asset[] = [];
+      let skippedShots = 0;
+      for (const f of screenshotFiles) {
+        const a = await importImageFile(await toFile(f));
+        const c = await cleanPhoto(a).catch(() => null);
+        if (c) screenshots.push(a);
+        else skippedShots++;
+      }
+      const cleaned = await cleanAll([...imported, ...screenshots]);
+      const photos = cleaned.photos;
+      const rawLogo = logoFile ? await importImageFile(await toFile(logoFile)) : null;
+      const keyed = rawLogo ? await cleanLogo(rawLogo).catch(() => null) : null;
+      const bandLogo = keyed ?? rawLogo;
       setLogoGuess(!bandLogo ? (photos.find(looksLikeLogo) ?? null) : null);
       const infoFile = src.texts.find((t) => /event|evento|info/i.test(t.name)) ?? src.texts[0];
       const parsed = infoFile ? parseEventInfo(await infoFile.read()) : {};
       const filled = Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined && v !== ''));
-      setForm((prev) =>
-        prev && {
-          ...prev,
-          ...filled,
-          support: parsed.support?.length ? parsed.support : prev.support,
-          photos: [...prev.photos, ...photos],
-          bandLogo: bandLogo ?? prev.bandLogo,
-        },
+      setForm(
+        (prev) =>
+          prev &&
+          withDupes({
+            ...prev,
+            ...filled,
+            support: parsed.support?.length ? parsed.support : prev.support,
+            photos: [...prev.photos, ...photos],
+            bandLogo: bandLogo ?? prev.bandLogo,
+            originals: [...prev.originals, ...cleaned.originals, ...(keyed && rawLogo ? [rawLogo] : [])],
+          }),
       );
       setFolderNote(
         [
           `From “${src.folder}”: ${photos.length} photo${photos.length === 1 ? '' : 's'}`,
           bandLogo ? `band logo (${logoFile!.name})` : 'no logo.* file',
           infoFile ? `event info from ${infoFile.name}` : 'no event info .txt',
-          screenshots.length ? `skipped ${screenshots.length} screenshot${screenshots.length === 1 ? '' : 's'} (app UI)` : '',
+          screenshots.length ? `${screenshots.length} screenshot${screenshots.length === 1 ? '' : 's'} cleaned of app UI` : '',
+          skippedShots ? `skipped ${skippedShots} screenshot${skippedShots === 1 ? '' : 's'} (app UI not recognised)` : '',
+          cleaned.originals.length ? `${cleaned.originals.length} photo${cleaned.originals.length === 1 ? '' : 's'} cleaned automatically (↺ to revert)` : '',
+          keyed ? 'logo background made transparent' : '',
         ]
           .filter(Boolean)
           .join(' · ') + '. Check the details below, then generate.',
@@ -248,7 +344,7 @@ export function ShowDialog() {
         const blob = await f.read();
         photos.push(await importImageFile(new File([blob], f.name, { type: blob.type })));
       }
-      setForm((prev) => prev && { ...prev, photos: [...prev.photos, ...photos] });
+      await addPhotos(photos);
       setFolderNote(photos.length ? `Added ${photos.length} new photo${photos.length === 1 ? '' : 's'} from the source folder: ${fresh.map((f) => f.name).join(', ')}.` : 'No new photos in the source folder.');
     } finally {
       setFolderBusy(false);
@@ -301,7 +397,7 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, v.trim()])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
@@ -313,7 +409,7 @@ export function ShowDialog() {
       unusedPhotoIds: unusedPhotoIds.filter((id) => photos.some((p) => p.id === id)),
     };
     close();
-    await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : [])], mode);
+    await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : []), ...originals], mode);
   };
 
   return (
@@ -351,7 +447,8 @@ export function ShowDialog() {
               type="button"
               className="primary"
               onClick={() => {
-                setForm((prev) => prev && { ...prev, bandLogo: logoGuess, photos: prev.photos.filter((a) => a.id !== logoGuess.id) });
+                setForm((prev) => prev && { ...prev, photos: prev.photos.filter((a) => a.id !== logoGuess.id) });
+                void setBandLogo(logoGuess);
                 setLogoGuess(null);
               }}
               data-testid="logo-guess-yes"
@@ -376,6 +473,8 @@ export function ShowDialog() {
                 items={form.photos}
                 onRemove={(i) => set({ photos: form.photos.filter((_, j) => j !== i) })}
                 unused={form.unusedPhotoIds}
+                onRevert={(i) => revert(form.photos[i])}
+                dupOf={dupOf}
                 onToggleUse={(id) => set({ unusedPhotoIds: form.unusedPhotoIds.includes(id) ? form.unusedPhotoIds.filter((x) => x !== id) : [...form.unusedPhotoIds, id] })}
               />
               <DropZone
@@ -383,7 +482,7 @@ export function ShowDialog() {
                 testId="photos-input"
                 folder
                 className="pool-drop"
-                onFiles={(as) => set({ photos: [...form.photos, ...as] })}
+                onFiles={(as) => void addPhotos(as)}
               />
             </div>
           </div>
@@ -401,8 +500,8 @@ export function ShowDialog() {
           <div className="field">
             <span className="field-label">Band logo (optional): used instead of the typed name on most flyers, recoloured to fit</span>
             <div className="photo-row band-logo">
-              {form.bandLogo && <Thumbs items={[form.bandLogo]} contain onRemove={() => set({ bandLogo: null })} />}
-              {!form.bandLogo && <DropZone label="+ Logo" testId="band-logo-input" onFiles={([a]) => a && set({ bandLogo: a })} />}
+              {form.bandLogo && <Thumbs items={[form.bandLogo]} contain onRemove={() => set({ bandLogo: null })} onRevert={() => revert(form.bandLogo!)} />}
+              {!form.bandLogo && <DropZone label="+ Logo" testId="band-logo-input" onFiles={([a]) => a && void setBandLogo(a)} />}
             </div>
           </div>
           <Field label="Support acts label">

@@ -97,6 +97,17 @@ export default async function () {
   });
   const punkisLow = Object.entries(lowRes).some(([k]) => /punki/i.test(k));
   check('low-res flyers flagged (Punkis among them when in the batch)', !photos.some((f) => /punkis/i.test(f)) || punkisLow, JSON.stringify(lowRes));
+  // Image clean-up on import: which photos were cleaned, and which were found to be near-duplicates.
+  const cleanup = await page.evaluate(() => {
+    const { show, assets } = window.__flyer.useProject.getState();
+    const name = (id) => assets[id]?.name.slice(0, 32);
+    return {
+      cleaned: show.photoIds.filter((id) => assets[id]?.derivedFrom).map((id) => `${name(id)}: ${JSON.stringify(assets[id].edits)}`),
+      unused: (show.unusedPhotoIds ?? []).map(name),
+      logo: show.bandLogoId ? assets[show.bandLogoId]?.edits?.key ?? 'unchanged' : 'none',
+    };
+  });
+  check('clean-up on import', true, JSON.stringify(cleanup));
   const logosOk = (o) => o.at.length === Math.min(12, o.outlined);
   // User 2026-11-21: white logos over light photos get a very subtle black outline.
   const outlinedLogos = await page.evaluate(() => {

@@ -73,11 +73,14 @@ export default async function () {
   await page.click('[data-facet=reset]');
   check('reset shows the whole batch again', (await cards()) === N0);
 
-  const logoAsset = await state(() => {
+  // The band logo (white on a black square) is made transparent on import (image-cleanup-plan.md M1); the original is kept.
+  const logoPair = await state(() => {
     const p = window.__flyer.useProject.getState();
-    return p.assets[p.show.bandLogoId]?.analysis;
+    const a = p.assets[p.show.bandLogoId];
+    const o = a?.derivedFrom ? p.assets[a.derivedFrom] : undefined;
+    return { cleaned: a?.analysis?.background, key: a?.edits?.key, mime: a?.mime, original: o?.analysis?.background, originalContentH: o?.analysis?.content?.h, aspect: a?.aspect, originalAspect: o?.aspect };
   });
-  check('logo analysed: dark background, trimmed content', logoAsset?.background === 'dark' && logoAsset.content.h < 0.5, JSON.stringify(logoAsset?.content));
+  check('logo: black square keyed out to a transparent, trimmed PNG; original kept', logoPair.cleaned === 'transparent' && logoPair.mime === 'image/png' && logoPair.original === 'dark' && logoPair.originalContentH < 0.5 && logoPair.aspect < logoPair.originalAspect, JSON.stringify(logoPair));
 
   // White logo on white: invisible without the outline; the subtle outline draws grey edges, also just outside the box (padding).
   const outlined = await state(async () => {
@@ -86,7 +89,7 @@ export default async function () {
     const logo = p.assets[p.show.bandLogoId];
     const crop = logo.analysis.content;
     const aspect = (crop.h * logo.height) / (crop.w * logo.width);
-    const el = (outline) => ({ id: 'L', type: 'image', name: 'Band logo', bind: 'headliner', x: 0.1, y: 0.1, w: 0.8, aspect, crop, rotation: 0, opacity: 1, visible: true, locked: false, assetId: logo.id, tint: { color: '#ffffff', key: logo.analysis.background === 'dark' ? 'light' : 'dark' }, ...(outline ? { outline: { color: '#000000', width: outline / 864, opacity: 0.4 } } : {}) });
+    const el = (outline) => ({ id: 'L', type: 'image', name: 'Band logo', bind: 'headliner', x: 0.1, y: 0.1, w: 0.8, aspect, crop, rotation: 0, opacity: 1, visible: true, locked: false, assetId: logo.id, tint: { color: '#ffffff', key: logo.analysis.background === 'transparent' ? 'alpha' : logo.analysis.background === 'dark' ? 'light' : 'dark' }, ...(outline ? { outline: { color: '#000000', width: outline / 864, opacity: 0.4 } } : {}) });
     const stats = async (outline) => {
       const doc = { artboard: { width: 1080, height: 1440, background: '#ffffff' }, show: p.show, assets: p.assets, elements: [el(outline)] };
       const bmp = await createImageBitmap(await renderPng(doc));
@@ -237,6 +240,31 @@ export default async function () {
     return { inPool: s.show.photoIds.includes(p), rejected: mine.filter((v) => v.rejected).length, kept: mine.filter((v) => !v.rejected).map((v) => v.id), starredKept: mine.some((v) => v.id === id && !v.rejected) };
   }, { p: photoId, id: firstCard });
   check('remove photo: out of the pool, untouched flyers rejected, the starred one kept', !removed.inPool && removed.rejected > 0 && removed.starredKept, JSON.stringify({ ...removed, kept: removed.kept.length }));
+
+  // Image clean-up on import (image-cleanup-plan.md M1): an Instagram grid tile under the mouse (darkened to 70%,
+  // white ♥/💬 counts, white page strip below) and a smaller B&W copy of a photo already in the pool.
+  const fx = (f) => fs.readFileSync(path.join(FIXTURES, f)).toString('base64');
+  const cleaned = await state(async ({ hover, bw, orig }) => {
+    const { importImage, clean } = window.__flyer;
+    const file = (b64, name, type) => new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name, { type });
+    const shot = await importImage(file(hover, 'Screenshot ig.png', 'image/png'));
+    const fixed = await clean.cleanPhoto(shot);
+    const plain = await clean.cleanPhoto(await importImage(file(orig, 'band1.jpg', 'image/jpeg')));
+    const a = await importImage(file(orig, 'band1.jpg', 'image/jpeg'));
+    const b = await importImage(file(bw, 'band1-bw.jpg', 'image/jpeg'));
+    return {
+      edits: fixed?.edits,
+      size: fixed && [fixed.width, fixed.height],
+      from: fixed?.derivedFrom === shot.id,
+      brightBefore: shot.analysis.quality.mean,
+      brightAfter: fixed?.analysis.quality.mean,
+      plainUntouched: plain === null,
+      dupes: clean.dupes([a, b]).map((d) => [d.id === b.id ? 'bw' : 'colour', d.of === a.id ? 'colour' : 'bw']),
+      hashes: [a.analysis.hash, b.analysis.hash],
+    };
+  }, { hover: fx('clean/ig-hover.png'), bw: fx('clean/band1-bw.jpg'), orig: fx('band1.jpg') });
+  check('screenshot: page strip cut off, hover darkening undone, counts recorded; a normal photo untouched', cleaned.from && cleaned.edits?.undarken && cleaned.edits?.crop && cleaned.edits.crop.h < 0.95 && cleaned.edits.overlays?.length === 1 && cleaned.size[1] < 630 && cleaned.brightAfter > cleaned.brightBefore && cleaned.plainUntouched, JSON.stringify(cleaned));
+  check('near-duplicate: the small B&W copy is the duplicate of the colour photo', JSON.stringify(cleaned.dupes) === JSON.stringify([['bw', 'colour']]), JSON.stringify(cleaned.dupes));
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

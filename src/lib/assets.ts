@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { rgbToHex, rgbToHsl, hslToRgb } from '../model/color';
 import { makeAsset } from '../model/doc';
+import { dHash } from '../model/imaging/clean';
 import { detectFaces } from './faces';
 import { GRID_H, GRID_W, type Asset, type PhotoAnalysis } from '../model/types';
 
@@ -241,6 +242,7 @@ export async function importImageFile(file: File): Promise<Asset> {
       console.warn('face detection failed', e);
     }
     t.faces = performance.now() - tt;
+    analysis.hash = hashOf(bmp, bmp.width, bmp.height);
     importTimings.push(t);
     const asset = makeAsset({ name, width, height, mime: blob.type || file.type, analysis });
     registerBlob(asset.id, blob);
@@ -248,6 +250,17 @@ export async function importImageFile(file: File): Promise<Asset> {
   } finally {
     bmp.close();
   }
+}
+
+/** dHash of an image (near-duplicate check). */
+export function hashOf(src: CanvasImageSource, w: number, h: number): string {
+  const c = new OffscreenCanvas(9, 8);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, w, h, 0, 0, 9, 8);
+  const { data } = ctx.getImageData(0, 0, 9, 8);
+  const g = Array.from({ length: 72 }, (_, i) => 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]);
+  return dHash(g, 3); // 0–255 scale: differences under ~1% count as equal
 }
 
 export async function importImageFiles(files: FileList | File[]): Promise<Asset[]> {
