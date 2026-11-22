@@ -194,6 +194,11 @@ export function Grit(this: Konva.Node, imageData: ImageData) {
   if (!kind) return;
   const pad = this.getAttr('outlinePad') ?? 0;
   const scale = imageData.width / (this.width() + 2 * pad);
+  // A duotone photo is mapped by brightness afterwards: dither/halftone its brightness, so it prints in its two inks.
+  if (this.getAttr('duotoneDark') && kind !== 'grain') {
+    const d = imageData.data;
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+  }
   if (kind === 'grain') grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, this.getAttr('finishSeed') ?? 0);
   else if (kind === 'halftone') halftone(imageData, HALFTONE_PITCH * scale);
   else if (kind === 'dither') dither(imageData, DITHER_CELL * scale, 'fs');

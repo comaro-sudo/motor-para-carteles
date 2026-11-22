@@ -263,11 +263,12 @@ export default async function () {
     const H = bmp.height;
     const box = { x: Math.round((el.x + el.w * 0.3) * W), y: Math.round((el.y + el.w * el.aspect * 0.35 * (W / H)) * H), w: Math.round(el.w * W * 0.2), h: 40 };
     const d = g.getImageData(box.x, box.y, box.w, box.h).data;
-    let two = 0;
-    for (let i = 0; i < d.length; i += 4) if ([d[i], d[i + 1], d[i + 2]].every((x) => x < 6 || x > 249)) two++;
-    return { finish: v.recipe.style.finish, el: el.finish?.kind, share: two / (d.length / 4), label: document.querySelector(`.card[data-variant="${v.id}"] .card-label`)?.textContent };
+    // Dithered = few distinct colours: 2 (B&W, or a duotone's two inks) up to 8 (colour, 2 levels per channel).
+    const colours = new Set();
+    for (let i = 0; i < d.length; i += 4) colours.add(((d[i] >> 2) << 12) | ((d[i + 1] >> 2) << 6) | (d[i + 2] >> 2));
+    return { finish: v.recipe.style.finish, el: el.finish?.kind, colours: colours.size, label: document.querySelector(`.card[data-variant="${v.id}"] .card-label`)?.textContent };
   }, src);
-  check('finish variation: dithered photo (only black/white or 8 colours), labelled', dithered.finish === 'dither' && dithered.el === 'dither' && dithered.share > 0.9 && /dither/i.test(dithered.label ?? ''), JSON.stringify(dithered));
+  check('finish variation: dithered photo (2 colours for B&W or duotone inks, ≤ 8 for colour), labelled', dithered.finish === 'dither' && dithered.el === 'dither' && dithered.colours <= (/duotone|b&w/i.test(dithered.label ?? '') ? 2 : 8) && /dither/i.test(dithered.label ?? ''), JSON.stringify(dithered));
   await page.select('[data-facet=finish]', 'dither');
   check('finish filter shows the dithered flyer', (await cards()) === 1);
   await page.select('[data-facet=finish]', 'all');
