@@ -21,6 +21,9 @@ pub struct FontInfo {
     pub italic: bool,
     #[serde(skip)]
     pub path: PathBuf,
+    /// Face inside a collection (.ttc/.otc); 0 for single-font files.
+    #[serde(skip)]
+    pub face_index: u32,
 }
 
 #[derive(Default)]
@@ -58,24 +61,78 @@ fn read_name(face: &Face, ids: &[u16]) -> Option<String> {
     None
 }
 
-fn parse_file(path: &Path) -> Option<FontInfo> {
-    let file = File::open(path).ok()?;
+/// Every face of a font file: one for .ttf/.otf, all of them for a collection (.ttc/.otc).
+/// The browser FontFace API can only load face 0 of a collection, so `font_bytes` cuts the
+/// requested face out into a standalone font (`extract_face`).
+fn parse_file(path: &Path) -> Vec<FontInfo> {
+    let Ok(file) = File::open(path) else { return Vec::new() };
     // SAFETY: the file is only read; font files are not expected to change while mapped.
-    let mmap = unsafe { memmap2::Mmap::map(&file).ok()? };
-    // For collections (.ttc) only face 0 is used: the browser FontFace API
-    // cannot select a face index inside a collection.
-    let face = Face::parse(&mmap, 0).ok()?;
-    let family = read_name(&face, &[name_id::TYPOGRAPHIC_FAMILY, name_id::FAMILY])?;
-    let style = read_name(&face, &[name_id::TYPOGRAPHIC_SUBFAMILY, name_id::SUBFAMILY])
-        .unwrap_or_else(|| "Regular".into());
-    Some(FontInfo {
-        id: 0,
-        family,
-        style,
-        weight: face.weight().to_number(),
-        italic: face.is_italic(),
-        path: path.to_path_buf(),
-    })
+    let Ok(mmap) = (unsafe { memmap2::Mmap::map(&file) }) else { return Vec::new() };
+    let count = ttf_parser::fonts_in_collection(&mmap).unwrap_or(1);
+    (0..count)
+        .filter_map(|i| {
+            let face = Face::parse(&mmap, i).ok()?;
+            let family = read_name(&face, &[name_id::TYPOGRAPHIC_FAMILY, name_id::FAMILY])?;
+            let style = read_name(&face, &[name_id::TYPOGRAPHIC_SUBFAMILY, name_id::SUBFAMILY])
+                .unwrap_or_else(|| "Regular".into());
+            Some(FontInfo {
+                id: 0,
+                family,
+                style,
+                weight: face.weight().to_number(),
+                italic: face.is_italic(),
+                path: path.to_path_buf(),
+                face_index: i,
+            })
+        })
+        .collect()
+}
+
+fn be_u16(b: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes(b.get(at..at + 2)?.try_into().ok()?))
+}
+fn be_u32(b: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
+}
+
+/// One face of a font collection as a standalone font file: its table directory and tables,
+/// copied out with new offsets (4-byte aligned). Returns the input unchanged when it isn't a collection.
+pub fn extract_face(data: &[u8], index: u32) -> Option<Vec<u8>> {
+    if data.get(0..4)? != b"ttcf" {
+        return Some(data.to_vec());
+    }
+    let num_fonts = be_u32(data, 8)?;
+    if index >= num_fonts {
+        return None;
+    }
+    let dir = be_u32(data, 12 + 4 * index as usize)? as usize;
+    let sfnt_version = be_u32(data, dir)?;
+    let num_tables = be_u16(data, dir + 4)? as usize;
+    let header_len = 12 + 16 * num_tables;
+    let mut out = Vec::with_capacity(header_len);
+    out.extend_from_slice(data.get(dir..dir + 12)?);
+    out[0..4].copy_from_slice(&sfnt_version.to_be_bytes());
+    let mut tables: Vec<(u32, u32, usize, usize)> = Vec::with_capacity(num_tables);
+    for t in 0..num_tables {
+        let rec = dir + 12 + 16 * t;
+        tables.push((be_u32(data, rec)?, be_u32(data, rec + 4)?, be_u32(data, rec + 8)? as usize, be_u32(data, rec + 12)? as usize));
+    }
+    out.resize(header_len, 0);
+    let mut body: Vec<u8> = Vec::new();
+    for (t, (tag, checksum, offset, length)) in tables.iter().enumerate() {
+        let new_offset = header_len + body.len();
+        let rec = 12 + 16 * t;
+        out[rec..rec + 4].copy_from_slice(&tag.to_be_bytes());
+        out[rec + 4..rec + 8].copy_from_slice(&checksum.to_be_bytes());
+        out[rec + 8..rec + 12].copy_from_slice(&(new_offset as u32).to_be_bytes());
+        out[rec + 12..rec + 16].copy_from_slice(&(*length as u32).to_be_bytes());
+        body.extend_from_slice(data.get(*offset..offset + length)?);
+        while body.len() % 4 != 0 {
+            body.push(0);
+        }
+    }
+    out.extend_from_slice(&body);
+    Some(out)
 }
 
 pub fn scan() -> Vec<FontInfo> {
@@ -91,9 +148,7 @@ pub fn scan() -> Vec<FontInfo> {
             if !matches!(ext.as_deref(), Some("ttf" | "otf" | "ttc" | "otc")) {
                 continue;
             }
-            if let Some(info) = parse_file(&path) {
-                out.push(info);
-            }
+            out.extend(parse_file(&path));
         }
     }
     out.sort_by(|a, b| {
@@ -128,17 +183,45 @@ pub async fn font_bytes(
     id: usize,
     state: tauri::State<'_, FontState>,
 ) -> Result<tauri::ipc::Response, String> {
-    let path = {
+    let (path, face_index) = {
         let guard = state.0.lock().unwrap();
         let list = guard.as_ref().ok_or("fonts not scanned yet")?;
-        list.get(id).ok_or("unknown font id")?.path.clone()
+        let f = list.get(id).ok_or("unknown font id")?;
+        (f.path.clone(), f.face_index)
     };
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    // A face of a collection is cut out into a standalone font the browser can load.
+    let bytes = extract_face(&bytes, face_index).ok_or("font face not found in its collection")?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn collection_faces_become_standalone_fonts() {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+        let path = std::path::Path::new(&windir).join(r"Fonts\cambria.ttc");
+        let Ok(data) = std::fs::read(&path) else { return }; // not on every PC
+        let n = ttf_parser::fonts_in_collection(&data).unwrap();
+        assert!(n >= 2);
+        for i in 0..n {
+            let one = super::extract_face(&data, i).unwrap();
+            assert_ne!(&one[0..4], b"ttcf");
+            let a = ttf_parser::Face::parse(&data, i).unwrap();
+            let b = ttf_parser::Face::parse(&one, 0).unwrap();
+            assert_eq!(a.number_of_glyphs(), b.number_of_glyphs());
+            assert_eq!(super::read_name(&a, &[ttf_parser::name_id::FAMILY]), super::read_name(&b, &[ttf_parser::name_id::FAMILY]));
+        }
+        // Cambria Math (face 1) is listed by the scan now.
+        assert!(super::scan().iter().any(|f| f.family == "Cambria Math"));
+    }
+
+    #[test]
+    fn single_fonts_pass_through() {
+        let data = b"\x00\x01\x00\x00rest".to_vec();
+        assert_eq!(super::extract_face(&data, 0).unwrap(), data);
+    }
+
     #[test]
     fn scan_finds_fonts() {
         let list = super::scan();

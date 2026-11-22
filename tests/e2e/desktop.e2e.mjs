@@ -37,6 +37,18 @@ export default async function () {
     await page.waitForFunction(() => /\d+ font families/.test(document.querySelector('.tb-meta')?.textContent ?? ''), { timeout: 30000 });
     const fonts = await page.$eval('.tb-meta', (e) => e.textContent);
     check('system fonts listed', parseInt(fonts) > 50, fonts);
+    // .ttc collections: a face other than the first (Cambria Math, face 1 of cambria.ttc) loads in WebView2.
+    const ttc = await page.evaluate(async () => {
+      try {
+        await window.__flyer.ensureFamily('Cambria Math');
+        await document.fonts.ready;
+        return { loaded: document.fonts.check('40px "Cambria Math"'), faces: [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Cambria Math').map((f) => f.status) };
+      } catch (e) {
+        return { error: String(e) };
+      }
+    });
+    if (fs.existsSync(path.join(process.env.WINDIR || 'C:/Windows', 'Fonts/cambria.ttc')))
+      check('.ttc collection: a second face (Cambria Math) loads', ttc.loaded === true && ttc.faces?.includes('loaded'), JSON.stringify(ttc));
     const photos = fs.readdirSync(FIXTURES).filter((f) => f.startsWith('band') && f.endsWith('.jpg')).map((f) => path.join(FIXTURES, f));
     await fillShow(page, { photos, bandLogo: path.join(FIXTURES, 'band-logo.png'), headliner: 'NOCTURNA', date: '2026-11-27', venue: 'Nodriza Estudio', city: 'Monterrey', state: 'N.L.', acts: [['Glass Teeth']] });
     const t0 = Date.now();
