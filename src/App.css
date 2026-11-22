@@ -543,7 +543,8 @@ input.invalid {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  overflow: hidden;
+  /* Not hidden: the ◐ / ▣ menus open over the cards below instead of being clipped. */
+  overflow: visible;
   display: flex;
   flex-direction: column;
 }
@@ -555,6 +556,8 @@ input.invalid {
   opacity: 0.55;
 }
 .thumb-btn {
+  border-radius: 9px 9px 0 0 !important;
+  overflow: hidden;
   flex: none; /* never let the flex column squash the 3:4 thumbnail */
   padding: 0;
   border: none;
@@ -641,8 +644,8 @@ input.invalid {
   position: absolute;
   left: 6px;
   right: 6px;
-  bottom: 40px;
-  z-index: 5;
+  top: 6px;
+  z-index: 20;
   background: var(--panel-2);
   border: 1px solid var(--accent);
   border-radius: 10px;
@@ -946,4 +949,13 @@ button.link {
   grid-template-columns: 9.5em 1fr 1fr auto;
   gap: 6px;
   margin-bottom: 4px;
+}
+
+.variations .kit-row {
+  display: flex;
+  gap: 4px;
+}
+.variations .kit-row input {
+  flex: 1;
+  min-width: 0;
 }

@@ -14,7 +14,7 @@ import type { Measure } from './showLayout';
 import { pickOne, pickWeighted, rngFrom, type Template } from './templates/common';
 import { getTemplate, TEMPLATES } from './templates';
 import { bandInEventName } from './eventInfo';
-import type { Asset, BatchOptions, FlyerDoc, Recipe, ShowInfo, Style } from './types';
+import type { Asset, BatchOptions, BrandKit, FlyerDoc, Recipe, ShowInfo, Style } from './types';
 
 /** Used when a photo has no saturated colours (e.g. black-and-white photos). */
 const FALLBACK_COLORS = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#e9c46a', '#8338ec', '#ff006e', '#3a86ff', '#90be6d'];
@@ -297,7 +297,8 @@ export const batchOptions = (show: ShowInfo): BatchOptions => ({ ...DEFAULT_BATC
  */
 export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPairs: FontPair[], seed: number): Recipe[] {
   const o = batchOptions(show);
-  const recipes = planRecipes({
+  const kit = show.brandKit;
+  const planned = planRecipes({
     show,
     assets,
     fontPairs,
@@ -307,9 +308,12 @@ export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPa
     mode: 'every',
     alsoWithoutBandName: o.noBand && bandInEventName(show),
     alsoBlackAndWhite: o.twins,
-    alsoDarkTwin: o.dark,
+    // A brand kit brings its own colours: no dark-palette twins.
+    alsoDarkTwin: o.dark && !kit,
     alsoGrainPosters: o.grain !== false,
+    ...(kit?.onlyLayout ? { templates: TEMPLATES.filter((t) => t.id === kit.templateId) } : {}),
   });
+  const recipes = applyLocks(planned, kitLocks(kit));
   return o.portrait916 ? recipes.flatMap((r) => [r, { ...r, format: 'portrait-9x16' as const }]) : recipes;
 }
 
@@ -440,4 +444,15 @@ export function applyLocks(recipes: Recipe[], locks: StyleLocks | undefined): Re
 export function photoOnLayout(source: Recipe, target: Recipe): Recipe | undefined {
   if (source.photoId === target.photoId) return undefined;
   return { ...target, photoId: source.photoId };
+}
+
+/** The style locks a brand kit implies (its fonts and colours). */
+export function kitLocks(kit: BrandKit | undefined): StyleLocks {
+  return kit ? { fontPairId: kit.fontPairId, colors: kit.colors } : {};
+}
+
+/** A brand kit from a flyer's recipe (◐ → Save as brand kit). */
+export function kitFromRecipe(name: string, r: Recipe, footer?: string): BrandKit {
+  const st = r.style;
+  return { name: name.trim(), fontPairId: st.fontPairId, colors: { bg: st.bg, fg: st.fg, accent: st.accent, duotone: st.duotone }, templateId: r.templateId, ...(footer?.trim() ? { footer: footer.trim() } : {}) };
 }

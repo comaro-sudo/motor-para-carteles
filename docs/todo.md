@@ -74,12 +74,12 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [ ] Faces: the detector can still miss faces (dim light, hands over the face, profiles). Manual fix exists since 2026-11-22 (editor → Mark faces…); a second model is still an option
 
 ## Phase 2+ — Editor features the templates need
-- [ ] House templates / brand kits: save a layout + fonts + colours + footer and reuse it per show
+- [x] Brand kits: ◐ → Save as brand kit (fonts, colours, layout, footer; kept on this PC); Show details → Brand kit (copy saved in the project; "Only its layout" option) (2026-11-22)
 - [x] Text background labels: box / pill / starburst behind a text layer (`TextElement.label`), Inspector "Background" row (2026-11-22)
 - [x] Text on a path: arc bend −1…1 (`TextElement.arc`, Konva `TextPath`), Inspector "Arc" slider (2026-11-22)
 - [x] Starburst badges: toolbar "+ Badge" (starburst label, rotated) (2026-11-22)
 - [x] Re-fit the headliner font size when the name changes (built: updates `fontSize` and `stretch` on name change)
-- [ ] Multiple dates/venues on one flyer (tour list)
+- [x] Multiple dates/venues: Show details "More dates (tour)" rows (`show.tourDates`), `tourLines()`; printed by the tour admat layout (2026-11-22)
 - Deferred: linked Story/Square/Print artboards are outside the currently approved format scope. Optional 9:16 output is built.
 
 ## Phase 1 — Follow-ups

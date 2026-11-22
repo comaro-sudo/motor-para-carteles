@@ -570,3 +570,18 @@ describe('gallery interactions', () => {
     expect(photoOnLayout(a, { ...b, photoId: 'p1' })).toBeUndefined();
   });
 });
+
+describe('brand kits', () => {
+  it('a show with a kit: its fonts and colours on every flyer, no dark twins; "only its layout" keeps one layout', async () => {
+    const { firstBatch, kitFromRecipe } = await import('../generator');
+    const { assets, info, photos } = fixture({}, 2);
+    const kit = kitFromRecipe('Nodriza', { templateId: 'house', photoId: photos[0].id, seed: 1, style: style({ bg: '#102030', fg: '#ffffff', accent: '#ff0066', fontPairId: pairs[0].id }) }, 'boletos en passline');
+    expect(kit.footer).toBe('boletos en passline');
+    const rs = firstBatch({ ...info, brandKit: kit }, assets, pairs, 3);
+    expect(rs.every((r) => r.style.fontPairId === pairs[0].id && r.style.bg === '#102030' && r.style.accent === '#ff0066')).toBe(true);
+    expect(rs.some((r) => r.style.darkTwin)).toBe(false);
+    expect(new Set(rs.map((r) => r.templateId)).size).toBeGreaterThan(1);
+    const only = firstBatch({ ...info, brandKit: { ...kit, onlyLayout: true } }, assets, pairs, 3);
+    expect(new Set(only.map((r) => r.templateId))).toEqual(new Set(['house']));
+  });
+});

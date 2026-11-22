@@ -273,7 +273,11 @@ export default async function () {
   const finishes = await page.$$eval('[data-testid=variations-menu] [data-finish]', (b) => b.map((x) => x.dataset.finish));
   await page.click('[data-testid=variations-menu] [data-finish="grain"]');
   await page.click('[data-testid=variations-menu] .var-create');
-  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length === k + 1, { timeout: 60000 }, nBefore);
+  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length === k + 1, { timeout: 60000 }, nBefore).catch(async (e) => {
+    await page.screenshot({ path: process.env.SHOT || path.join(os.tmpdir(), 'flyer-e2e-variation.png') });
+    console.log('DEBUG', await state(() => ({ n: window.__flyer.useProject.getState().variants.length, busy: document.querySelector('.busy')?.textContent, menu: !!document.querySelector('[data-testid=variations-menu]') })), nBefore);
+    throw e;
+  });
   const grainy = await state(async (srcId) => {
     const { useProject, renderPng } = window.__flyer;
     const vs = useProject.getState().variants;
@@ -391,6 +395,25 @@ export default async function () {
   });
   check('+ Badge: starburst label drawn behind the text; arc text renders', badge.shape === 'starburst' && badge.yellow > 0.15 && badge.arc === 0.4, JSON.stringify(badge));
   await state(() => window.__flyer.actions.backToGallery());
+
+  // Brand kit: ◐ → Save as brand kit → listed in Show details → choosing it fills the empty footer.
+  const kitCard = await state(() => window.__flyer.useProject.getState().variants.find((v) => v.recipe && !v.rejected).id);
+  await page.click(`.card[data-variant="${kitCard}"] [title^="Variations"]`);
+  await page.waitForSelector('[data-testid=variations-menu] [data-testid=kit-name]');
+  await page.type('[data-testid=kit-name]', 'E2E kit');
+  await page.click('[data-testid=kit-save]');
+  await page.mouse.move(5, 5);
+  const savedKits = await state(() => JSON.parse(localStorage.getItem('flyer-engine.brand-kits') ?? '[]').map((k) => k.name));
+  await page.evaluate(() => [...document.querySelectorAll('.gallery-bar button')].find((b) => /Show details/.test(b.textContent))?.click());
+  const opened = await page.waitForSelector('[data-testid=brand-kit]', { timeout: 5000 }).then(() => true, () => false);
+  let kitOptions = [];
+  if (opened) {
+    kitOptions = await page.$$eval('[data-testid=brand-kit] option', (o) => o.map((x) => x.textContent));
+    await page.select('[data-testid=brand-kit]', 'E2E kit');
+    await page.keyboard.press('Escape');
+  }
+  check('brand kit: saved from ◐ and offered in Show details', savedKits.includes('E2E kit') && kitOptions.includes('E2E kit'), JSON.stringify({ savedKits, kitOptions, opened }));
+  await page.evaluate(() => localStorage.removeItem('flyer-engine.brand-kits'));
 
   // Image clean-up on import (image-cleanup-plan.md M1): an Instagram grid tile under the mouse (darkened to 70%,
   // white ♥/💬 counts, white page strip below) and a smaller B&W copy of a photo already in the pool.

@@ -3,6 +3,7 @@ import { actions } from '../lib/actions';
 import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
 import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
 import { cleanLogo, cleanPhoto, describeEdits, dupes } from '../lib/clean';
+import { loadBrandKits } from '../lib/brandKits';
 import { prefetchSubjects } from '../lib/subject';
 import { bandInEventName, findVenue, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo, VENUES } from '../model/eventInfo';
 import { DEFAULT_BATCH, firstBatch } from '../model/generator';
@@ -11,7 +12,7 @@ import { emptyShow } from '../model/doc';
 import { formatShowDate, localeFor } from '../model/showLayout';
 
 import { looksLikeLogo } from '../model/photoMetrics';
-import type { Act, Asset, BatchOptions, DateStyle, FlyerLanguage, ShowInfo, TourDate } from '../model/types';
+import type { Act, Asset, BatchOptions, DateStyle, FlyerLanguage, ShowInfo, TourDate, BrandKit } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { CleanPanel } from './CleanPanel';
@@ -19,7 +20,7 @@ import { CleanPanel } from './CleanPanel';
 /** Font pairs for counting only (fonts never change how many flyers a batch has). */
 const countPairs = resolveFontPairs([]);
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject' | 'language' | 'dateStyle' | 'freeWithRsvp' | 'tourDates'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject' | 'language' | 'dateStyle' | 'freeWithRsvp' | 'tourDates' | 'brandKit'>;
 
 interface Form extends TextFields {
   dateStyle: DateStyle;
@@ -27,6 +28,7 @@ interface Form extends TextFields {
   findSubject: boolean;
   freeWithRsvp: boolean;
   tourDates: TourDate[];
+  brandKit?: BrandKit;
   /** Originals of cleaned copies (kept for Revert, and saved with the project). */
   originals: Asset[];
   batch: BatchOptions;
@@ -218,11 +220,12 @@ export function ShowDialog() {
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, language, dateStyle, freeWithRsvp, tourDates, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, ...textFields } = show;
     setForm({
       ...textFields,
       freeWithRsvp: freeWithRsvp ?? false,
       tourDates: tourDates ?? [],
+      brandKit,
       language: language ?? 'auto',
       dateStyle: dateStyle ?? { preset: 'template' },
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
@@ -412,6 +415,7 @@ export function ShowDialog() {
     );
   };
 
+  const kits = loadBrandKits();
   const setTour = (i: number, patch: Partial<TourDate>) =>
     setForm((prev) => prev && { ...prev, tourDates: prev.tourDates.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   const setAct = (i: number, patch: Partial<Act>) =>
@@ -420,11 +424,12 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, tourDates, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
       freeWithRsvp: !!freeWithRsvp,
+      brandKit,
       tourDates: tourDates.map((t) => ({ date: t.date, venue: t.venue.trim(), city: t.city.trim() })).filter((t) => t.date && (t.venue || t.city)),
       support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim() })).filter((a) => a.name),
       photoIds: photos.map((p) => p.id),
@@ -633,6 +638,39 @@ export function ShowDialog() {
             </div>
           </>}
           <p className="hint" data-testid="date-preview">{formatShowDate(form.date, localeFor(form, navigator.language), 'dots', form.dateStyle)}</p>
+        </fieldset>
+
+        {/* ---- Brand kit ---- */}
+        <fieldset>
+          <legend>Brand kit</legend>
+          <div className="grid2 gap">
+            <Field label="Kit">
+              <select
+                value={form.brandKit?.name ?? ''}
+                onChange={(e) => {
+                  const kit = kits.find((k) => k.name === e.target.value);
+                  setForm((prev) => prev && { ...prev, brandKit: kit ? { ...kit, onlyLayout: prev.brandKit?.onlyLayout } : undefined, tickets: kit?.footer && !prev.tickets.trim() ? kit.footer : prev.tickets });
+                }}
+                data-testid="brand-kit"
+              >
+                <option value="">None</option>
+                {[...kits, ...(form.brandKit && !kits.some((k) => k.name === form.brandKit!.name) ? [form.brandKit] : [])].map((k) => (
+                  <option key={k.name} value={k.name}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {form.brandKit && (
+              <label className="field">
+                <span className="field-label">&nbsp;</span>
+                <span>
+                  <input type="checkbox" checked={!!form.brandKit.onlyLayout} onChange={(e) => setForm((prev) => prev && prev.brandKit ? { ...prev, brandKit: { ...prev.brandKit, onlyLayout: e.target.checked } } : prev)} data-testid="kit-only-layout" /> Only its layout
+                </span>
+              </label>
+            )}
+          </div>
+          {kits.length === 0 && !form.brandKit && <p className="hint">Save one from a flyer you like: ◐ → Save as brand kit.</p>}
         </fieldset>
 
         {/* ---- Venue ---- */}

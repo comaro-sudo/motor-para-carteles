@@ -245,6 +245,18 @@ export interface DateStyle {
   case?: 'upper' | 'title';
 }
 
+/** A saved look reused per show: fonts, colours, optionally one layout, and a footer line. */
+export interface BrandKit {
+  name: string;
+  fontPairId: string;
+  colors: Pick<Style, 'bg' | 'fg' | 'accent' | 'duotone'>;
+  /** The layout it came from; used only when `onlyLayout` is set. */
+  templateId: string;
+  onlyLayout?: boolean;
+  /** Footer line (tickets, links) put in the show's ticket line when that is empty. */
+  footer?: string;
+}
+
 /** One more stop of a tour: date, venue, city. */
 export interface TourDate {
   date: string; // YYYY-MM-DD
@@ -292,6 +304,8 @@ export interface ShowInfo {
   unusedPhotoIds?: string[];
   /** Find the band's shape in each photo (subject mask, ~2 s per photo) so poster text stays off bodies and instruments. Off by default. */
   findSubject?: boolean;
+  /** Brand kit chosen for this show (a copy, so the project works on other PCs too). */
+  brandKit?: BrandKit;
   /** More dates of a tour (the main date/venue above is the first stop). */
   tourDates?: TourDate[];
 }

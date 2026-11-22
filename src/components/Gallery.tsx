@@ -34,6 +34,7 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   const [finish, setFinish] = useState<Finish>(knownFinish(style.finish));
   const [format, setFormat] = useState<NonNullable<Recipe['format']>>(v.recipe!.format ?? 'ig-3x4');
   const locks = useProject((s) => s.locks);
+  const [kitName, setKitName] = useState('');
   const unchanged = treatment === style.treatment && band === current && finish === knownFinish(style.finish) && format === (v.recipe!.format ?? 'ig-3x4');
   const options: { id: BandName; label: string; title: string }[] = [
     ...(hasLogo ? [{ id: 'logo' as const, label: 'Logo', title: 'Band logo' }] : []),
@@ -70,6 +71,23 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
           </button>
         ))}
       </div>
+      <button
+        className="primary var-create"
+        disabled={unchanged}
+        onClick={() => {
+          onClose();
+          void actions.deriveVariant(v.id, { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish }, format);
+        }}
+      >
+        Create
+      </button>
+      <div className="var-title">Save as brand kit</div>
+      <div className="var-row kit-row">
+        <input placeholder="Kit name" value={kitName} onChange={(e) => setKitName(e.target.value)} data-testid="kit-name" />
+        <button disabled={!kitName.trim()} onClick={() => (actions.saveBrandKit(v.id, kitName), setKitName(''))} data-testid="kit-save" title="Fonts, colours and layout of this flyer, reusable for any show">
+          Save
+        </button>
+      </div>
       <div className="var-title">Lock for "Generate more"</div>
       <div className="var-row three">
         <button className={locks.treatment === style.treatment ? 'active' : ''} title="New flyers use this flyer's look" onClick={() => actions.toggleLock('treatment', locks.treatment === style.treatment ? undefined : v.id)} data-lock="treatment">
@@ -82,16 +100,6 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
           Colours
         </button>
       </div>
-      <button
-        className="primary var-create"
-        disabled={unchanged}
-        onClick={() => {
-          onClose();
-          void actions.deriveVariant(v.id, { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish }, format);
-        }}
-      >
-        Create
-      </button>
     </div>
   );
 }

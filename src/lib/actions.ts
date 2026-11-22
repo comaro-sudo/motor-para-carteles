@@ -6,7 +6,7 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { applyLocks, autoVariations, avoidCoveredFaces, photoOnLayout, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { applyLocks, autoVariations, avoidCoveredFaces, kitFromRecipe, kitLocks, photoOnLayout, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf, localeFor } from '../model/showLayout';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
@@ -17,6 +17,7 @@ import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importIm
 import { mirroredFaces, mirrorUseful } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { subjectFor } from './subject';
+import { saveBrandKit } from './brandKits';
 import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
@@ -314,8 +315,8 @@ export const actions = {
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
       const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: newSeed(), existing });
       // A flyer that can't clear a face becomes another layout of the same photo (plan P4).
-      // Lock chips keep the look / fonts / colours the user pinned.
-      const locked = applyLocks(recipes, useProject.getState().locks);
+      // The show's brand kit, then the lock chips (look / fonts / colours the user pinned) on top.
+      const locked = applyLocks(applyLocks(recipes, kitLocks(show.brandKit)), useProject.getState().locks);
       await addGenerated(avoidCoveredFaces(locked, { show, assets, fontPairs: env.fontPairs, existing }, env, 'photo'));
     }),
 
@@ -335,7 +336,7 @@ export const actions = {
       const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId } });
       // The layout is what "like this" keeps: a flyer that can't clear a face takes another photo (plan P4).
       const { locks } = useProject.getState();
-      await addGenerated(applyLocks([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], locks), id);
+      await addGenerated(applyLocks(applyLocks([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], kitLocks(show.brandKit)), locks), id);
     }),
 
   /** Gallery drag: the target card's layout and style with the dragged card's photo, inserted next to the target. */
@@ -352,6 +353,15 @@ export const actions = {
       await addGenerated([r], targetId);
       notify('New flyer: this layout with the dragged photo (next to it)');
     }),
+
+  /** ◐ → Save as brand kit: this flyer's fonts, colours and layout under a name (kept on this PC). */
+  saveBrandKit: (id: string, name: string) => {
+    const v = useProject.getState().variants.find((x) => x.id === id);
+    if (!v?.recipe || !name.trim()) return;
+    const kit = kitFromRecipe(name, v.recipe, useProject.getState().show.tickets);
+    saveBrandKit(kit);
+    notify(`Brand kit "${kit.name}" saved. Pick it in Show details for any show.`);
+  },
 
   /** Lock (or unlock) one style choice of a flyer for the next "Generate more" / "More like this". */
   toggleLock: (axis: 'treatment' | 'fontPairId' | 'colors', id?: string) => {
