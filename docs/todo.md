@@ -1,11 +1,18 @@
 # TODO
 
 ## Next up (suggested order)
-1. **Gallery for big batches:** BRAILLE is now 480 flyers. Filter/group by photo, layout, treatment, with/without band name (§2a).
-2. **Installer:** the x64 installer is built (`npm run release`); next, test it on clean W10/W11 VMs, then the app icon and code signing (§Installer).
-3. **Black-and-white quality:** dark stage photos turn near-black in B&W; auto-levels for B&W photos (§2b).
-4. **Ranking:** show the best flyers first in a 480-flyer batch (§2b).
-5. Remaining P1/P3/P4 follow-ups.
+**Waiting for a user decision**
+- **Code signing**: certificate or Azure Trusted Signing (§Installer).
+
+**Suggested order**
+1. **Dark palette twin** as an extra version (user decision, §2b).
+2. **Gallery for big batches:** BRAILLE is 480 flyers. Filter/group by photo, layout, treatment, with/without band name; collapse colour/B&W twins (§2a).
+3. **Installer:** rebuild it (`npm run release`; the one in `release/` predates `_mirrors`, the colour twins and the small-faces fix), test on clean W10/W11 VMs, then the app icon and code signing (§Installer).
+4. **Black-and-white quality:** dark stage photos turn near-black in B&W; auto-levels for B&W photos (§2b).
+5. **Ranking:** show the best flyers first in a 480-flyer batch (§2b).
+6. **Poster text colour per text box** (new photos 37/38: white text over a half-bright sky) (§2b).
+7. **Measure import time** (§Performance step 1); CPU threads only if face detection is a noticeable part of it.
+8. Remaining P1/P3/P4 and `_mirrors` follow-ups.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
@@ -33,8 +40,8 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Poster side column: the logo gets small in the 56% column (BRAILLE 011 logo version); allow a wider column or a minimum logo size when it still clears the faces
 - [ ] House: a little more space between a 3-line lineup and the date line
 - [ ] Poster text colour per text box, not per band: BRAILLE new photos 37/38 (2026-11-18) have white "BRAILLE Y AMIGOS" over a dark-left / bright-sky-right background, "AMIGOS" weak. Measure the luma behind the actual text box; on mixed backgrounds add a soft scrim
-- [ ] Proposed (user, 2026-11-21: BRAILLE new-photos 57 in the colours of 65 → `57b`/`57c`): a **dark palette twin** for light-background colour flyers. Background = the photo's main colour very dark (as `night`/`lineup` pick it), white text, a vivid accent from the photo. Needs the house template to use the accent too (support acts + venue, as in `57c`). Decide the batch size first (§2a "Batch size control"): add it only for house/editorial colour flyers with a light background, or swap it in instead of adding
-- [ ] `_mirrors` follow-ups: faces printed on wall posters count as members, so the drummer photo (BRAILLE 323/325) switches to the mirror for no good reason; ignore faces much smaller than the biggest or in a different plane. Very wide photos in near-square frames (383) show the whole band reflected below: consider a blurred or darker reflection, or a cap on the mirrored share
+- [ ] **Dark palette twin as an extra version** (user decision 2026-11-21: add, don't replace; example: BRAILLE new-photos 57 in the colours of 65 → `57c`). For colour flyers with a light background: background = the photo's main colour very dark (as `night`/`lineup` pick it), white text, a vivid accent from the photo. The house template uses the accent too (support acts + venue, as in `57c`). The batch grows; scope to settle when building (e.g. only house/editorial)
+- [ ] `_mirrors` follow-ups: faces printed on wall posters count as members, so the drummer photo (BRAILLE 323/325) switches to the mirror for no good reason. `facesFit` already ignores faces under a quarter of the biggest, so these poster faces are big enough to pass; needs "different plane" or subject detection. Very wide photos in near-square frames (383) show the whole band reflected below: consider a blurred or darker reflection, or a cap on the mirrored share
 
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
 - [ ] Lineup strip still often picks the one wide photo (BRAILLE: the cluttered drummer shot). Needs subject detection, or a per-photo "don't use" toggle
@@ -51,6 +58,8 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Date style presets (weekday/year on-off, separator, long/short month, ordinals, case)
 
 ## Installer (x64 built 2026-11-17, see done.md and `installer-plan.md`)
+- [ ] Rebuild `release/` (`npm run release`): the current installer predates `_mirrors`, the colour twins and the small-faces fix. Then rerun the desktop e2e on the installed copy (`DESKTOP_EXE=…`)
+- [ ] Source photos at low resolution (Punkis: 720 px wide) look soft in print presets: warn in the show dialog / on the card when a photo is too small for the chosen format
 - [ ] Clean-VM checks: W10 22H2 x64 without updates (WebView2 missing → the installer downloads it), W11 x64; install online, then network off → full workflow → uninstall. Only tested on this dev PC so far (ARM64, x64 emulation)
 - [ ] Code signing (SmartScreen warns "unknown publisher" until then): certificate or Azure Trusted Signing. Decision pending
 - [ ] App icon (the installer and shortcut still use the default Tauri icon)
