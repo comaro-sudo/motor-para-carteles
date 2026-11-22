@@ -11,7 +11,7 @@
  *   tickets · logos
  * on a deep solid colour with a bright accent.
  */
-import { cityText, formatShowDate, supportActs, ticketsText, timeText, venueName } from '../showLayout';
+import { cityText, formatShowDate, supportActs, ticketsText, timeText, venueName, fansOfText } from '../showLayout';
 import type { FlyerElement } from '../types';
 import { balanceLines, bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
 
@@ -96,6 +96,13 @@ export const nightTemplate: Template = {
       const px = w.fit(v, meta, 0.02, f.sw * 0.9, f.sw * 0.04, f.sw * 0.022);
       cursor -= px * w.lines(v, meta, px, 0.02);
       bottom.push(w.text('support', 'support', 'Support acts', v, meta, px, cursor, { ...center, letterSpacing: 0.02 }));
+      cursor -= f.gap * 0.6;
+    }
+    const fans = fansOfText(show, copy);
+    if (fans) {
+      const px = w.fit(fans, meta, 0.06, f.sw * 0.86, f.sw * 0.026, f.sw * 0.016);
+      cursor -= px * w.lines(fans, meta, px, 0.06);
+      bottom.push(w.text('fansOf', 'meta', 'For fans of', fans, meta, px, cursor, { ...center, letterSpacing: 0.06, fill: style.accent }));
       cursor -= f.gap * 0.6;
     }
     if (eventName && band) {

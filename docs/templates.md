@@ -9,8 +9,17 @@ The layouts the generator uses. Each one corresponds to an archetype in `flyer-r
 | `editorial` | Minimal editorial | F | Framed, centred, ~72% width, aspect 0.8–1.3 | serif, mono | colour 6 · B&W 4 |
 | `lineup` | Typographic lineup | C | Strip across the top (27% of height) | condensed, heavy | colour 4 · B&W 3 · duotone 3 |
 | `night` | Themed night | J | Framed, centred, tilted ±3° | condensed, heavy, serif | colour 4 · duotone 4 · B&W 2 |
+| `admat` | Tour admat | I | Inset, full safe width, top | condensed, heavy | colour 4 · B&W 4 · duotone 2 |
+| `grid` | Photo grid | D | 2×2 square cells (4 photos) | condensed, heavy | B&W 4 · colour 4 · duotone 2 |
+| `collage` | Photo collage | E | 3–4 prints in two staggered columns, ±3° | heavy, serif, condensed | colour 5 · B&W 3 · duotone 2 |
+| `promo` | Promo badge | G | Inset, full safe width + starburst badge | heavy, condensed | colour 6 · duotone 2 · B&W 2 |
+| `centerpiece` | Logo centerpiece | B | Strip across the top (26%) | condensed, serif, heavy | duotone 4 · B&W 4 · colour 2 |
 
-**When a template is used** (`applies`): `lineup` needs a main band + at least one support act; `night` needs an event name. The others always apply.
+**When a template is used** (`applies`): `lineup` needs a main band + at least one support act; `night` needs an event name; `admat` needs tour dates; `grid` 2+ photos, `collage` 3+; `promo` something to promote (free with RSVP, a price, an age limit or extras); `centerpiece` a band logo. The others always apply.
+
+**First batch** (`inFirstBatch`): poster, house, editorial, lineup, night, and the tour admat when the show has tour dates. Grid, collage, promo and centerpiece come only in sampled batches ("Generate more", "More like this", drag a photo onto a card): the first batch already shows every photo in every layout, and these would multiply it. Templates are filtered *before* seeds are drawn, so flyers of existing shows don't change.
+
+**Faces**: none of these layouts puts text on a photo; the promo badge goes in the first photo corner (top right, top left, bottom right, bottom left) that covers no face, and is left out when all four would. The face property test (`faceLayout.test.ts`) checks every layout with random faces. Review samples: `node tests/e2e/run.mjs template-samples` → `reference/test-shows/braille/output/new-layouts-2026-11-22/`.
 
 ## poster — Photo poster
 ```
@@ -88,13 +97,35 @@ tickets · age · logos
 ```
 Deep background from the photo colour, white text, bright accent. Without an event name it falls back to the band (or logo) as the headline.
 
+## admat — Tour admat
+```
+┌──────── photo ────────┐
+BRAILLE                          ← logo or name
+con PUNKIS · 213 QUINTAS
+12 DIC · CDMX · FORO INDIE ROCKS  ← every stop (show date + tourDates), date order, bind `tour`
+13 DIC · GUADALAJARA · BAR AMÉRICAS
+16 ENE · MONTERREY · NODRIZA ESTUDIO
+tickets · age · logos
+```
+Without tour dates (only reachable by hand) it shows the usual date / venue block.
+
+## grid — Photo grid
+2×2 square cells: the flyer's photo (`mainPhoto`) and three other photos of the pool (`photo:1…3`, picked by the seed, never "don't use" photos; a small pool repeats the main photo zoomed). Headline, then support / fans of / date / venue / tickets below.
+
+## collage — Photo collage
+Headline on top; 3–4 photos as prints in two staggered columns, each tilted ±3°, never overlapping; details below (date in the accent).
+
+## promo — Promo badge
+Big photo, headline and details below, and a **starburst badge** (`label: starburst`, bind `extras`) with, in order of preference: FREE W/ RSVP, the door price, the presale price, the age limit, the extras line. Minimal density drops the prices, so its minimal version has no badge.
+
+## centerpiece — Logo centerpiece
+The band logo as the artwork: as large as the middle allows, tinted with the accent; a photo strip on top; details below.
+
+## For fans of
+`show.fansOf` (Show details → Event → "For fans of"; commas between names) prints as **FOR FANS OF A · B · C** / **PARA FANS DE …** (bind `fansOf`, accent colour) in `night`, `grid`, `collage`, `promo` and `centerpiece`. Minimal density drops it.
+
 ## Support acts with their city (all stacked lineups)
 From the user's own edit (`flyer-research.md` §7b): each act is its **name** (template font, `support:N`) plus its **city** (`origin:N`), lowercase in parentheses, in the light **note** font at about half size, on the same baseline, the pair centred together. Helper: `actLines()` in `templates/common.ts`. More than 4 acts fall back to one joined line.
 
 ## Planned (from `flyer-research.md`)
-- **J+** "for fans of" artist lists / logo walls on themed nights
-- **I** tour admat (finished artwork + date/venue block)
-- **B** illustration centrepiece
-- **D** modular grid
-- **E** portrait collage
-- **G** promo badge (starbursts)
+- Logo walls (a grid of the support acts' logos) on themed nights: needs a logo per act.

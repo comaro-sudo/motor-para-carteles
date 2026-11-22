@@ -589,6 +589,7 @@ export function ShowDialog() {
           <Field label="Extras / notes">
             {input('extras', 'e.g. + VIP meet & greet, Matinee, Costume contest', { list: 'event-extras' })}
           </Field>
+          <Field label="For fans of">{input('fansOf', 'e.g. Turnstile, Fugazi, Drug Church')}</Field>
           <datalist id="event-extras">
             <option value="+ VIP meet & greet" />
             <option value="Matinee" />

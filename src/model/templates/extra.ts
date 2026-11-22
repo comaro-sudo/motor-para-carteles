@@ -1,0 +1,345 @@
+/**
+ * More layouts from the flyer research (flyer-research.md §2), added 2026-11-22:
+ *
+ *   grid        D — modular grid: 2×2 photo grid, headline and details below
+ *   collage     E — portrait collage: three or four photos scattered like prints, no overlaps
+ *   promo       G — promo badge: big photo, starburst badge (FREE W/ RSVP, price, 18+) in the corner
+ *                   that covers no face, headline and details below
+ *   admat       I — tour admat: photo, headline, every tour stop as its own line
+ *   centerpiece B — illustration centerpiece: the band logo as the artwork, photo strip on top
+ *
+ * They only place text and badges outside photos or in corners checked against faces, so the
+ * never-cover-a-face rule (plan P4) holds for every layout (property test in faceLayout.test.ts).
+ * Except the tour admat, they are made by sampled batches only (`inFirstBatch: false`): the first
+ * batch already puts every photo in every layout.
+ */
+import { coveredFaceArea } from '../faceLayout';
+import { cityText, fansOfText, formatShowDate, headlineOf, supportActs, ticketsText, timeText, tourLines, venueName } from '../showLayout';
+import type { Asset, FlyerElement, ImageElement } from '../types';
+import { bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type BuildCtx, type Template, type Writer } from './common';
+
+/** Up to `n` other photos of the pool (not the flyer's own, not "don't use"), picked by the seed. */
+function otherPhotos(ctx: BuildCtx, n: number): Asset[] {
+  const unused = new Set(ctx.show.unusedPhotoIds ?? []);
+  const ids = ctx.show.photoIds.filter((id) => id !== ctx.photo?.id && !unused.has(id) && ctx.assets[id] && !ctx.assets[id].mirrorOf);
+  const shuffled = [...ids].sort((a, b) => (a < b ? -1 : 1)).sort(() => ctx.rng() - 0.5);
+  return shuffled.slice(0, n).map((id) => ctx.assets[id]);
+}
+
+/** The headline (band logo or name / event name) at y; returns its element and height. */
+function headline(ctx: BuildCtx, w: Writer, y: number, maxH: number, widthShare = 0.92): { el: FlyerElement | null; h: number } {
+  const { f } = w;
+  const head = headlineOf(ctx.show);
+  const logo = head.bind === 'headliner' ? bandLogo(ctx) : undefined;
+  if (logo) return logoHeadline(ctx, logo, y, f.sw * widthShare, maxH, ctx.style.fg, 'center');
+  if (!head.text) return { el: null, h: 0 };
+  const s = fitStretch(w, head.text.toUpperCase(), ctx.fonts.display, Math.min(maxH, f.sw * 0.16), f.sw * widthShare);
+  const el = w.text(head.bind, 'headliner', 'Headline', head.text.toUpperCase(), ctx.fonts.display, s.px, y, { align: 'center', stretch: s.stretch, lineHeight: 0.9 });
+  return { el, h: s.px * 0.95 };
+}
+
+/** Support acts, date · time, venue · city, tickets, bottom-up from `bottom`; returns the elements and the top. */
+function details(ctx: BuildCtx, w: Writer, bottom: number, opts: { accentDate?: boolean; tickets?: boolean } = {}): { elements: FlyerElement[]; top: number } {
+  const { f, copy } = w;
+  const { show, fonts, style } = ctx;
+  const heavy = { family: fonts.meta.family, weight: Math.max(fonts.meta.weight, 700) };
+  const out: FlyerElement[] = [];
+  let cursor = bottom;
+  const center = { align: 'center' as const };
+  if (opts.tickets !== false) {
+    const t = [ticketsText(show, copy), show.ageLimit.trim().toUpperCase()].filter(Boolean).join(' · ');
+    if (t) {
+      const px = w.fit(t, fonts.meta, 0.06, f.sw * 0.9, f.sw * 0.026, f.sw * 0.018);
+      cursor -= px * w.lines(t, fonts.meta, px, 0.06);
+      out.push(w.text('tickets', 'meta', 'Tickets', t, fonts.meta, px, cursor, { ...center, letterSpacing: 0.06 }));
+      cursor -= f.gap;
+    }
+  }
+  const venue = [venueName(show), cityText(show)].filter(Boolean).join(' · ').toUpperCase();
+  if (venue) {
+    const px = w.fit(venue, heavy, 0.04, f.sw * 0.9, f.sw * 0.045, f.sw * 0.024);
+    cursor -= px * w.lines(venue, heavy, px, 0.04);
+    out.push(w.text('venue', 'meta', 'Venue', venue, heavy, px, cursor, { ...center, letterSpacing: 0.04 }));
+    cursor -= f.gap * 0.5;
+  }
+  const date = [formatShowDate(show.date, ctx.locale, 'long', show.dateStyle), timeText(show, copy)].filter(Boolean).join(' · ').toUpperCase();
+  if (date) {
+    const px = w.fit(date, heavy, 0.04, f.sw * 0.9, f.sw * 0.05, f.sw * 0.026);
+    cursor -= px;
+    out.push(w.text('date', 'meta', 'Date', date, heavy, px, cursor, { ...center, letterSpacing: 0.04, ...(opts.accentDate ? { fill: style.accent } : {}) }));
+    cursor -= f.gap;
+  }
+  const fans = fansOfText(show, copy);
+  if (fans) {
+    const px = w.fit(fans, fonts.meta, 0.06, f.sw * 0.86, f.sw * 0.024, f.sw * 0.016);
+    cursor -= px * w.lines(fans, fonts.meta, px, 0.06);
+    out.push(w.text('fansOf', 'meta', 'For fans of', fans, fonts.meta, px, cursor, { ...center, letterSpacing: 0.06, fill: style.accent }));
+    cursor -= f.gap * 0.6;
+  }
+  const acts = supportActs(show.support).map((a) => a.toUpperCase());
+  if (acts.length) {
+    const v = `${show.supportLabel.trim() || copy.with} ${acts.join(' · ')}`;
+    const px = w.fit(v, fonts.meta, 0.02, f.sw * 0.9, f.sw * 0.038, f.sw * 0.022);
+    cursor -= px * w.lines(v, fonts.meta, px, 0.02);
+    out.push(w.text('support', 'support', 'Support acts', v, fonts.meta, px, cursor, { ...center, letterSpacing: 0.02 }));
+    cursor -= f.gap;
+  }
+  return { elements: out, top: cursor };
+}
+
+// --- D: modular grid ------------------------------------------------------------------------------
+
+export const gridTemplate: Template = {
+  id: 'grid',
+  name: 'Photo grid',
+  description: 'Four photos in a grid, headline and details below.',
+  fontKinds: ['condensed', 'heavy'],
+  placements: ['inset'],
+  photoAspect: 1.0,
+  preference: 1,
+  treatments: { bw: 4, color: 4, duotone: 2 },
+  inFirstBatch: false,
+  applies: (show) => show.photoIds.length >= 2,
+  build(ctx) {
+    const w = writer(ctx);
+    const { f } = w;
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    const block = details(ctx, w, logos.top);
+    const headH = f.sh * 0.14;
+    const head = headline(ctx, w, block.top - headH - f.gap * 0.5, headH);
+    const gridBottom = block.top - head.h - f.gap * 1.5;
+    const gut = f.gap * 0.6;
+    const cell = Math.min((f.sw - gut) / 2, (gridBottom - f.sy - gut) / 2);
+    const gx = f.sx + (f.sw - (cell * 2 + gut)) / 2;
+    const others = otherPhotos(ctx, 3);
+    const photos = [ctx.photo, ...others];
+    while (photos.length < 4) photos.push(ctx.photo); // small pools repeat the main photo (other crop)
+    const els: FlyerElement[] = [];
+    photos.forEach((p, i) => {
+      if (!p) return;
+      const box = { x: gx + (i % 2) * (cell + gut), y: f.sy + Math.floor(i / 2) * (cell + gut), w: cell, h: cell };
+      const el = photoBox({ ...ctx, photo: p }, box, i === 0 ? 'mainPhoto' : `photo:${i}`, { zoom: p === ctx.photo && i > 0 ? 1.4 : 1 });
+      if (el) els.push(el);
+    });
+    if (head.el) {
+      // Headline sits right under the grid.
+      head.el.y = (gridBottom + f.gap) / f.H;
+      els.push(head.el);
+    }
+    return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
+  },
+};
+
+// --- E: portrait collage ----------------------------------------------------------------------------
+
+export const collageTemplate: Template = {
+  id: 'collage',
+  name: 'Photo collage',
+  description: 'Three or four photos scattered like prints, headline on top, details below.',
+  fontKinds: ['heavy', 'serif', 'condensed'],
+  placements: ['inset'],
+  photoAspect: 1.2,
+  preference: 1,
+  treatments: { color: 5, bw: 3, duotone: 2 },
+  inFirstBatch: false,
+  applies: (show) => show.photoIds.length >= 3,
+  build(ctx) {
+    const w = writer(ctx);
+    const { f } = w;
+    const els: FlyerElement[] = [];
+    const head = headline(ctx, w, f.sy, f.sh * 0.15);
+    if (head.el) els.push(head.el);
+    const top = f.sy + head.h + f.gap * 1.5;
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    const block = details(ctx, w, logos.top, { accentDate: true });
+    const bottom = block.top - f.gap;
+    const photos = [ctx.photo, ...otherPhotos(ctx, 3)].filter((p): p is Asset => !!p);
+    // Two staggered columns; each print a little rotated (±4°), never overlapping another.
+    // Prints fill their column; their shape (square to 4:5 portrait) follows the space left.
+    const colW = f.sw * 0.47;
+    const rows = Math.ceil(photos.length / 2);
+    const stagger = 0.18;
+    const rowH = (bottom - top) / (rows + stagger);
+    const ph = Math.min(rowH * 0.94, colW * 0.94 * 1.25);
+    const pw = Math.min(colW * 0.94, ph / 0.85);
+    photos.forEach((p, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = f.sx + col * (f.sw - colW) + (colW - pw) / 2;
+      const y = top + row * rowH + (col === 1 ? rowH * stagger : 0) + (rowH * 0.94 - ph) / 2;
+      const angle = (ctx.rng() * 2 - 1) * 3;
+      const el = photoBox({ ...ctx, photo: p }, { x, y, w: pw, h: ph }, i === 0 ? 'mainPhoto' : `photo:${i}`);
+      if (el) els.push({ ...el, rotation: angle });
+    });
+    return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
+  },
+};
+
+// --- G: promo badge ------------------------------------------------------------------------------------
+
+/** The badge's words: free with RSVP, else the door price, else the age limit, else the extras line. */
+export function promoText(ctx: BuildCtx, w: Writer): string {
+  const s = ctx.show;
+  if (s.freeWithRsvp) return w.copy.freeWithRsvp;
+  if (s.priceDoor.trim()) return s.priceDoor.trim().toUpperCase();
+  if (s.pricePresale.trim()) return s.pricePresale.trim().toUpperCase();
+  if (s.ageLimit.trim()) return s.ageLimit.trim().toUpperCase();
+  return (s.extras ?? '').trim().toUpperCase();
+}
+
+export const promoTemplate: Template = {
+  id: 'promo',
+  name: 'Promo badge',
+  description: 'Big photo with a starburst badge (free, price, 18+) in a corner that covers no face.',
+  fontKinds: ['heavy', 'condensed'],
+  placements: ['inset'],
+  photoAspect: 1.0,
+  preference: 1,
+  treatments: { color: 6, duotone: 2, bw: 2 },
+  inFirstBatch: false,
+  applies: (show) => !!(show.freeWithRsvp || show.priceDoor.trim() || show.pricePresale.trim() || show.ageLimit.trim() || (show.extras ?? '').trim()),
+  build(ctx) {
+    const w = writer(ctx);
+    const { f } = w;
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    const block = details(ctx, w, logos.top);
+    const headH = f.sh * 0.13;
+    const head = headline(ctx, w, 0, headH);
+    const photoBottom = block.top - head.h - f.gap * 1.5;
+    const els: FlyerElement[] = [];
+    const p = photoBox(ctx, { x: f.sx, y: f.sy, w: f.sw, h: photoBottom - f.sy });
+    if (p) els.push(p);
+    if (head.el) {
+      head.el.y = (photoBottom + f.gap) / f.H;
+      els.push(head.el);
+    }
+    // Badge in the corner of the photo that covers the least face area (usually none).
+    const text = promoText(ctx, w);
+    if (text) {
+      const px = w.fit(text, ctx.fonts.display, 0, f.sw * 0.22, f.sw * 0.06, f.sw * 0.028);
+      const bw = f.sw * 0.3;
+      const corners = [
+        { x: f.sx + f.sw - bw - f.gap, y: f.sy + f.gap * 2, r: -12 },
+        { x: f.sx + f.gap, y: f.sy + f.gap * 2, r: 10 },
+        { x: f.sx + f.sw - bw - f.gap, y: photoBottom - px * 3, r: 8 },
+        { x: f.sx + f.gap, y: photoBottom - px * 3, r: -8 },
+      ];
+      const badgeAt = (c: (typeof corners)[number]) =>
+        w.text('extras', 'meta', 'Badge', text, ctx.fonts.display, px, c.y, {
+          align: 'center',
+          x: c.x / f.W,
+          w: bw / f.W,
+          rotation: c.r,
+          fill: '#111111',
+          stroke: '#111111',
+          strokeWidth: 0,
+          label: { shape: 'starburst', fill: ctx.style.accent === ctx.style.fg ? '#facc15' : ctx.style.accent, padding: 0.5 },
+        });
+      const doc = (b: FlyerElement) => ({ artboard: ctx.artboard, show: ctx.show, assets: ctx.assets, elements: [...els, b] });
+      // The first corner that covers no face; none free (faces everywhere) → no badge, the price is in the ticket line anyway.
+      const free = corners.map((c) => badgeAt(c)).find((b) => coveredFaceArea(doc(b), ctx.measure) === 0);
+      if (free) els.push(free);
+    }
+    return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
+  },
+};
+
+// --- I: tour admat ---------------------------------------------------------------------------------------
+
+export const admatTemplate: Template = {
+  id: 'admat',
+  name: 'Tour admat',
+  description: 'Photo, headline, and every tour stop on its own line.',
+  fontKinds: ['condensed', 'heavy'],
+  placements: ['inset'],
+  photoAspect: 0.65,
+  preference: 1.5,
+  treatments: { color: 4, bw: 4, duotone: 2 },
+  applies: (show) => (show.tourDates ?? []).some((t) => t.date),
+  build(ctx) {
+    const w = writer(ctx);
+    const { f, copy } = w;
+    const { show, fonts } = ctx;
+    const heavy = { family: fonts.meta.family, weight: Math.max(fonts.meta.weight, 700) };
+    const els: FlyerElement[] = [];
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    let cursor = logos.top;
+    const stops = tourLines(show, ctx.locale);
+    if (!stops.length) {
+      // No tour stops (yet): the usual date / venue block.
+      const block = details(ctx, w, cursor);
+      els.push(...block.elements.reverse());
+      cursor = block.top;
+    }
+    // Tickets, then the stops (bottom-up so the list ends just above the tickets).
+    const t = stops.length ? [ticketsText(show, copy), show.ageLimit.trim().toUpperCase()].filter(Boolean).join(' · ') : '';
+    if (t) {
+      const px = w.fit(t, fonts.meta, 0.06, f.sw * 0.9, f.sw * 0.024, f.sw * 0.016);
+      cursor -= px * w.lines(t, fonts.meta, px, 0.06);
+      els.push(w.text('tickets', 'meta', 'Tickets', t, fonts.meta, px, cursor, { align: 'center', letterSpacing: 0.06 }));
+      cursor -= f.gap;
+    }
+    if (stops.length) {
+      const list = stops.join('\n');
+      const px = w.fit(list, heavy, 0.02, f.sw * 0.92, f.sw * 0.042, f.sw * 0.02);
+      const h = px * 1.25 * stops.length;
+      cursor -= h;
+      els.push(w.text('tour', 'meta', 'Tour dates', list, heavy, px, cursor, { align: 'center', lineHeight: 1.25, letterSpacing: 0.02 }));
+      cursor -= f.gap;
+    }
+    const acts = stops.length ? supportActs(show.support).map((a) => a.toUpperCase()) : [];
+    if (acts.length) {
+      const v = `${show.supportLabel.trim() || copy.with} ${acts.join(' · ')}`;
+      const px = w.fit(v, fonts.meta, 0.02, f.sw * 0.9, f.sw * 0.034, f.sw * 0.02);
+      cursor -= px * w.lines(v, fonts.meta, px, 0.02);
+      els.push(w.text('support', 'support', 'Support acts', v, fonts.meta, px, cursor, { align: 'center', letterSpacing: 0.02 }));
+      cursor -= f.gap;
+    }
+    const headH = f.sh * 0.13;
+    const head = headline(ctx, w, 0, headH);
+    cursor -= head.h;
+    if (head.el) {
+      head.el.y = cursor / f.H;
+      els.push(head.el);
+    }
+    cursor -= f.gap * 1.2;
+    const p = photoBox(ctx, { x: f.sx, y: f.sy, w: f.sw, h: Math.max(f.sh * 0.2, cursor - f.sy) });
+    return { background: ctx.style.bg, elements: [...(p ? [p] : []), ...els, ...logos.elements] };
+  },
+};
+
+// --- B: illustration centerpiece (the band logo as the artwork) -------------------------------------------
+
+export const centerpieceTemplate: Template = {
+  id: 'centerpiece',
+  name: 'Logo centerpiece',
+  description: 'The band logo as the big artwork in the middle, a photo strip on top, details below.',
+  fontKinds: ['condensed', 'serif', 'heavy'],
+  placements: ['inset'],
+  photoAspect: 0.4,
+  preference: 1,
+  treatments: { duotone: 4, bw: 4, color: 2 },
+  inFirstBatch: false,
+  applies: (show) => !!show.bandLogoId,
+  build(ctx) {
+    const w = writer(ctx);
+    const { f } = w;
+    const els: FlyerElement[] = [];
+    const stripH = f.sh * 0.26;
+    const p: ImageElement | null = photoBox(ctx, { x: f.sx, y: f.sy, w: f.sw, h: stripH });
+    if (p) els.push(p);
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    const block = details(ctx, w, logos.top, { accentDate: true });
+    const logo = bandLogo(ctx);
+    const space = block.top - (f.sy + stripH) - f.gap * 3;
+    if (logo) {
+      const r = logoHeadline(ctx, logo, 0, f.sw, space * 0.92, ctx.style.accent, 'center');
+      r.el.y = (f.sy + stripH + f.gap * 1.5 + (space - r.h) / 2) / f.H;
+      els.push(r.el);
+    } else {
+      const head = headline(ctx, w, f.sy + stripH + f.gap * 2, space * 0.6);
+      if (head.el) els.push(head.el);
+    }
+    return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
+  },
+};

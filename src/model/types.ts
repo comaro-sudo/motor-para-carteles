@@ -41,6 +41,7 @@ export type Binding =
   | 'address' // address, city, state
   | 'tickets' // ticket platform + prices
   | 'tour' // the other tour dates, one per line
+  | 'fansOf' // "for fans of" list of similar bands
   | `photo:${number}`
   | `logo:${number}`
   | `support:${number}` // one act per line
@@ -287,6 +288,8 @@ export interface ShowInfo {
   bandLogoId: string | null;
   supportLabel: string;
   support: Act[];
+  /** Similar, better-known bands: "FOR FANS OF A · B · C" (optional, printed by some layouts). */
+  fansOf?: string;
   // Tickets
   tickets: string;
   pricePresale: string;

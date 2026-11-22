@@ -313,7 +313,7 @@ describe("'every' mode: every photo in every layout", () => {
   it('one flyer per photo × fitting template, photo by photo', () => {
     const { assets, info, photos } = fixture({}, 4);
     const r = planRecipes({ show: info, assets, fontPairs: pairs, count: 1, seed: 3, existing: [], mode: 'every' });
-    const fitting = TEMPLATES.filter((t) => !t.applies || t.applies(info));
+    const fitting = TEMPLATES.filter((t) => t.inFirstBatch !== false).filter((t) => !t.applies || t.applies(info));
     expect(r).toHaveLength(photos.length * fitting.length);
     for (const p of photos) for (const t of fitting) expect(r.filter((x) => x.photoId === p.id && x.templateId === t.id)).toHaveLength(1);
     expect(r.slice(0, fitting.length).every((x) => x.photoId === r[0].photoId)).toBe(true); // grouped by photo
@@ -583,5 +583,62 @@ describe('brand kits', () => {
     expect(new Set(rs.map((r) => r.templateId)).size).toBeGreaterThan(1);
     const only = firstBatch({ ...info, brandKit: { ...kit, onlyLayout: true } }, assets, pairs, 3);
     expect(new Set(only.map((r) => r.templateId))).toEqual(new Set(['house']));
+  });
+});
+
+describe('more layouts (grid, collage, promo badge, tour admat, logo centerpiece)', () => {
+  const { assets, info, photos } = fixture({ ...fullInfo(), priceDoor: '$15', fansOf: 'Turnstile, Fugazi' }, 4);
+  const build = (templateId: string, show = info) => buildFlyer({ templateId, photoId: photos[0].id, seed: 3, style: style() }, show, assets, env());
+  const rects = (d: ReturnType<typeof build>) =>
+    d.elements.filter((e) => e.type === 'image' && (e.bind === 'mainPhoto' || !!e.bind?.startsWith('photo:'))).map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.type === 'image' ? (e.w * e.aspect * d.artboard.width) / d.artboard.height : 0 }));
+  const overlap = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  it('are left out of the first batch, except the tour admat when the show has tour dates', () => {
+    const first = planRecipes({ show: info, assets, fontPairs: pairs, count: 0, seed: 1, existing: [], mode: 'every' });
+    expect(first.some((r) => ['grid', 'collage', 'promo', 'centerpiece', 'admat'].includes(r.templateId))).toBe(false);
+    const tour = { ...info, tourDates: [{ date: '2026-12-06', venue: 'Mohawk', city: 'Austin' }] };
+    const withTour = planRecipes({ show: tour, assets, fontPairs: pairs, count: 0, seed: 1, existing: [], mode: 'every' });
+    expect(withTour.filter((r) => r.templateId === 'admat')).toHaveLength(4);
+  });
+
+  it('grid: four different photos, no overlaps', () => {
+    const d = build('grid');
+    const imgs = d.elements.filter((e) => e.type === 'image' && (e.bind === 'mainPhoto' || !!e.bind?.startsWith('photo:')));
+    expect(new Set(imgs.map((e) => (e.type === 'image' ? e.assetId : '')))).toHaveProperty('size', 4);
+    const r = rects(d);
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) expect(overlap(r[i], r[j])).toBe(false);
+  });
+
+  it('collage: prints do not overlap each other', () => {
+    const r = rects(build('collage'));
+    expect(r.length).toBe(4);
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) expect(overlap(r[i], r[j]), `${i} ${j}`).toBe(false);
+  });
+
+  it('promo: a starburst badge with the door price; applies only when there is something to promote', () => {
+    const badge = build('promo').elements.find((e) => e.type === 'text' && e.label?.shape === 'starburst');
+    expect(badge?.type === 'text' && badge.text).toBe('$15');
+    const free = build('promo', { ...info, freeWithRsvp: true }).elements.find((e) => e.type === 'text' && e.label);
+    expect(free?.type === 'text' && free.text).toBe('FREE W/ RSVP');
+    const promo = TEMPLATES.find((t) => t.id === 'promo')!;
+    expect(promo.applies!({ ...info, priceDoor: '', pricePresale: '', ageLimit: '', extras: '', freeWithRsvp: false })).toBe(false);
+  });
+
+  it('admat: every tour stop on its own line, in date order', () => {
+    const tour = { ...info, tourDates: [{ date: '2026-12-07', venue: 'Paper Tiger', city: 'San Antonio' }, { date: '2026-12-06', venue: 'Mohawk', city: 'Austin' }] };
+    const list = textOf(build('admat', tour), 'tour')!;
+    expect(list.split('\n')).toHaveLength(3);
+    expect(list.split('\n')[1]).toContain('AUSTIN');
+  });
+
+  it('centerpiece needs a band logo', () => {
+    const c = TEMPLATES.find((t) => t.id === 'centerpiece')!;
+    expect(c.applies!(info)).toBe(false);
+    expect(c.applies!({ ...info, bandLogoId: 'x' })).toBe(true);
+  });
+
+  it('"for fans of" prints on the night layout and the new ones', () => {
+    const show = { ...info, eventName: 'Fest' };
+    for (const id of ['night', 'grid', 'promo']) expect(textOf(build(id, show), 'fansOf'), id).toBe('FOR FANS OF TURNSTILE · FUGAZI');
   });
 });

@@ -23,6 +23,7 @@ export interface Copy {
   cover: string;
   with: string;
   freeWithRsvp: string;
+  fansOf: string;
 }
 
 const COPY_ES: Copy = {
@@ -35,6 +36,7 @@ const COPY_ES: Copy = {
   cover: 'COVER',
   with: 'CON',
   freeWithRsvp: 'ENTRADA LIBRE C/ RSVP',
+  fansOf: 'PARA FANS DE',
 };
 const COPY_EN: Copy = {
   presents: 'PRESENTS',
@@ -46,6 +48,7 @@ const COPY_EN: Copy = {
   cover: 'COVER',
   with: 'W/',
   freeWithRsvp: 'FREE W/ RSVP',
+  fansOf: 'FOR FANS OF',
 };
 
 export const isSpanish = (locale?: string) => !!locale?.toLowerCase().startsWith('es');
@@ -247,4 +250,10 @@ export function tourLines(show: ShowInfo, locale?: string): string[] {
     return `${d.getDate()} ${month}`;
   };
   return stops.map((t) => [short(t.date), t.city.trim().toUpperCase(), t.venue.trim().toUpperCase()].filter(Boolean).join(' · '));
+}
+
+/** "FOR FANS OF A · B · C" from the show's list (commas or · between names); '' when empty. */
+export function fansOfText(show: Pick<ShowInfo, 'fansOf'>, copy: Copy): string {
+  const names = (show.fansOf ?? '').split(/[,·;/]+/).map((n) => n.trim().toUpperCase()).filter(Boolean);
+  return names.length ? `${copy.fansOf} ${names.join(' · ')}` : '';
 }

@@ -359,7 +359,8 @@ export default async function () {
 
   await page.click(`.card[data-variant="${pair.b}"] [title^="Variations"]`);
   await page.waitForSelector('[data-testid=variations-menu]');
-  await page.click('[data-testid=variations-menu] [data-lock="treatment"]');
+  // Clicked in the page: thumbnails still updating re-render the menu between lookup and a mouse click.
+  await page.$eval('[data-testid=variations-menu] [data-lock="treatment"]', (e) => e.click());
   const chip = await page.$eval('[data-testid=lock-chips]', (e) => e.textContent).catch(() => '');
   await page.mouse.move(5, 5);
   const nLock = await state(() => window.__flyer.useProject.getState().variants.length);

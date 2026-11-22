@@ -37,7 +37,7 @@ Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, a
 | Axis | Values | How it's chosen (`pickStyle`) |
 |---|---|---|
 | Template (sampled batches) | weighted by `template.preference` (learned from the user's favourites: poster 3, house 1.6, lineup 1.2, night 0.6, editorial 0.3), fair-shared |
-| Template (first batch) | poster, house, editorial, lineup, night | Round-robin across the templates that **apply** to the show (`template.applies`: lineup needs support acts, night needs an event name), random start |
+| Template (first batch) | poster, house, editorial, lineup, night (+ admat with tour dates; grid, collage, promo, centerpiece in sampled batches only, `inFirstBatch: false`) | Round-robin across the templates that **apply** to the show (`template.applies`: lineup needs support acts, night needs an event name), random start |
 | Photo crop | — | `coverCrop` aims for the **detected faces** (`analysis.faces`, found at import by a local ONNX face detector); without faces: upper-middle / centre. **Too square for the frame** (the faces don't all fit): the frame uses the photo's `_mirrors` companion at full width (see below) |
 | Photo | any pool photo | **Weighted fair share** per template: `photoWeight` (blur penalty, blown-highlight penalty, fit to `template.photoAspect`) ÷ (times used + 1). In pools of 6+, photos below 45% of the template's best are skipped |
 | Treatment | colour / B&W / duotone (+ **neon** via Variations only, so existing seeds keep their results) | Weighted per template (`template.treatments`); **very dark photos (mean brightness < 0.2) always keep their colours** (B&W and duotone turn them near-black) |

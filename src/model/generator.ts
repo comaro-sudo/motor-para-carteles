@@ -80,6 +80,7 @@ export function showForDensity(show: ShowInfo, density: Style['density'] | undef
     headlinerOrigin: '',
     releaseNote: '',
     extras: '',
+    fansOf: '',
     supportLabel: '',
     tickets: '',
     pricePresale: '',
@@ -191,11 +192,13 @@ export function planRecipes(input: PlanInput): Recipe[] {
     }),
   );
   if (input.mode === 'every') {
-    // Photo by photo (in the order given), each through every fitting layout.
+    // Photo by photo (in the order given), each through every fitting layout of the first batch
+    // (newer layouts come in sampled batches only; filtered before drawing seeds, so old flyers don't change).
+    const firstTemplates = templates.filter((t) => t.inFirstBatch !== false);
     const hasLogo = !!(input.show.bandLogoId && input.assets[input.show.bandLogoId]);
     const every: Recipe[] = [];
     for (const photoId of photos) {
-      for (const template of templates) {
+      for (const template of firstTemplates) {
         const seed = Math.floor(rng() * 2 ** 31);
         const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo) };
         const versions = [r];

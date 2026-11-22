@@ -49,7 +49,7 @@ const busy = (msg: string) => useProject.getState().set({ busy: msg });
 
 // --- Environment for the generator ----------------------------------------------------
 
-async function buildEnv(): Promise<BuildEnv> {
+export async function buildEnv(): Promise<BuildEnv> {
   await whenFontsReady();
   const families = useFonts.getState().families;
   const fontPairs: FontPair[] = resolveFontPairs(

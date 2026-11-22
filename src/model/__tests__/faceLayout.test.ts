@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeAsset, makeImage, makeText, newDoc } from '../doc';
 import { coveredFaceArea, faceOverlaps, facesOfPhoto, textBox } from '../faceLayout';
 import { buildFlyer, type BuildEnv } from '../generator';
+import { TEMPLATES } from '../templates';
 import type { Crop, Style } from '../types';
 import { act, fixture, measure, pairs } from './helpers';
 
@@ -107,17 +108,23 @@ describe('random faces across every layout (plan P4 property test)', () => {
         const w = 0.04 + rng() * 0.16;
         return { x: rng() * (1 - w), y: rng() * 0.7, w, h: w * (0.9 + rng() * 0.4) };
       });
-      const { assets, info, photos } = fixture({ ...fullInfo(), eventName: 'Fest' }, 1);
-      const p = { ...photos[0], analysis: { ...photos[0].analysis!, faces } };
-      const all = { ...assets, [p.id]: p };
-      const show = { ...info, photoIds: [p.id] };
-      const recipes = planRecipes({ show, assets: all, fontPairs: pairs, count: 0, seed: k, existing: [], mode: 'every' });
+      // Three photos with the same faces, so the grid and collage layouts apply too.
+      const { assets, info, photos } = fixture({ ...fullInfo(), eventName: 'Fest', priceDoor: '$10', tourDates: [{ date: '2026-12-01', venue: 'Mohawk', city: 'Austin' }] }, 3);
+      const withFaces = photos.map((p0) => ({ ...p0, analysis: { ...p0.analysis!, faces } }));
+      const all = { ...assets, ...Object.fromEntries(withFaces.map((p0) => [p0.id, p0])) };
+      const show = { ...info, photoIds: withFaces.map((p0) => p0.id), bandLogoId: null };
+      const recipes = planRecipes({ show, assets: all, fontPairs: pairs, count: 0, seed: k, existing: [], mode: 'every' }).filter((r) => r.photoId === withFaces[0].id);
       for (const r of recipes) {
         const covered = coveredFaceArea(buildFlyer(r, show, all, env), measure);
         if (r.templateId === 'poster') {
           posters++;
           if (covered > 0) posterCovers++;
         } else expect(covered, `${r.templateId} with ${n} faces`).toBe(0);
+      }
+      // Layouts outside the first batch (sampled batches only): never cover a face either.
+      for (const t of TEMPLATES.filter((t0) => t0.inFirstBatch === false && (!t0.applies || t0.applies(show)))) {
+        const r = { ...recipes[1], templateId: t.id };
+        expect(coveredFaceArea(buildFlyer(r, show, all, env), measure), `${t.id} with ${n} faces`).toBe(0);
       }
       // Sampled batches swap a covering poster for another layout of the same photo.
       const swapped = avoidCoveredFaces(recipes, { show, assets: all, fontPairs: pairs, existing: [] }, env, 'photo');

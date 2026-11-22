@@ -56,6 +56,8 @@ export interface Template {
    * Learned from their favourites (BRAILLE, 2026-11-16: poster 14, house 6, lineup 4, night 1, editorial 0 of 25).
    */
   preference: number;
+  /** In the first batch (every photo × layout)? Default true; newer layouts come in sampled batches only. */
+  inFirstBatch?: boolean;
   /** Whether this layout suits the show (e.g. needs an event name or several bands). Default: always. */
   applies?: (show: ShowInfo) => boolean;
   /** Treatments with relative weights. */

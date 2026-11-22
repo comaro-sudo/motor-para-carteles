@@ -36,10 +36,8 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
 - [x] Lineup strip clutter penalty: wide photo strip penalizes cluttered backgrounds, preventing busy gear/wall-poster shots from dominating.
-- [ ] Face-aware rules for future full-bleed layouts (only the poster has text over the photo today)
-- [ ] J+ — "for fans of" artist lists / logo walls on themed nights
-- [ ] I — tour admat (finished artwork + date/venue block, tour date list)
-- [ ] B, D, E, G — illustration centerpiece, modular grid, portrait collage, promo badge
+- [x] Face-aware rules, J+ "for fans of", I tour admat, B/D/E/G (2026-11-22, see done.md)
+- [ ] Logo walls (support acts' logos in a grid): needs a logo field per act
 
 **2d. Show info fixes found in the 140-flyer research**
 - [x] Room/stage field (Side Room, Small Room, Main Stage)
