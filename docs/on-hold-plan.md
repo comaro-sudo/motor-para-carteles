@@ -33,7 +33,8 @@ Status: **planned 2026-11-22, not started.** Each item has a trigger (when it be
 
 ---
 
-## 2. Second face model (only for photos the first one misses)
+## 2. Second face model — **evaluated 2026-11-22, not adopted**
+**Result.** YuNet (2023mar, 0.23 MB, MIT) on the 26 BRAILLE photos vs the UltraFace faces saved in `braille.flyer` (script and sheets in `reference/test-shows/braille/output/face-models-2026-11-22/`): at score 0.6, UltraFace 48 faces, YuNet 47, **0 faces only YuNet found**. At 0.4: 3 YuNet-only boxes — 2 real but tiny (singer and drummer in a wide stage shot, below the size the layouts care about) and 1 false (a pink-lit shirt). Faces neither found are really hidden (hood, hair, backs). Nothing to gain on this show; revisit with a show whose photos the detector visibly misses, using the same script. The plan below is kept for that.
 
 **Why.** UltraFace misses faces in dim light, profiles, and faces half covered by hands or a microphone. "Mark faces…" (editor) is the manual fix. A missed face is the one case where text can cover a face.
 

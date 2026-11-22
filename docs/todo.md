@@ -11,7 +11,7 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Remaining, suggested order**
 - Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
-- `on-hold-plan.md` (2026-11-22): faster face detection done (worker pool; 25-photo upload 4.8 → 3.0 s); second face model (YuNet), CMYK PDF (LittleCMS, PDF/X-1a, the shop's profile), plastic-wrap overlay (samples first).
+- `on-hold-plan.md` (2026-11-22): faster face detection done (worker pool; 25-photo upload 4.8 → 3.0 s); second face model evaluated, not adopted (YuNet found no useful extra face on BRAILLE), CMYK PDF (LittleCMS, PDF/X-1a, the shop's profile), plastic-wrap overlay (samples first).
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
