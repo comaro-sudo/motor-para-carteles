@@ -11,7 +11,6 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Remaining, suggested order**
 1. Rebuild the installers (`npm run release`): the ones in `release/` predate everything above.
-3. Logo walls: needs a logo per support act (Show details) before a layout can use it.
 4. Image clean-up M3: optional AI pack (inpainting, text detector), shares the model setup with cut-outs.
 5. Small test gaps: folder add/relink in the desktop e2e (needs a scripted dialog).
 - Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
@@ -41,7 +40,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
 - [x] Lineup strip clutter penalty: wide photo strip penalizes cluttered backgrounds, preventing busy gear/wall-poster shots from dominating.
 - [x] Face-aware rules, J+ "for fans of", I tour admat, B/D/E/G (2026-11-22, see done.md)
-- [ ] Logo walls (support acts' logos in a grid): needs a logo field per act
+- [x] Logo walls (2026-11-22, done.md)
 
 **2d. Show info fixes found in the 140-flyer research**
 - [x] Room/stage field (Side Room, Small Room, Main Stage)

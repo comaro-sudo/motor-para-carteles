@@ -37,6 +37,8 @@ interface Form extends TextFields {
   photos: Asset[];
   logos: Asset[];
   bandLogo: Asset | null;
+  /** Support acts' logos by asset id (Act.logoId points here). */
+  actLogos: Record<string, Asset>;
 }
 
 type Required = 'photos' | 'date' | 'venue' | 'headline';
@@ -236,6 +238,7 @@ export function ShowDialog() {
       support: support.length ? support : [{ name: '', origin: '' }],
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
+      actLogos: Object.fromEntries(support.flatMap((a) => (a.logoId && assets[a.logoId] ? [[a.logoId, assets[a.logoId]]] : []))),
     });
     setTouched(false);
     setFolderNote(null);
@@ -420,18 +423,32 @@ export function ShowDialog() {
     setForm((prev) => prev && { ...prev, tourDates: prev.tourDates.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   const setAct = (i: number, patch: Partial<Act>) =>
     set({ support: form.support.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
+  /** A support act's logo: cleaned like the band logo (transparent, trimmed). */
+  const setActLogo = async (i: number, a: Asset | null) => {
+    const c = a ? await cleanLogo(a).catch(() => null) : null;
+    const logo = c ?? a;
+    setForm(
+      (prev) =>
+        prev && {
+          ...prev,
+          support: prev.support.map((x, j) => (j === i ? { ...x, logoId: logo?.id } : x)),
+          actLogos: logo ? { ...prev.actLogos, [logo.id]: logo } : prev.actLogos,
+          originals: c && a ? [...prev.originals, a] : prev.originals,
+        },
+    );
+  };
 
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, actLogos, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
       freeWithRsvp: !!freeWithRsvp,
       brandKit,
       tourDates: tourDates.map((t) => ({ date: t.date, venue: t.venue.trim(), city: t.city.trim() })).filter((t) => t.date && (t.venue || t.city)),
-      support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim() })).filter((a) => a.name),
+      support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim(), ...(a.logoId && actLogos[a.logoId] ? { logoId: a.logoId } : {}) })).filter((a) => a.name),
       photoIds: photos.map((p) => p.id),
       logoIds: logos.map((p) => p.id),
       bandLogoId: bandLogo?.id ?? null,
@@ -442,7 +459,8 @@ export function ShowDialog() {
       findSubject,
     };
     close();
-    await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : []), ...originals], mode);
+    const keptActLogos = show.support.flatMap((a) => (a.logoId ? [actLogos[a.logoId]] : []));
+    await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : []), ...keptActLogos, ...originals], mode);
   };
 
   return (
@@ -568,6 +586,13 @@ export function ShowDialog() {
                   value={a.origin}
                   onChange={(e) => setAct(i, { origin: e.target.value })}
                 />
+                <span className="act-logo" title="This act's logo (optional): the logo-wall layout shows it instead of the name">
+                  {a.logoId && form.actLogos[a.logoId] ? (
+                    <Thumbs items={[form.actLogos[a.logoId]]} contain onRemove={() => setAct(i, { logoId: undefined })} />
+                  ) : (
+                    <DropZone label="+ Logo" testId={`act-logo-${i}`} onFiles={([x]) => x && void setActLogo(i, x)} />
+                  )}
+                </span>
                 <button type="button" title="Remove" onClick={() => set({ support: form.support.filter((_, j) => j !== i) })}>
                   ✕
                 </button>

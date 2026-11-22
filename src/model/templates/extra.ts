@@ -41,7 +41,7 @@ function headline(ctx: BuildCtx, w: Writer, y: number, maxH: number, widthShare 
 }
 
 /** Support acts, date · time, venue · city, tickets, bottom-up from `bottom`; returns the elements and the top. */
-function details(ctx: BuildCtx, w: Writer, bottom: number, opts: { accentDate?: boolean; tickets?: boolean } = {}): { elements: FlyerElement[]; top: number } {
+function details(ctx: BuildCtx, w: Writer, bottom: number, opts: { accentDate?: boolean; tickets?: boolean; support?: boolean } = {}): { elements: FlyerElement[]; top: number } {
   const { f, copy } = w;
   const { show, fonts, style } = ctx;
   const heavy = { family: fonts.meta.family, weight: Math.max(fonts.meta.weight, 700) };
@@ -78,7 +78,7 @@ function details(ctx: BuildCtx, w: Writer, bottom: number, opts: { accentDate?: 
     out.push(w.text('fansOf', 'meta', 'For fans of', fans, fonts.meta, px, cursor, { ...center, letterSpacing: 0.06, fill: style.accent }));
     cursor -= f.gap * 0.6;
   }
-  const acts = supportActs(show.support).map((a) => a.toUpperCase());
+  const acts = opts.support === false ? [] : supportActs(show.support).map((a) => a.toUpperCase());
   if (acts.length) {
     const v = `${show.supportLabel.trim() || copy.with} ${acts.join(' · ')}`;
     const px = w.fit(v, fonts.meta, 0.02, f.sw * 0.9, f.sw * 0.038, f.sw * 0.022);
@@ -443,5 +443,79 @@ export const cutoutTemplate: Template = {
       }
     }
     return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
+  },
+};
+
+// --- Logo wall: the support acts' logos in a grid --------------------------------------------------------
+
+/** Support acts with a logo asset present. */
+const actLogos = (ctx: BuildCtx) => ctx.show.support.map((a) => (a.logoId ? ctx.assets[a.logoId] : undefined));
+
+export const logoWallTemplate: Template = {
+  id: 'logowall',
+  name: 'Logo wall',
+  description: 'Photo, the main band, then every support act as its logo in a grid (names where an act has none).',
+  fontKinds: ['condensed', 'heavy'],
+  placements: ['inset'],
+  photoAspect: 0.6,
+  preference: 1.2,
+  treatments: { bw: 4, color: 4, duotone: 2 },
+  inFirstBatch: false,
+  applies: (show) => show.support.filter((a) => a.name.trim() && a.logoId).length >= 2,
+  build(ctx) {
+    const w = writer(ctx);
+    const { f, copy } = w;
+    const { show, fonts, style } = ctx;
+    const els: FlyerElement[] = [];
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    // Details without the support line (the wall is the support line).
+    const block = details(ctx, w, logos.top, { accentDate: true, support: false });
+    const acts = show.support.filter((a) => a.name.trim());
+    const assetsOf = actLogos(ctx);
+    const n = acts.length;
+    const cols = n <= 2 ? n : n === 4 ? 2 : 3;
+    const rows = Math.ceil(n / cols);
+    const gap = f.gap * 0.8;
+    const cellW = (f.sw - gap * (cols - 1)) / cols;
+    const cellH = Math.min(cellW * 0.45, f.sh * 0.09);
+    const wallH = rows * cellH + (rows - 1) * gap;
+    let cursor = block.top - f.gap - wallH;
+    const wallTop = cursor;
+    // Label above the wall ("CON" / "W/" or the show's own label), small, in the accent.
+    const label = (show.supportLabel.trim() || copy.with).toUpperCase();
+    const lpx = f.sw * 0.026;
+    cursor -= lpx * 1.2 + gap * 0.5;
+    els.push(w.text('supportLabel', 'meta', 'Support label', label, fonts.meta, lpx, cursor, { align: 'center', letterSpacing: 0.12, fill: style.accent }));
+    acts.forEach((a, i) => {
+      const idx = show.support.indexOf(a);
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      // Last row centred when it isn't full.
+      const inRow = row === rows - 1 ? n - row * cols : cols;
+      const rowX = f.sx + (f.sw - (inRow * cellW + (inRow - 1) * gap)) / 2;
+      const cx = rowX + col * (cellW + gap);
+      const cy = wallTop + row * (cellH + gap);
+      const logo = assetsOf[idx];
+      if (logo) {
+        const r = logoHeadline(ctx, logo, 0, cellW * 0.9, cellH * 0.9, style.fg);
+        const lw = r.el.w * f.W;
+        els.push({ ...r.el, name: `Logo: ${a.name}`, bind: `support:${idx}`, role: 'support', x: (cx + (cellW - lw) / 2) / f.W, y: (cy + (cellH - r.h) / 2) / f.H });
+      } else {
+        const name = a.name.toUpperCase();
+        const px = w.fit(name, fonts.display, 0, cellW * 0.9, cellH * 0.55, cellH * 0.25);
+        els.push(w.text(`support:${idx}`, 'support', `Support ${idx + 1}`, name, fonts.display, px, cy + (cellH - px) / 2, { align: 'center', x: cx / f.W, w: cellW / f.W }));
+      }
+    });
+    // Main band (logo or name) above the wall, the photo above that.
+    const headH = f.sh * 0.12;
+    const head = headline(ctx, w, 0, headH);
+    cursor -= f.gap + head.h;
+    if (head.el) {
+      head.el.y = cursor / f.H;
+      els.push(head.el);
+    }
+    cursor -= f.gap;
+    const p = photoBox(ctx, { x: f.sx, y: f.sy, w: f.sw, h: Math.max(f.sh * 0.18, cursor - f.sy) });
+    return { background: style.bg, elements: [...(p ? [p] : []), ...els, ...block.elements.reverse(), ...logos.elements] };
   },
 };

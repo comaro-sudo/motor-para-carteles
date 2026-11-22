@@ -3,7 +3,8 @@ import { autoVariations, buildFlyer, planRecipes, showForDensity, type BuildEnv 
 import { contrast, luminance } from '../color';
 import { TEMPLATES } from '../templates';
 import type { Asset, FlyerDoc, Recipe, Style, TextElement } from '../types';
-import { makeAsset } from '../doc';
+import { makeAsset, usedAssetIds } from '../doc';
+import { blockOverlaps } from '../faceLayout';
 import { cleanCutout } from '../templates/extra';
 import { act, fixture, fullInfo, measure, pairs } from './helpers';
 
@@ -676,5 +677,34 @@ describe('cut-out layout (background removed, the band in front of its name)', (
   it('without a mask it is a plain photo layout', () => {
     const p = build(assets).elements.find((e) => e.bind === 'mainPhoto');
     expect(p?.type === 'image' && p.cutout).toBeFalsy();
+  });
+});
+
+describe('logo wall', () => {
+  const { assets, info, photos } = fixture({ ...fullInfo() }, 2);
+  const logo = (id: string) => ({ ...makeAsset({ name: id, width: 600, height: 200, mime: 'image/png', analysis: { avg: '#000000', palette: [], lumaTop: 0, lumaMid: 0, lumaBottom: 0, background: 'transparent' as const, content: { x: 0, y: 0, w: 1, h: 1 } } }), id });
+  const acts = [act('Glass Teeth'), act('Low Orbit'), act('Punkis')].map((a, i) => (i < 2 ? { ...a, logoId: `L${i}` } : a));
+  const show = { ...info, support: acts };
+  const all = { ...assets, L0: logo('L0'), L1: logo('L1') };
+  const d = buildFlyer({ templateId: 'logowall', photoId: photos[0].id, seed: 4, style: style() }, show, all, env());
+
+  it('applies with two or more act logos', () => {
+    const t = TEMPLATES.find((x) => x.id === 'logowall')!;
+    expect(t.applies!(show)).toBe(true);
+    expect(t.applies!({ ...show, support: acts.map((a, i) => (i === 0 ? a : { ...a, logoId: undefined })) })).toBe(false);
+  });
+
+  it('logos where an act has one, the name where it has none, nothing overlapping', () => {
+    const cell = (i: number) => d.elements.find((e) => e.bind === `support:${i}`);
+    expect(cell(0)?.type === 'image' && cell(0)?.type === 'image' && (cell(0) as { assetId: string }).assetId).toBe('L0');
+    expect(cell(1)?.type).toBe('image');
+    expect(cell(2)?.type === 'text' && cell(2)?.type === 'text' && (cell(2) as TextElement).text).toBe('PUNKIS');
+    expect(d.elements.some((e) => e.bind === 'support')).toBe(false); // no duplicate support line
+    expect(blockOverlaps(d, measure)).toEqual([]);
+    for (const e of d.elements) expect(e.y, e.name).toBeGreaterThanOrEqual(0);
+  });
+
+  it('act logos are kept when saving', () => {
+    expect([...usedAssetIds(show, [], all)]).toEqual(expect.arrayContaining(['L0', 'L1']));
   });
 });

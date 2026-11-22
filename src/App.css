@@ -979,3 +979,15 @@ button.link {
 .qr-pop input {
   width: 22em;
 }
+
+.support-row .act-logo {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+.support-row .act-logo .photo-drop,
+.support-row .act-logo .thumb {
+  width: 64px;
+  height: 30px;
+  font-size: 12px;
+}

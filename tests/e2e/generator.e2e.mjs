@@ -31,6 +31,10 @@ export default async function () {
     pricePresale: '$15',
     priceDoor: '$20',
     acts: [['Glass Teeth'], ['Low Orbit', 'Austin']],
+    actLogos: [
+      [0, path.join(FIXTURES, 'band-logo.png')],
+      [1, path.join(FIXTURES, 'band-logo.png')],
+    ],
   });
   await page.select('[data-testid=venue-preset]', 'Nodriza Estudio');
   const nodriza = await state(() => ['venue', 'address', 'city', 'state'].map((name) => document.querySelector(`input[name=${name}]`).value));
@@ -501,6 +505,16 @@ export default async function () {
   check('screenshot: page strip cut off, hover darkening undone, counts recorded; a normal photo untouched', cleaned.from && cleaned.edits?.undarken && cleaned.edits?.crop && cleaned.edits.crop.h < 0.95 && cleaned.edits.overlays?.length === 1 && cleaned.size[1] < 630 && cleaned.brightAfter > cleaned.brightBefore && cleaned.plainUntouched, JSON.stringify(cleaned));
   check('near-duplicate: the small B&W copy is the duplicate of the colour photo', JSON.stringify(cleaned.dupes) === JSON.stringify([['bw', 'colour']]), JSON.stringify(cleaned.dupes));
 
+  // Logo wall: the act logos from Show details are saved on the acts and drawn in the wall.
+  const wall = await state(async () => {
+    const { useProject, buildFlyer, buildEnv } = window.__flyer;
+    const st = useProject.getState();
+    const ids = st.show.support.map((a) => a.logoId);
+    const v = st.variants.find((x) => x.recipe);
+    const d = buildFlyer({ ...v.recipe, templateId: 'logowall' }, st.show, st.assets, await buildEnv());
+    return { ids: ids.map((id) => !!id && !!st.assets[id]), logos: d.elements.filter((e) => e.type === 'image' && /^support:/.test(e.bind)).length };
+  });
+  check('act logos: saved on the acts, drawn in the logo wall', JSON.stringify(wall) === JSON.stringify({ ids: [true, true], logos: 2 }), JSON.stringify(wall));
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   return failed();

@@ -73,7 +73,7 @@ export async function clickButton(page, scope, text) {
  * Fills the Show details dialog. `show` uses the input names of ShowDialog.tsx;
  * `acts` = [[name, origin], …]; `photos`/`logos`/`bandLogo` are file paths.
  */
-export async function fillShow(page, { photos = [], logos = [], bandLogo, acts = [], ...fields }) {
+export async function fillShow(page, { photos = [], logos = [], bandLogo, acts = [], actLogos = [], ...fields }) {
   await page.waitForSelector('[data-testid=photos-input]', { timeout: 30000 });
   if (photos.length) {
     await (await page.$('[data-testid=photos-input]')).uploadFile(...photos);
@@ -92,6 +92,11 @@ export async function fillShow(page, { photos = [], logos = [], bandLogo, acts =
     if (i > 0) await page.click('.add-support');
     await page.type(`input[name=support-${i}]`, n);
     if (o) await page.type(`input[name=support-origin-${i}]`, o);
+  }
+  // [act index, file]: a support act's logo (cleaned like the band logo).
+  for (const [i, file] of actLogos) {
+    await (await page.$(`[data-testid=act-logo-${i}]`)).uploadFile(file);
+    await page.waitForFunction((k) => document.querySelectorAll('.support-row')[k]?.querySelector('.act-logo img'), { timeout: 30000 }, i);
   }
 }
 

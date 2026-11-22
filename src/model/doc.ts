@@ -105,6 +105,7 @@ export function makeImage(asset: Asset, partial: Partial<ImageElement> = {}): Im
 export function usedAssetIds(show: ShowInfo, docs: { elements: FlyerDoc['elements'] }[], assets?: Record<string, Asset>): Set<string> {
   const used = new Set<string>([...show.photoIds, ...show.logoIds]);
   if (show.bandLogoId) used.add(show.bandLogoId);
+  for (const a of show.support) if (a.logoId) used.add(a.logoId);
   for (const d of docs)
     for (const el of d.elements)
       if (el.type === 'image') {

@@ -227,6 +227,8 @@ export interface CleanEdits {
 export interface Act {
   name: string;
   origin: string; // e.g. "LA", "Perú"; '' if unset
+  /** Asset id of this act's logo (optional): the logo-wall layout shows it instead of the name. */
+  logoId?: string;
 }
 
 /** Everything the Show details dialog asks for. Required: ≥1 photo, date, venue, and main band or event name. */

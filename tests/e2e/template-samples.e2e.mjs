@@ -37,6 +37,8 @@ export default async function () {
       ...st.show,
       priceDoor: st.show.priceDoor || '$150',
       fansOf: 'Turnstile, Fugazi, Drug Church',
+      // Logo wall: the support acts have no logo files here, so the band logo stands in for two of them.
+      support: st.show.support.map((a, i) => (i < 2 && st.show.bandLogoId ? { ...a, logoId: st.show.bandLogoId } : a)),
       tourDates: [
         { date: '2026-12-12', venue: 'Foro Indie Rocks', city: 'CDMX' },
         { date: '2026-12-13', venue: 'Bar Américas', city: 'Guadalajara' },
@@ -47,7 +49,7 @@ export default async function () {
     const photos = [...new Set(base.map((v) => v.recipe.photoId))].slice(0, 4);
     const masks = photos.filter((id) => useProject.getState().assets[id]?.cutoutId).length;
     const out = [];
-    for (const templateId of ['grid', 'collage', 'promo', 'admat', 'centerpiece', 'cutout']) {
+    for (const templateId of ['grid', 'collage', 'promo', 'admat', 'centerpiece', 'cutout', 'logowall']) {
       for (const [i, photoId] of photos.entries()) {
         const v = base.find((x) => x.recipe.photoId === photoId && x.recipe.templateId === ['house', 'editorial', 'poster', 'lineup'][i % 4]) ?? base.find((x) => x.recipe.photoId === photoId);
         const recipe = { ...v.recipe, templateId, seed: v.recipe.seed + i };
@@ -64,7 +66,7 @@ export default async function () {
   }, !!process.env.FRESH_MASKS);
   fs.mkdirSync(DIR, { recursive: true });
   for (const s of res) fs.writeFileSync(path.join(DIR, s.file), Buffer.from(s.data, 'base64'));
-  check('samples written', res.length === 24, `${res.length} images in ${DIR}`);
+  check('samples written', res.length === 28, `${res.length} images in ${DIR}`);
   const bad = res.filter((s) => s.faces || s.blocks).map((s) => `${s.file} faces ${s.faces} overlaps ${s.blocks}`);
   check('no face covered, no text overlaps', bad.length === 0, bad.join(' | '));
   check('cut-out masks made for the sample photos', masks === 4, `${masks} of 4`);

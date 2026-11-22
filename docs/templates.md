@@ -14,11 +14,12 @@ The layouts the generator uses. Each one corresponds to an archetype in `flyer-r
 | `collage` | Photo collage | E | 3–4 prints in two staggered columns, ±3° | heavy, serif, condensed | colour 5 · B&W 3 · duotone 2 |
 | `promo` | Promo badge | G | Inset, full safe width + starburst badge | heavy, condensed | colour 6 · duotone 2 · B&W 2 |
 | `centerpiece` | Logo centerpiece | B | Strip across the top (26%) | condensed, serif, heavy | duotone 4 · B&W 4 · colour 2 |
+| `logowall` | Logo wall | J+ | Inset, top; act logos in a grid below | condensed, heavy | B&W 4 · colour 4 · duotone 2 |
 | `cutout` | Cut-out | (text behind subject) | Background removed, band in front of the name | condensed, heavy | colour 4 · B&W 4 · duotone 3 |
 
-**When a template is used** (`applies`): `lineup` needs a main band + at least one support act; `night` needs an event name; `admat` needs tour dates; `grid` 2+ photos, `collage` 3+; `promo` something to promote (free with RSVP, a price, an age limit or extras); `centerpiece` a band logo. The others always apply.
+**When a template is used** (`applies`): `lineup` needs a main band + at least one support act; `night` needs an event name; `admat` needs tour dates; `grid` 2+ photos, `collage` 3+; `promo` something to promote (free with RSVP, a price, an age limit or extras); `centerpiece` a band logo; `logowall` 2+ support acts with a logo. The others always apply.
 
-**First batch** (`inFirstBatch`): poster, house, editorial, lineup, night, and the tour admat when the show has tour dates. Grid, collage, promo, centerpiece and cutout come only in sampled batches ("Generate more", "More like this", drag a photo onto a card): the first batch already shows every photo in every layout, and these would multiply it. Templates are filtered *before* seeds are drawn, so flyers of existing shows don't change.
+**First batch** (`inFirstBatch`): poster, house, editorial, lineup, night, and the tour admat when the show has tour dates. Grid, collage, promo, centerpiece, cutout and logowall come only in sampled batches ("Generate more", "More like this", drag a photo onto a card): the first batch already shows every photo in every layout, and these would multiply it. Templates are filtered *before* seeds are drawn, so flyers of existing shows don't change.
 
 **Faces**: none of these layouts puts text on a photo; the promo badge goes in the first photo corner (top right, top left, bottom right, bottom left) that covers no face, and is left out when all four would. The face property test (`faceLayout.test.ts`) checks every layout with random faces. Review samples: `node tests/e2e/run.mjs template-samples` → `reference/test-shows/braille/output/new-layouts-2026-11-22/`.
 
@@ -137,5 +138,5 @@ The photo's mask (`asset.cutoutId`) becomes its alpha. Tries photo tops from 0.4
 ## Support acts with their city (all stacked lineups)
 From the user's own edit (`flyer-research.md` §7b): each act is its **name** (template font, `support:N`) plus its **city** (`origin:N`), lowercase in parentheses, in the light **note** font at about half size, on the same baseline, the pair centred together. Helper: `actLines()` in `templates/common.ts`. More than 4 acts fall back to one joined line.
 
-## Planned (from `flyer-research.md`)
-- Logo walls (a grid of the support acts' logos) on themed nights: needs a logo per act.
+## logowall — Logo wall
+Photo on top, main band (logo or name), the support label ("CON", "W/" or the show's own), then a grid of the support acts: 2 columns for 2 or 4 acts, else 3, the last row centred. Each cell holds the act's logo (Show details → "+ Logo"; tinted, bind `support:N`) or, without one, its name in the display font. Date, venue and tickets below; no separate support line.
