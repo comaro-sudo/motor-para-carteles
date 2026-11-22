@@ -10,7 +10,7 @@
 2. ~~Don't lose work~~: done 2026-11-22.
 3. **Show info**: venue presets in the dialog (data exists), language override, date style presets (§2d).
 4. **Editor basics**: zoom/pan, edit text on the canvas, snapping guides, multi-select (§Phase 1).
-5. **Poster polish**: minimum logo size in the side column (BRAILLE 011), a little more space after a 3-line lineup in the house layout (§2b).
+5. ~~Poster polish~~: done 2026-11-22.
 6. **Faces**: a "mark face" tool in the editor for faces the detector misses (§P1–P4).
 7. **Image clean-up M2**: fill in the ♥/💬 counts left by the Instagram hover clean-up, repair from a duplicate (§Image clean-up).
 - Ask first: grit M2 (xerox, riso, paper/fold textures). The user rejected the first two pattern finishes.
@@ -34,8 +34,6 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Clutter / "is the band the subject" detection: faces are detected now, but a sharp photo full of posters (BRAILLE drummer) still ranks well. Needs subject detection (Phase 4). Meanwhile, reject in the gallery or remove from the pool.
 - [ ] Text position from where the empty space is (beyond faces): the poster already avoids faces and picks text colour from the area behind it; use the brightness grid to prefer calm areas
 - [ ] Let the user pick the background colour from the photo palette (house + editorial already use it)
-- [ ] Poster side column: the logo gets small in the 56% column (BRAILLE 011 logo version); allow a wider column or a minimum logo size when it still clears the faces
-- [ ] House: a little more space between a 3-line lineup and the date line
 - [ ] `_mirrors` follow-ups: faces printed on wall posters count as members, so the drummer photo (BRAILLE 323/325) switches to the mirror for no good reason. `facesFit` already ignores faces under a quarter of the biggest, so these poster faces are big enough to pass; needs "different plane" or subject detection. (The reflection now fades darker; if 383-style flyers still look odd, cap the mirrored share.)
 
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done

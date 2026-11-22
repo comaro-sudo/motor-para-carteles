@@ -170,8 +170,17 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
     const hw = fromBottom ? bw : w;
     if (logo) {
       const maxH = f.sh * 0.26 * o.headScale;
-      const r = logoHeadline(hc, logo, yAt, hw.f.sw * 0.92 * o.headScale, maxH, fill, hc.style.align);
-      if (fromBottom) r.el.y = (yAt - r.h) / f.H;
+      const place = (c: BuildCtx, width: number) => {
+        const r = logoHeadline(c, logo, yAt, width * 0.92 * o.headScale, maxH, fill, c.style.align);
+        if (fromBottom) r.el.y = (yAt - r.h) / f.H;
+        return r;
+      };
+      const r = place(hc, hw.f.sw);
+      // In a side column the logo gets small (BRAILLE 011): use the full width when that still clears every face.
+      if (hc !== full) {
+        const wide = place(full, writer(full).f.sw);
+        if (wide.el.w > r.el.w && p && coveredFaceArea({ artboard: full.artboard, show: full.show, assets: full.assets, elements: [p, wide.el] }, full.measure) === 0) return wide;
+      }
       return r;
     }
     if (!head.text) return { el: null, h: 0 };

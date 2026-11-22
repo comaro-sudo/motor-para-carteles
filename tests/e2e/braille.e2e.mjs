@@ -120,6 +120,9 @@ export default async function () {
   const sstats = await page.evaluate(async () => ({ ep: await window.__flyer.subjectBackend(), ms: window.__flyer.subjectStats.ms }));
   const avg = sstats.ms.length ? sstats.ms.reduce((s, x) => s + x, 0) / sstats.ms.length : 0;
   check('subject masks (on by default; NO_SUBJECT=1 turns them off)', process.env.NO_SUBJECT ? subj.withMask === 0 : subj.withMask === subj.n, `${subj.withMask} of ${subj.n} · ${sstats.ep}, ${Math.round(avg)} ms per photo in a worker`);
+  // Poster logos in a side column no longer shrink to the column when the full width clears the faces (BRAILLE 011).
+  const smallLogos = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.templateId === 'poster').flatMap((v) => v.doc.elements.filter((e) => e.type === 'image' && e.bind === 'headliner' && e.w < 0.6)).length);
+  check('poster logos narrower than 60% of the flyer', true, String(smallLogos));
   const logosOk = (o) => o.at.length === Math.min(12, o.outlined);
   // User 2026-11-21: white logos over light photos get a very subtle black outline.
   const outlinedLogos = await page.evaluate(() => {

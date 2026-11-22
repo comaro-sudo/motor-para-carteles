@@ -480,3 +480,19 @@ describe('grain versions of posters (user 2026-11-22, option C)', () => {
     expect(off.some((r) => r.style.finish === 'grain')).toBe(false);
   });
 });
+
+describe('house: air above the date after a long lineup', () => {
+  it('a 3+ line lineup gets more space before the date line than a 1-line one', () => {
+    const gapOf = (support: ReturnType<typeof act>[]) => {
+      const { assets, info, photos } = fixture({ support });
+      const d = buildFlyer({ templateId: 'house', photoId: photos[0].id, seed: 2, style: style({ treatment: 'color', bg: '#dfbc20', fg: '#111111', accent: '#111111' }) }, info, assets, env());
+      const t = (b: string) => d.elements.find((e): e is TextElement => e.type === 'text' && e.bind === b)!;
+      const sup = t('support');
+      // Space between the bottom of the lineup's lines and the top of the date (artboard px).
+      return t('date').y * 1440 - (sup.y * 1440 + sup.fontSize * 1080 * sup.lineHeight * Math.max(1, Math.ceil((measure(sup.text, '', 400, false) * sup.fontSize * 1080 * 1.02) / (sup.w * 1080))));
+    };
+    const short = gapOf([act('Glass Teeth')]);
+    const long = gapOf(Array.from({ length: 9 }, (_, i) => act(`Band number ${i + 1} from far away`)));
+    expect(long).toBeGreaterThan(short + 5);
+  });
+});
