@@ -113,7 +113,7 @@ Without tour dates (only reachable by hand) it shows the usual date / venue bloc
 2×2 square cells: the flyer's photo (`mainPhoto`) and three other photos of the pool (`photo:1…3`, picked by the seed, never "don't use" photos; a small pool repeats the main photo zoomed). Headline, then support / fans of / date / venue / tickets below.
 
 ## collage — Photo collage
-Headline on top; 3–4 photos as prints in two staggered columns, each tilted ±3°, never overlapping; details below (date in the accent).
+Headline on top; 3–4 photos as prints in two staggered columns, each tilted ±3° and taped on two corners (never over a face), never overlapping; details below (date in the accent).
 
 ## promo — Promo badge
 Big photo, headline and details below, and a **starburst badge** (`label: starburst`, bind `extras`) with, in order of preference: FREE W/ RSVP, the door price, the presale price, the age limit, the extras line. Minimal density drops the prices, so its minimal version has no badge.

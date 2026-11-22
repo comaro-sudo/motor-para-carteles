@@ -14,6 +14,7 @@
  * batch already puts every photo in every layout.
  */
 import { coveredFaceArea } from '../faceLayout';
+import { tapeFor } from '../tape';
 import { cityText, fansOfText, formatShowDate, headlineOf, supportActs, ticketsText, timeText, tourLines, venueName } from '../showLayout';
 import type { Asset, FlyerElement, ImageElement } from '../types';
 import { bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type BuildCtx, type Template, type Writer } from './common';
@@ -135,7 +136,7 @@ export const gridTemplate: Template = {
 export const collageTemplate: Template = {
   id: 'collage',
   name: 'Photo collage',
-  description: 'Three or four photos scattered like prints, headline on top, details below.',
+  description: 'Three or four photos taped on like prints, headline on top, details below.',
   fontKinds: ['heavy', 'serif', 'condensed'],
   placements: ['inset'],
   photoAspect: 1.2,
@@ -169,7 +170,11 @@ export const collageTemplate: Template = {
       const y = top + row * rowH + (col === 1 ? rowH * stagger : 0) + (rowH * 0.94 - ph) / 2;
       const angle = (ctx.rng() * 2 - 1) * 3;
       const el = photoBox({ ...ctx, photo: p }, { x, y, w: pw, h: ph }, i === 0 ? 'mainPhoto' : `photo:${i}`);
-      if (el) els.push({ ...el, rotation: angle });
+      // Taped on like prints on a wall (two corners, never over a face).
+      if (el) {
+        const tape = tapeFor(el, p, f.W, Math.floor(ctx.rng() * 1e6));
+        els.push({ ...el, rotation: angle, ...(tape ? { tape } : {}) });
+      }
     });
     return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
   },

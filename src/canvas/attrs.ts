@@ -7,6 +7,7 @@ import { hexToRgb } from '../model/color';
 import { folds, grain, GRAIN_CELL, GRAIN_STRENGTH, paper } from '../model/effects/grit';
 import type { Artboard, ImageElement, TextElement } from '../model/types';
 import { arcPath, labelBox, starburst } from '../model/label';
+import { TAPE_COLOR, TAPE_OPACITY, tapeStrips } from '../model/tape';
 import { measureText } from '../lib/measure';
 
 export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
@@ -70,6 +71,35 @@ export function labelAttrs(el: TextElement, ab: Artboard): Konva.ShapeConfig | n
         ctx.arcTo(x + w, y + h, x, y + h, r);
         ctx.arcTo(x, y + h, x, y, r);
         ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+      ctx.fillStrokeShape(node);
+    },
+  };
+}
+
+/** Masking-tape strips over a photo's corners, positioned and rotated with the photo. */
+export function tapeAttrs(el: ImageElement, ab: Artboard): Konva.ShapeConfig | null {
+  const strips = tapeStrips(el, ab.width);
+  if (!strips.length) return null;
+  return {
+    id: `${el.id}-tape`,
+    x: el.x * ab.width,
+    y: el.y * ab.height,
+    rotation: el.rotation,
+    opacity: el.opacity * TAPE_OPACITY,
+    visible: el.visible,
+    listening: false,
+    fill: TAPE_COLOR,
+    shadowColor: '#000000',
+    shadowBlur: ab.width * 0.004,
+    shadowOpacity: 0.22,
+    shadowOffset: { x: 0, y: ab.width * 0.0015 },
+    sceneFunc: (ctx, node) => {
+      ctx.beginPath();
+      for (const s of strips) {
+        ctx.moveTo(s[0], s[1]);
+        for (let i = 2; i < s.length; i += 2) ctx.lineTo(s[i], s[i + 1]);
         ctx.closePath();
       }
       ctx.fillStrokeShape(node);

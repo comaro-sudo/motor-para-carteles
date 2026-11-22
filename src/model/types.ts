@@ -120,7 +120,11 @@ export interface ImageElement extends BaseElement {
   finish?: { kind: Exclude<Finish, 'clean'>; seed: number };
   /** Thin outline around a tinted logo's shape (user 2026-11-21: white logo over light photos). Width: fraction of the element's width. */
   outline?: { color: string; width: number; opacity: number };
+  /** Masking-tape strips over these corners (model/tape.ts); seeded torn ends and angles. */
+  tape?: { corners: TapeCorner[]; seed: number };
 }
+
+export type TapeCorner = 'tl' | 'tr' | 'bl' | 'br';
 
 export interface Levels {
   black: number;

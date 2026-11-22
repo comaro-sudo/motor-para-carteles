@@ -6,6 +6,7 @@ import { useDoc, useSelected } from '../store/docStore';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { faceOverlaps } from '../model/faceLayout';
+import { tapeFor } from '../model/tape';
 import { measureText } from '../lib/measure';
 import { ColorField, NumberField, Row } from './fields';
 import { FontPicker } from './FontPicker';
@@ -396,6 +397,21 @@ function ImageSection({ el }: { el: ImageElement }) {
           <option value="folds">Folds</option>
           <option value="paper_folds">Paper + Folds</option>
         </select>
+      </Row>
+      <Row label="Tape">
+        <label>
+          <input
+            type="checkbox"
+            checked={!!el.tape}
+            onChange={(e) => {
+              const ab = useDoc.getState().doc.artboard;
+              const asset = useDoc.getState().doc.assets[el.assetId];
+              update(el.id, { tape: e.target.checked ? tapeFor(el, asset, ab.width, Math.floor(Math.random() * 1e6)) : undefined }, `${el.id}:tape`);
+            }}
+            data-testid="image-tape"
+          />{' '}
+          Masking tape on two corners (never over a face)
+        </label>
       </Row>
       <Row label="Zoom">
         <input

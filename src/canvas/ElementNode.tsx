@@ -7,7 +7,7 @@ import type { Artboard, FlyerElement, ImageElement, TextElement } from '../model
 import { useDoc } from '../store/docStore';
 import { useUi } from '../store/uiStore';
 import { snap, snapTargets } from '../model/snap';
-import { imageAttrs, isFiltered, outlinePad, textAttrs, labelAttrs, textPathAttrs } from './attrs';
+import { imageAttrs, isFiltered, outlinePad, textAttrs, labelAttrs, textPathAttrs, tapeAttrs } from './attrs';
 
 type KEvt = Konva.KonvaEventObject<Event>;
 
@@ -157,7 +157,9 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
     n.getLayer()?.batchDraw();
   }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], el.tint?.color, el.tint?.key, el.saturation, el.luminance, el.levels?.black, el.levels?.white, el.levels?.gamma, el.outline?.width, el.outline?.opacity, el.outline?.color, el.finish?.kind, el.finish?.seed, w, el.aspect, el.crop]);
 
+  const tape = tapeAttrs(el, ab);
   return (
+    <>
     <KImage
       ref={ref}
       {...imageAttrs(el, ab, img)}
@@ -177,6 +179,8 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
         });
       }}
     />
+    {tape && <Shape {...tape} />}
+    </>
   );
 }
 

@@ -89,7 +89,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [ ] WebGL2 effect pipeline
 - [ ] One-ink photocopy (xerox), RGB split. (Grain built 2026-11-21; halftone built and removed 2026-11-22: user didn't like it.)
 - [ ] Riso two-ink look with misregistration (as in De La Montaña)
-- [ ] Texture overlays + blend modes (paper, tape, plastic wrap)
+- [x] Tape (2026-11-22, done.md); paper texture exists as the Paper + Folds finish
+- [ ] Plastic-wrap overlay (not started; low value)
 
 ## Phase 4 — Print and AI
 - [ ] Evaluate background removal: ONNX in-process vs rembg sidecar. Feeds the generator: cutout templates and "text behind the subject".

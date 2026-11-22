@@ -6,7 +6,7 @@ import Konva from 'konva';
 import { getImage } from '../lib/assets';
 import { ensureFamily } from '../lib/fonts';
 import type { FlyerDoc } from '../model/types';
-import { imageAttrs, isFiltered, labelAttrs, outlinePad, textAttrs, textPathAttrs } from './attrs';
+import { imageAttrs, isFiltered, labelAttrs, outlinePad, tapeAttrs, textAttrs, textPathAttrs } from './attrs';
 
 /** Loads every font and image the flyer uses. */
 export async function prepare(doc: FlyerDoc): Promise<Map<string, HTMLImageElement>> {
@@ -47,6 +47,8 @@ export async function renderCanvas(doc: FlyerDoc, scale = 1): Promise<HTMLCanvas
         const node = new Konva.Image(imageAttrs(el, ab, img));
         layer.add(node);
         if (img && isFiltered(el)) node.cache({ pixelRatio: Math.min(1, scale * 1.5) || 1, offset: outlinePad(el, ab) });
+        const tape = tapeAttrs(el, ab);
+        if (tape) layer.add(new Konva.Shape(tape));
       }
     }
     layer.draw();
