@@ -1,6 +1,6 @@
 # Plan: batch size control and faster batches
 
-Status: **part A built 2026-11-21** (done.md); part B planned. TODO "Next up" items 2 and 3.
+Status: **built 2026-11-21** (done.md): part A (switches) and part B steps 1–2 (measure; background thumbnail queue, per-card store subscription, mirrors only when usable). BRAILLE: first 24 cards in 2.5 s, whole batch 9.7 s (was 23.7 s). Not needed so far: cheaper thumbnails, faster face search, worker rendering. TODO "Next up" items 2 and 3.
 
 ## Why
 The first batch is every photo × every layout × {band name, none} × {colour, B&W} plus the dark twins. For BRAILLE that is **588 flyers**, and building and rendering them takes **34 s** on the dev PC. Import is only 3.4 s (measured 2026-11-21, BRAILLE e2e log). Your rules say the twins are on by default (2026-11-17, 2026-11-19, 2026-11-21), so the default stays, and the user gets a switch plus a faster pipeline.

@@ -16,6 +16,16 @@ export function needsMirror(a: Asset): boolean {
   return !a.mirrorOf && a.mime !== 'image/svg+xml' && a.aspect < MIRROR_BELOW;
 }
 
+/**
+ * Worth making the companion at all: the photo is flatter than the frames, has faces, and the
+ * faces don't fit a normal crop for the tallest frame (`frameAspect`, the artboard's h/w). Frames
+ * less tall crop less, so they fit too. Skipping the rest saves encoding big 3×-tall images.
+ */
+export function mirrorUseful(a: Asset, frameAspect: number): boolean {
+  const faces = a.analysis?.faces;
+  return needsMirror(a) && !!faces?.length && !facesFit(coverCrop(a.aspect, frameAspect, faces), faces);
+}
+
 /** Faces of the original, as fractions of the mirrored image (the original is its middle third). */
 export function mirroredFaces(faces: Crop[]): Crop[] {
   return faces.map((f) => ({ x: f.x, y: (f.y + 1) / 3, w: f.w, h: f.h / 3 }));

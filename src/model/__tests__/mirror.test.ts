@@ -77,3 +77,14 @@ describe('_mirrors photos', () => {
     expect(without.assetId).toBe('p');
   });
 });
+
+describe('making the companion only when it can be used', () => {
+  it('needs faces that a normal crop for the tallest frame would cut', async () => {
+    const { mirrorUseful } = await import('../mirror');
+    const square = (faces?: Crop[]) => makeAsset({ width: 1440, height: 1440, analysis: faces ? ({ faces } as Asset['analysis']) : undefined });
+    expect(mirrorUseful(square(FOUR), POSTER)).toBe(true);
+    expect(mirrorUseful(square(), POSTER)).toBe(false); // no faces: the mirror is never used
+    expect(mirrorUseful(square([{ x: 0.45, y: 0.3, w: 0.1, h: 0.1 }]), POSTER)).toBe(false); // one face in the middle fits
+    expect(mirrorUseful(makeAsset({ width: 1080, height: 1440, analysis: { faces: FOUR } as Asset['analysis'] }), POSTER)).toBe(false); // already tall
+  });
+});

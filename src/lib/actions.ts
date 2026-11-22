@@ -14,7 +14,8 @@ import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
-import { mirroredFaces, needsMirror } from '../model/mirror';
+import { mirroredFaces, mirrorUseful } from '../model/mirror';
+import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
 import { measureText } from './measure';
@@ -67,32 +68,81 @@ const newVariant = (recipe: Recipe | null, doc: FlyerDoc): Variant => ({
 });
 
 /** Renders thumbnails one after another (keeps the UI responsive). */
-async function refreshThumbs(ids: string[]) {
-  for (const id of ids) {
+// --- Thumbnails: a background queue (batch-plan.md part B) ------------------------------------
+// The gallery is usable as soon as the layouts are built (0.3 s for 588 flyers); thumbnails stream
+// in, in batch order, and are committed to the store in small groups (one re-render per group).
+const thumbQueue: string[] = [];
+const thumbGen = new Map<string, number>();
+let pending: Record<string, string> = {};
+let pumping: Promise<void> | null = null;
+
+function flushThumbs() {
+  if (!Object.keys(pending).length) return;
+  const add = pending;
+  pending = {};
+  useProject.setState((s) => ({ thumbs: { ...s.thumbs, ...add } }));
+}
+
+async function pumpThumbs() {
+  let last = performance.now();
+  while (thumbQueue.length) {
+    const id = thumbQueue.shift()!;
+    const gen = thumbGen.get(id);
     const v = useProject.getState().variants.find((x) => x.id === id);
     if (!v) continue;
     try {
-      useProject.getState().setThumb(id, await renderThumbnail(v.doc));
+      const url = await renderThumbnail(v.doc);
+      if (thumbGen.get(id) === gen) pending[id] = url; // not re-queued since (doc unchanged)
     } catch (e) {
       console.warn('thumbnail failed', e);
     }
+    if (performance.now() - last > 120) {
+      flushThumbs();
+      last = performance.now();
+    }
   }
+  flushThumbs();
 }
+
+/** Queues thumbnails for these flyers (re-renders if already there). Resolves when the queue is empty. */
+function refreshThumbs(ids: string[]): Promise<void> {
+  for (const id of ids) {
+    thumbGen.set(id, (thumbGen.get(id) ?? 0) + 1);
+    const at = thumbQueue.indexOf(id);
+    if (at >= 0) thumbQueue.splice(at, 1);
+    thumbQueue.push(id);
+  }
+  pumping ??= pumpThumbs().finally(() => (pumping = null));
+  return pumping;
+}
+
+/** Resolves when every queued thumbnail is done (tests, export). */
+export const thumbsIdle = () => pumping ?? Promise.resolve();
 
 /** Creates `count` new variants from recipes and adds them (after `afterId`, or at the end). */
 async function addGenerated(recipes: Recipe[], afterId?: string) {
   const env = await buildEnv();
   const { show, assets } = useProject.getState();
+  const t0 = performance.now();
   const fresh = recipes.map((r) => newVariant(r, buildFlyer(r, show, assets, env)));
+  const t1 = performance.now();
   useProject.setState((s) => {
     const list = [...s.variants];
     const at = afterId ? list.findIndex((v) => v.id === afterId) + 1 : list.length;
     list.splice(at > 0 ? at : list.length, 0, ...fresh);
     return { variants: list, dirty: true };
   });
-  await refreshThumbs(fresh.map((v) => v.id));
+  // Thumbnails render in the background; the timing entry is completed when they are done.
+  const timing = { flyers: fresh.length, build: t1 - t0, thumbs: 0 };
+  batchTimings.push(timing);
+  void refreshThumbs(fresh.map((v) => v.id)).then(() => (timing.thumbs = performance.now() - t1));
   return fresh;
 }
+
+/** Time spent per generated batch (ms): building the layouts vs rendering thumbnails (batch-plan.md part B). */
+export const batchTimings: { flyers: number; build: number; thumbs: number }[] = [];
+/** Time before the first batch (ms): making `_mirrors` companions, loading fonts. */
+export const prepTimings = { mirrors: 0, env: 0 };
 
 // --- Editor ⇄ gallery ----------------------------------------------------------------------
 
@@ -122,7 +172,7 @@ async function rebuildAll(env: BuildEnv) {
     return { ...v, doc: applyShowToDoc({ ...v.doc, assets }, show, generated, false) };
   });
   useProject.setState({ variants: next, dirty: true });
-  await refreshThumbs(next.map((v) => v.id));
+  void refreshThumbs(next.map((v) => v.id));
 }
 
 /**
@@ -133,20 +183,27 @@ async function ensureMirrors() {
   const { show, assets } = useProject.getState();
   const next = { ...assets };
   let changed = false;
-  for (const id of show.photoIds) {
+  // Up to 4 at a time: encoding the 3×-tall images is the slow part and runs off the main thread.
+  const one = async (id: string) => {
     const photo = next[id];
-    if (!photo || !needsMirror(photo) || !hasPixels(id)) continue;
+    if (!photo || !mirrorUseful(photo, tallest) || !hasPixels(id)) return;
     const existing = photo.mirrorId ? next[photo.mirrorId] : undefined;
     if (existing) {
       if (!hasPixels(existing.id)) await rebuildMirrorPixels(existing, photo);
-      continue;
+      return;
     }
     const m = await makeMirrorAsset(photo, mirroredFaces);
-    if (!m) continue;
+    if (!m) return;
     next[m.id] = m;
     next[id] = { ...photo, mirrorId: m.id };
     changed = true;
-  }
+  };
+  const ids = [...show.photoIds];
+  const ab = artboardFromPreset(useProject.getState().presetId);
+  const tallest = ab.height / ab.width;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (ids.length) await one(ids.shift()!);
+  }));
   if (changed) useProject.setState({ assets: next });
 }
 
@@ -171,12 +228,16 @@ export const actions = {
       const assets = { ...useProject.getState().assets };
       for (const a of newAssets) assets[a.id] = a;
       useProject.setState({ show, assets, dirty: true });
+      const tm = performance.now();
       await ensureMirrors();
+      prepTimings.mirrors = performance.now() - tm;
       const generatedCount = useProject.getState().variants.filter((v) => v.recipe).length;
       if (mode === 'create' || generatedCount === 0) {
         busy(`Generating every photo in every layout…`);
         useProject.setState({ view: 'gallery', editingId: null, thumbs: {}, variants: useProject.getState().variants.filter((v) => v.edited) });
+        const te = performance.now();
         const env = await buildEnv();
+        prepTimings.env = performance.now() - te;
         // First batch: every photo in every layout that fits the show.
         // When the event name already has the band's name ("BRAILLE y amigos"), also make every flyer without the band name.
         // Every flyer also comes in the other look: B&W ones in colour, the others in B&W.
@@ -344,7 +405,7 @@ export const actions = {
         still.length ? `Relinked ${matched} photo(s); ${still.length} still missing` : `Relinked ${matched} photo(s)`,
         still.length ? 'error' : 'ok',
       );
-      await refreshThumbs(variants.map((v) => v.id));
+      void refreshThumbs(variants.map((v) => v.id));
     }),
 
   save: (saveAs = false) =>
@@ -456,7 +517,7 @@ export async function openFromJson(name: string, json: string) {
         : `Opened ${name}`,
     missing.length ? 'error' : 'ok',
   );
-  await refreshThumbs(variants.map((v) => v.id));
+  void refreshThumbs(variants.map((v) => v.id));
 }
 
 const baseName = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();

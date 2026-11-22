@@ -47,6 +47,9 @@ export default async function () {
   });
   const tSubmit = Date.now();
   await page.click('.show-dialog button[type=submit]');
+  // First screen: the first 24 cards with their thumbnails (the rest stream in).
+  await page.waitForFunction(() => document.querySelectorAll('.card img').length >= 24, { timeout: 600000 });
+  const tFirst = (Date.now() - tSubmit) / 1000;
   await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
   const tBatch = (Date.now() - tSubmit) / 1000;
   const n = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
@@ -54,7 +57,10 @@ export default async function () {
   const it = await page.evaluate(() => window.__flyer.importTimings.map((t) => ({ ...t })));
   const sum = (k) => it.reduce((s, t) => s + t[k], 0) / 1000;
   const total = sum('decode') + sum('resize') + sum('analyze') + sum('faces');
-  check('import timing', it.length > 0, `${it.length} photos: ${total.toFixed(1)}s (decode ${sum('decode').toFixed(1)}, resize ${sum('resize').toFixed(1)}, analyse ${sum('analyze').toFixed(1)}, faces ${sum('faces').toFixed(1)}; slowest faces ${Math.max(...it.map((t) => t.faces)).toFixed(0)} ms); batch of ${n} flyers ${tBatch.toFixed(1)}s`);
+  check('import timing', it.length > 0, `${it.length} photos: ${total.toFixed(1)}s (decode ${sum('decode').toFixed(1)}, resize ${sum('resize').toFixed(1)}, analyse ${sum('analyze').toFixed(1)}, faces ${sum('faces').toFixed(1)}; slowest faces ${Math.max(...it.map((t) => t.faces)).toFixed(0)} ms); batch of ${n} flyers ${tBatch.toFixed(1)}s, first 24 cards ${tFirst.toFixed(1)}s`);
+  const bt = await page.evaluate(() => window.__flyer.batchTimings.map((t) => ({ ...t })));
+  const pt = await page.evaluate(() => ({ ...window.__flyer.prepTimings }));
+  check('batch timing', bt.length > 0, `mirrors ${(pt.mirrors / 1000).toFixed(1)}s, fonts ${(pt.env / 1000).toFixed(1)}s; ` + bt.map((t) => `${t.flyers} flyers: build ${(t.build / 1000).toFixed(1)}s, thumbnails ${(t.thumbs / 1000).toFixed(1)}s`).join('; '));
   const dark = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.darkTwin).length);
   const layouts = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.map((v) => v.recipe.templateId)).size);
   // "Braille y amigos" contains BRAILLE → every flyer also comes without the band name (plan P3).

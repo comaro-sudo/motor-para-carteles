@@ -66,16 +66,18 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
 
 /** One card; with twins collapsed, small buttons switch between the flyer's looks (Colour / B&W / Dark). */
 function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string | null; setMenuFor: (id: string | null) => void }) {
-  const thumbs = useProject((s) => s.thumbs);
   const busy = useProject((s) => s.busy);
   const show = useProject((s) => s.show);
   const [pick, setPick] = useState<string | null>(null);
   const v = card.twins.find((x) => x.id === pick) ?? card.v;
+  // Only this card's thumbnail: a new thumbnail elsewhere doesn't re-render every card.
+  const thumb = useProject((s) => s.thumbs[v.id]);
+  const coversFace = useMemo(() => faceOverlaps(v.doc, measureText).length > 0, [v.doc]);
   const t = v.recipe ? getTemplate(v.recipe.templateId) : undefined;
   return (
     <div className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}`} data-variant={v.id}>
       <button className="thumb-btn" onClick={() => actions.openVariant(v.id)} title="Open in editor">
-        {thumbs[v.id] ? <img src={thumbs[v.id]} alt="" /> : <div className="thumb-loading">rendering…</div>}
+        {thumb ? <img src={thumb} alt="" /> : <div className="thumb-loading">rendering…</div>}
       </button>
       {card.twins.length > 1 && (
         <div className="twin-row" data-testid="twins">
@@ -95,7 +97,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
           {t?.name ?? 'Custom'}
           {v.recipe && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
           {v.edited && <em className="edited"> · edited</em>}
-          {faceOverlaps(v.doc, measureText).length > 0 && (
+          {coversFace && (
             <em className="covers-face" title="Text or the logo covers a face on this flyer" data-testid="covers-face">
               {' '}
               · ⚠ covers a face

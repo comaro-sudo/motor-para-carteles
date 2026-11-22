@@ -6,7 +6,7 @@
 **Suggested order** (all planned 2026-11-21; none built yet)
 1. ~~Subtle black outline on white logos over light photos~~: done 2026-11-21 (done.md).
 2. ~~Batch size control~~: done 2026-11-21 (version switches in the show dialog).
-3. **Faster batches**: 34 s to build and render 588 flyers; import is only 3.4 s. Plan: `batch-plan.md` part B.
+3. ~~Faster batches~~: done 2026-11-21 (first cards in 2.5 s, whole BRAILLE batch 9.7 s instead of 23.7 s).
 4. **"Don't use this photo" / "Remove photo"** on gallery cards (the cluttered drummer shot). Plan: `photo-pool-plan.md` part A.
 5. **Low-resolution warning** for photos too small for print (Punkis, 720 px). Plan: `photo-pool-plan.md` part B.
 6. **ARM64 installer + new bundle identifier** (one rebuild/reinstall cycle; needs the identifier decision). Plan: `installer-plan.md` §10, §12.
@@ -62,7 +62,6 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 
 ## Performance (planned 2026-11-21; measured the same day)
 **Measured** (BRAILLE e2e, this dev PC, ARM64 running x64 Edge): importing 26 photos takes 3.4 s, of which face detection is 2.3 s (≈ 90 ms per photo, slowest 0.7 s; decode 0.6 s, resize 0.3 s, analysis 0.1 s). Building + rendering the 588-flyer batch takes **34 s**. Decision: **no CPU threads for now** (would save ~1.5 s per import, with COOP/COEP risk); the batch render is the real cost.
-- [ ] Faster batches: render thumbnails lazily (only cards on screen), smaller thumbnail pixel ratio, or render in a worker (OffscreenCanvas). Measure the split between `buildFlyer` and `renderPng` first
 Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 thread (`src/lib/faces.ts`). It runs once per photo at import; faces are stored in the project, so generating a batch never runs it again.
 
 **Step 1 — Measure first.** ✅ Done (above); the import timing is printed by every BRAILLE e2e run.

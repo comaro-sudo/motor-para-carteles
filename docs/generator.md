@@ -106,6 +106,7 @@ BuildCtx { artboard, show, assets, photo, style, fonts, measure, locale, rng }
 
 ## `_mirrors` photos (user, 2026-11-19)
 A photo flatter than the 3:4 poster frame (height/width < 1.3: square or landscape) gets a companion asset `<name>_mirrors` before flyers are built (`ensureMirrors` in `lib/actions.ts`, pixels drawn in `lib/assets.ts`). It is three times as tall: the original in the middle, flipped copies above and below. Rules (`model/mirror.ts`):
+- The companion is only made when it can be used (`mirrorUseful`): the photo has faces, and they don't fit a normal crop for the tallest frame (the artboard's shape). Frames less tall crop less, so they fit too. This saves encoding big images (BRAILLE: 5 companions instead of ~20).
 - `photoBox` first crops the original as usual. Only if that crop can't show every main face (`facesFit`) does it switch to the companion, at **full width**, so every member fits.
 - The whole original stays in view. Above it, the window only reaches as far as the empty space over the heads; the rest of the extra height goes **below**, where the mirror reads as a floor reflection (more above would show the members upside down).
 - If the window fits inside the original after all (wide strips), the original is used with that crop.
