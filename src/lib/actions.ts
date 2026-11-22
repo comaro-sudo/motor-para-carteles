@@ -17,6 +17,7 @@ import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importIm
 import { mirroredFaces, mirrorUseful } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { subjectFor } from './subject';
+import { qrSvg } from '../model/qr';
 import { saveBrandKit } from './brandKits';
 import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
@@ -600,6 +601,30 @@ export const actions = {
       }
       const soft = list.filter((v) => (photoResolution(v.doc)?.scale ?? 1) < LOW_RES).length;
       notify(`Exported ${list.length} flyer${list.length > 1 ? 's' : ''} to ${dir}${soft ? ` · ⚠ ${soft} with a low-res photo (soft when printed)` : ''}`);
+    }),
+
+  /** "+ QR": a QR code of `text` (a link) as an SVG image, bottom right of the safe area; saved with the project. */
+  addQr: (text: string) =>
+    run('Add QR code', async () => {
+      const t = text.trim();
+      if (!t) return;
+      let svg: string;
+      try {
+        svg = qrSvg(t);
+      } catch {
+        notify('Too long for a QR code. Use a shorter link.');
+        return;
+      }
+      const host = t.replace(/^https?:\/\//, '').split(/[/?#]/)[0].replace(/[^\w.-]+/g, '') || 'link';
+      const [asset] = await importImageFiles([new File([svg], `QR ${host}.svg`, { type: 'image/svg+xml' })]);
+      const { addImage, doc } = useDoc.getState();
+      const ab = doc.artboard;
+      const w = 0.16;
+      const h = (w * ab.width) / ab.height;
+      // Bottom right, inside the safe area (insets are measured from the trim edge, inside the bleed).
+      const right = (ab.bleed + ab.safe.right) / ab.width;
+      const bottom = (ab.bleed + ab.safe.bottom) / ab.height;
+      addImage(asset, { w, x: 1 - right - w, y: 1 - bottom - h, name: 'QR code' });
     }),
 
   /** Adds images to the flyer open in the editor. */

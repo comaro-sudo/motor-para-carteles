@@ -395,6 +395,35 @@ export default async function () {
     return { shape: b.label?.shape, yellow: yellow / (d.length / 4), arc: useDoc.getState().doc.elements.find((e) => e.id === other.id).arc };
   });
   check('+ Badge: starburst label drawn behind the text; arc text renders', badge.shape === 'starburst' && badge.yellow > 0.15 && badge.arc === 0.4, JSON.stringify(badge));
+
+  // + QR: a link → QR image at the bottom right; it decodes from the rendered flyer.
+  await page.click('[data-testid=add-qr]');
+  await page.waitForSelector('[data-testid=qr-text]');
+  await page.$eval('[data-testid=qr-text]', (e) => (e.value = ''));
+  await page.type('[data-testid=qr-text]', 'https://boletia.com/braille-nodriza');
+  await page.click('[data-testid=qr-ok]');
+  await page.waitForFunction(() => window.__flyer.useDoc.getState().doc.elements.some((e) => e.name === 'QR code'), { timeout: 10000 }).catch(() => {});
+  const qrPx = await state(async () => {
+    const { useDoc, renderPng } = window.__flyer;
+    const doc = useDoc.getState().doc;
+    const q = doc.elements.find((e) => e.name === 'QR code');
+    if (!q) return null;
+    const bmp = await createImageBitmap(await renderPng(doc));
+    const W = bmp.width;
+    const H = bmp.height;
+    const x = Math.round(q.x * W);
+    const y = Math.round(q.y * H);
+    const w = Math.round(q.w * W);
+    const g = new OffscreenCanvas(W, H).getContext('2d');
+    g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(x, y, w, w).data;
+    let s = '';
+    for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode(...d.subarray(i, i + 0x8000));
+    return { w, data: btoa(s), right: (q.x + q.w) <= 1, bottom: q.y > 0.7 };
+  });
+  const jsQR = (await import('jsqr')).default;
+  const qrText = qrPx && jsQR(new Uint8ClampedArray(Buffer.from(qrPx.data, 'base64')), qrPx.w, qrPx.w)?.data;
+  check('+ QR: decodes from the exported flyer, bottom right', qrText === 'https://boletia.com/braille-nodriza' && qrPx.bottom && qrPx.right, JSON.stringify({ qrText, w: qrPx?.w }));
   await state(() => window.__flyer.actions.backToGallery());
 
   // Brand kit: ◐ → Save as brand kit → listed in Show details → choosing it fills the empty footer.

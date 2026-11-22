@@ -95,4 +95,4 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [ ] Evaluate background removal: ONNX in-process vs rembg sidecar. Feeds the generator: cutout templates and "text behind the subject".
 - Subject detection is complete and **on by default** (u2netp, WebGPU/CPU workers). Remaining clutter rejection and wall-poster-face filtering are tracked in section 2b (`subject-detection-plan.md`).
 - [ ] CMYK export + ICC + bleed/crop marks + PDF/X validation
-- [ ] QR code element
+- [x] QR code element (2026-11-22, done.md)

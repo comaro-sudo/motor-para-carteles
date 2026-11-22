@@ -959,3 +959,23 @@ button.link {
   flex: 1;
   min-width: 0;
 }
+
+.qr-add {
+  position: relative;
+}
+.qr-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: var(--panel, #1e1e1e);
+  border: 1px solid var(--border, #333);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.qr-pop input {
+  width: 22em;
+}

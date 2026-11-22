@@ -3,6 +3,7 @@ import { actions } from '../lib/actions';
 import { useFonts } from '../lib/fonts';
 import { useDoc } from '../store/docStore';
 import { useProject } from '../store/projectStore';
+import { linkIn } from '../model/qr';
 import { AboutDialog } from './AboutDialog';
 
 export function Toolbar() {
@@ -20,6 +21,7 @@ export function Toolbar() {
   const fileInput = useRef<HTMLInputElement>(null);
   const editing = view === 'editor';
   const [about, setAbout] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
 
   return (
     <header className="toolbar">
@@ -49,6 +51,26 @@ export function Toolbar() {
               + Badge
             </button>
             <button onClick={() => fileInput.current?.click()} title="Add image (or drop files on the canvas)">+ Image</button>
+            <span className="qr-add">
+              <button onClick={() => (setQr(qr === null ? linkIn(useProject.getState().show.tickets) : null))} title="Add a QR code (tickets link, Instagram, RSVP form)" data-testid="add-qr">
+                + QR
+              </button>
+              {qr !== null && (
+                <form
+                  className="qr-pop"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void actions.addQr(qr);
+                    setQr(null);
+                  }}
+                >
+                  <input autoFocus placeholder="https://… (tickets, Instagram, RSVP)" value={qr} onChange={(e) => setQr(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQr(null)} data-testid="qr-text" />
+                  <button type="submit" disabled={!qr.trim()} data-testid="qr-ok">
+                    Add
+                  </button>
+                </form>
+              )}
+            </span>
             <input
               ref={fileInput}
               type="file"
