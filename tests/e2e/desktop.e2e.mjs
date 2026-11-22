@@ -139,7 +139,8 @@ export default async function () {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-folder-'));
     const src = path.join(FIXTURES, 'show-folder');
     for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(dir, f));
-    const third = launch([], { FLYER_E2E_PICK_DIR: dir });
+    const saveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-save-'));
+    const third = launch([], { FLYER_E2E_PICK_DIR: dir, FLYER_E2E_SAVE_DIR: saveDir });
     try {
       await new Promise((r) => setTimeout(r, 4000));
       const { browser, page, errors } = await attachDesktop();
@@ -191,11 +192,26 @@ export default async function () {
         }
       });
       check('desktop: clean-up AI pack (find text + AI fill) runs in WebView2', ai.boxes >= 1 && ai.white < 50, JSON.stringify(ai));
+      // CMYK PDF/X-1a (print.rs): an A5 flyer through the print profile (Windows' SWOP when none was chosen).
+      const cmyk = await page.evaluate(async () => {
+        const { useProject, useDoc, actions } = window.__flyer;
+        const v = useProject.getState().variants.find((x) => x.recipe);
+        await actions.openVariant(v.id);
+        useDoc.getState().setPreset('a5');
+        await actions.exportPdfCmyk();
+        return useProject.getState().notice?.text ?? useProject.getState().notice ?? null;
+      });
+      const pdfs = fs.readdirSync(saveDir).filter((f) => f.endsWith('-cmyk.pdf'));
+      const pdfText = pdfs.length ? fs.readFileSync(path.join(saveDir, pdfs[0])).toString('latin1') : '';
+      const keys = ['/GTS_PDFXVersion (PDF/X-1a:2003)', '/OutputIntents', '/DeviceCMYK', '/TrimBox', '/BleedBox', '0 0 0 1 K'];
+      check('desktop: CMYK PDF/X-1a export (profile, boxes, marks)', pdfs.length === 1 && keys.every((k) => pdfText.includes(k)) && !pdfText.includes('DeviceRGB'), JSON.stringify({ pdfs, missing: keys.filter((k) => !pdfText.includes(k)), notice: cmyk }));
+      if (process.env.KEEP_PDF && pdfs.length) fs.copyFileSync(path.join(saveDir, pdfs[0]), process.env.KEEP_PDF);
       check('desktop folder flow: no page errors', errors.length === 0, errors.join(' | '));
       await browser.disconnect();
     } finally {
       kill(third);
       fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(saveDir, { recursive: true, force: true });
     }
   }
   return failed();

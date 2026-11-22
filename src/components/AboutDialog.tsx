@@ -8,6 +8,8 @@ const OTHER = [
   { name: 'MI-GAN inpainting (clean-up AI fill)', license: 'MIT', file: '/models/migan-LICENSE.txt' },
   { name: 'PP-OCRv4 text detector (clean-up Find text)', license: 'Apache-2.0', file: '/models/ppocr-LICENSE.txt' },
   { name: 'ONNX Runtime Web', license: 'MIT', file: null },
+  { name: 'Little CMS (CMYK print PDF colour conversion)', license: 'MIT', file: '/licenses/littlecms-LICENSE.txt' },
+  { name: 'QR Code Generator (qrcode-generator)', license: 'MIT', file: null },
   { name: 'Tauri, React, Konva, zustand', license: 'MIT / Apache-2.0', file: null },
 ];
 

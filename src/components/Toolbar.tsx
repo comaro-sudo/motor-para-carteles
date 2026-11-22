@@ -4,6 +4,7 @@ import { useFonts } from '../lib/fonts';
 import { useDoc } from '../store/docStore';
 import { useProject } from '../store/projectStore';
 import { linkIn } from '../model/qr';
+import { inTauri, printProfileName } from '../lib/backend';
 import { AboutDialog } from './AboutDialog';
 
 export function Toolbar() {
@@ -22,6 +23,7 @@ export function Toolbar() {
   const editing = view === 'editor';
   const [about, setAbout] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
+  const [pdfMenu, setPdfMenu] = useState<{ profile: string | null } | null>(null);
 
   return (
     <header className="toolbar">
@@ -97,9 +99,31 @@ export function Toolbar() {
       </span>
       {editing && (
         <>
-          <button onClick={actions.exportPdf} title="PDF for print: 300 dpi, trim and bleed boxes, crop marks on print sizes" data-testid="export-pdf">
+          <button onClick={actions.exportPdf} title="PDF for print: 300 dpi, trim and bleed boxes, crop marks on print sizes (RGB: most print shops convert it)" data-testid="export-pdf">
             Export PDF
           </button>
+          <span className="qr-add">
+            <button
+              onClick={async () => {
+                if (pdfMenu) return setPdfMenu(null);
+                setPdfMenu({ profile: await printProfileName().catch(() => null) });
+              }}
+              title="CMYK PDF for print"
+              data-testid="pdf-more"
+            >
+              ▾
+            </button>
+            {pdfMenu && (
+              <div className="qr-pop pdf-menu" onMouseLeave={() => setPdfMenu(null)}>
+                <button disabled={!inTauri || !pdfMenu.profile} onClick={() => (setPdfMenu(null), void actions.exportPdfCmyk())} data-testid="export-pdf-cmyk" title={inTauri ? 'PDF/X-1a in CMYK through the print profile' : 'Desktop app only'}>
+                  CMYK PDF{pdfMenu.profile ? ` (${pdfMenu.profile})` : ''}
+                </button>
+                <button disabled={!inTauri} onClick={() => (setPdfMenu(null), void actions.choosePrintProfile())} data-testid="print-profile" title="Your print shop's CMYK profile (.icc). Without one: Windows' US web coated (SWOP).">
+                  Print profile…
+                </button>
+              </div>
+            )}
+          </span>
           <button className="primary" onClick={actions.exportPng} title="Export this flyer as PNG (Ctrl+E)">
             Export PNG
           </button>

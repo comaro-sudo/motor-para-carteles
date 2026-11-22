@@ -644,6 +644,35 @@ export const actions = {
       if (saved) notify(`Exported ${saved} (RGB, 300 dpi${marks}). Ask the print shop to convert to CMYK.`);
     }),
 
+  /** CMYK PDF/X-1a for print (desktop): converted in Rust through the print shop's profile. */
+  exportPdfCmyk: () =>
+    run('Export CMYK PDF', async () => {
+      syncEditor();
+      if (!backend.inTauri) {
+        notify('CMYK PDF needs the desktop app.', 'error');
+        return;
+      }
+      const doc = useDoc.getState().doc;
+      const ab = doc.artboard;
+      const png = await renderPng(doc);
+      const bmp = await createImageBitmap(png);
+      const w = bmp.width;
+      bmp.close();
+      busy('Converting to CMYK…');
+      const r = await backend.exportCmykPdf(png, `${exportBase(doc)}-${ab.presetId}-cmyk.pdf`, Math.round((ab.bleed * w) / ab.width), (300 * w) / ab.width);
+      if (!r) return;
+      // Most presses want ≤ 300–320% total ink; SWOP's limit is 300%.
+      const ink = r.tac > 320 ? ` · ⚠ up to ${r.tac}% ink: check with the print shop` : ` · max ink ${r.tac}%`;
+      notify(`Exported ${r.file} (CMYK, PDF/X-1a, ${r.profile})${ink}`);
+    }),
+
+  /** Picks the print shop's CMYK profile (.icc) for CMYK PDFs. */
+  choosePrintProfile: () =>
+    run('Print profile', async () => {
+      const name = await backend.choosePrintProfile();
+      if (name) notify(`Print profile: ${name}`);
+    }),
+
   /** Exports starred flyers (or the given ids) into one folder. */
   exportStarred: (ids?: string[]) =>
     run('Export', async () => {

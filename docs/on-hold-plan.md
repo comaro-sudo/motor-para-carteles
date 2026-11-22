@@ -59,7 +59,8 @@ Merge with non-maximum suppression (IoU 0.4); keep `memberFaces` filtering (wall
 
 ---
 
-## 3. CMYK PDF (only if a print shop rejects RGB)
+## 3. CMYK PDF — **built 2026-11-22**
+**As built.** Editor → Export PDF ▾ → "CMYK PDF" / "Print profile…" (desktop only). `src-tauri/src/print.rs`: the flyer PNG (300 dpi) → LittleCMS (`lcms2` crate, MIT; relative colorimetric + black-point compensation) → PDF/X-1a:2003 (PDF 1.4, DeviceCMYK image, Flate; the profile embedded as `OutputIntent`; TrimBox/BleedBox; crop marks in K only; Info with `GTS_PDFXVersion`, `Trapped /False`; document ID). Profile: the user's `.icc`/`.icm` (checked to be CMYK, copied into the app's config folder, only its name crosses IPC), else **Windows' own `RSWOP.icm`** (US Web Coated SWOP, on every Windows; nothing bundled). The ECI FOGRA39 profile was not bundled: its download needs the terms accepted in a browser. The export reports the total ink (99.5th percentile) and warns above 320%. Tests: Rust (white = no ink, black within SWOP's limit, red = M+Y, transparent = paper, RGB profiles rejected, PDF/X keys and xref offsets, A5 trim 148 × 210 mm); desktop e2e (real export via `FLYER_E2E_SAVE_DIR`); opened in PyMuPDF (DeviceCMYK image, OutputIntents, boxes). **Not done:** a formal PDF/X-1a check in Acrobat Preflight (not available here) — worth one check by the print shop. The plan below is kept for the record.
 
 **Today.** "Export PDF" writes RGB at 300 dpi with TrimBox/BleedBox and crop marks (`model/pdf.ts`). Most shops' RIPs convert RGB themselves; the export message says so.
 

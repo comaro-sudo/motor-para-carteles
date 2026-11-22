@@ -244,3 +244,21 @@ export async function pickSourceFolder(): Promise<SourceFolder | null> {
     input.click();
   });
 }
+
+// --- CMYK print PDF (desktop only; src-tauri/src/print.rs) --------------------------------------------------
+
+/** Name of the CMYK print profile in use (the user's, else Windows' SWOP), or null. */
+export async function printProfileName(): Promise<string | null> {
+  if (!inTauri) return null;
+  return invoke<string | null>('print_profile_name');
+}
+
+/** "Print profile…": Rust opens the dialog and keeps a copy; returns the profile's name, or null if cancelled. */
+export async function choosePrintProfile(): Promise<string | null> {
+  return invoke<string | null>('choose_print_profile');
+}
+
+/** The flyer PNG → CMYK PDF/X-1a through the save dialog. Returns the file, profile and total ink, or null if cancelled. */
+export async function exportCmykPdf(png: Blob, suggestedName: string, bleedPx: number, dpi: number): Promise<{ file: string; profile: string; tac: number } | null> {
+  return invoke('export_cmyk_pdf', await raw(png), { headers: { 'x-file-name': safeFileName(suggestedName), 'x-bleed': String(bleedPx), 'x-dpi': String(dpi) } });
+}

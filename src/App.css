@@ -991,3 +991,10 @@ button.link {
   height: 30px;
   font-size: 12px;
 }
+
+.pdf-menu {
+  left: auto;
+  right: 0;
+  flex-direction: column;
+  white-space: nowrap;
+}

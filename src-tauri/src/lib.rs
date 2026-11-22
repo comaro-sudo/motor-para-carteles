@@ -1,5 +1,6 @@
 mod files;
 mod fonts;
+mod print;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -26,6 +27,9 @@ pub fn run() {
             files::rescan_source_folder,
             files::read_folder_text,
             files::startup_project,
+            print::print_profile_name,
+            print::choose_print_profile,
+            print::export_cmyk_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -119,7 +119,7 @@ pub fn assets_dir(project: &Path) -> PathBuf {
     project.with_file_name(format!("{stem}.assets"))
 }
 
-fn header_name(request: &tauri::ipc::Request<'_>) -> Result<String, String> {
+pub(crate) fn header_name(request: &tauri::ipc::Request<'_>) -> Result<String, String> {
     let name = request
         .headers()
         .get("x-file-name")
@@ -132,7 +132,7 @@ fn header_name(request: &tauri::ipc::Request<'_>) -> Result<String, String> {
     Ok(name)
 }
 
-fn raw_body<'a>(request: &'a tauri::ipc::Request<'_>) -> Result<&'a Vec<u8>, String> {
+pub(crate) fn raw_body<'a>(request: &'a tauri::ipc::Request<'_>) -> Result<&'a Vec<u8>, String> {
     match request.body() {
         InvokeBody::Raw(bytes) => Ok(bytes),
         _ => Err("expected raw bytes".into()),
