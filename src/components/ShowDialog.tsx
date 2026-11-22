@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions } from '../lib/actions';
 import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
-import { pickSourceFolder } from '../lib/backend';
+import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
 import { isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
+import { looksLikeLogo } from '../model/photoMetrics';
 import type { Act, Asset, ShowInfo } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
@@ -138,6 +139,8 @@ export function ShowDialog() {
   const [form, setForm] = useState<Form | null>(null);
   const [touched, setTouched] = useState(false);
   const [folderNote, setFolderNote] = useState<string | null>(null);
+  /** No logo.* file, but one image looks like a logo: asked before it becomes the band logo (P3). */
+  const [logoGuess, setLogoGuess] = useState<Asset | null>(null);
   const [folderBusy, setFolderBusy] = useState(false);
 
   // Load the current show info whenever the dialog opens.
@@ -154,6 +157,7 @@ export function ShowDialog() {
     });
     setTouched(false);
     setFolderNote(null);
+    setLogoGuess(null);
   }, [mode]);
 
   if (!mode || !form) return null;
@@ -176,6 +180,7 @@ export function ShowDialog() {
       const photos: Asset[] = [];
       for (const f of photoFiles) photos.push(await importImageFile(await toFile(f)));
       const bandLogo = logoFile ? await importImageFile(await toFile(logoFile)) : null;
+      setLogoGuess(!bandLogo ? (photos.find(looksLikeLogo) ?? null) : null);
       const infoFile = src.texts.find((t) => /event|evento|info/i.test(t.name)) ?? src.texts[0];
       const parsed = infoFile ? parseEventInfo(await infoFile.read()) : {};
       const filled = Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined && v !== ''));
@@ -198,6 +203,29 @@ export function ShowDialog() {
           .filter(Boolean)
           .join(' · ') + '. Check the details below, then generate.',
       );
+    } finally {
+      setFolderBusy(false);
+    }
+  };
+  /** Desktop: photos added to the remembered source folder since (P3); names already in the project are skipped. */
+  const addNewFromFolder = async () => {
+    setFolderBusy(true);
+    try {
+      const files = await rescanSourceFolder();
+      if (!files) {
+        setFolderNote('This project has no remembered source folder (it was not started from a folder, or the folder moved). Use “Start from a folder…” or add photos below.');
+        return;
+      }
+      const base = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();
+      const known = new Set([...Object.values(useProject.getState().assets), ...form!.photos, ...(form!.bandLogo ? [form!.bandLogo] : [])].map((a) => a.name.toLowerCase()));
+      const fresh = files.filter((f) => !known.has(base(f.name)) && !isLogoFileName(f.name) && !isScreenshotFileName(f.name) && !isMirrorFileName(f.name));
+      const photos: Asset[] = [];
+      for (const f of fresh) {
+        const blob = await f.read();
+        photos.push(await importImageFile(new File([blob], f.name, { type: blob.type })));
+      }
+      setForm((prev) => prev && { ...prev, photos: [...prev.photos, ...photos] });
+      setFolderNote(photos.length ? `Added ${photos.length} new photo${photos.length === 1 ? '' : 's'} from the source folder: ${fresh.map((f) => f.name).join(', ')}.` : 'No new photos in the source folder.');
     } finally {
       setFolderBusy(false);
     }
@@ -264,9 +292,33 @@ export function ShowDialog() {
           <button type="button" className="primary" onClick={fromFolder} disabled={folderBusy} data-testid="from-folder">
             {folderBusy ? 'Reading the folder…' : 'Start from a folder…'}
           </button>
+          {inTauri && mode === 'edit' && (
+            <button type="button" onClick={addNewFromFolder} disabled={folderBusy} data-testid="add-from-folder" title="Photos added to the project's source folder since it was made">
+              Add new photos from the folder
+            </button>
+          )}
           <span className="hint">One folder with the band photos, <code>logo.png</code> and an event info <code>.txt</code>: everything gets filled in.</span>
         </div>
         {folderNote && <p className="folder-note" data-testid="folder-note">{folderNote}</p>}
+        {logoGuess && (
+          <p className="folder-note logo-guess" data-testid="logo-guess">
+            <img src={assetUrl(logoGuess.id) ?? ''} alt="" /> “{logoGuess.name}” looks like a logo. Use it as the band logo?{' '}
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setForm((prev) => prev && { ...prev, bandLogo: logoGuess, photos: prev.photos.filter((a) => a.id !== logoGuess.id) });
+                setLogoGuess(null);
+              }}
+              data-testid="logo-guess-yes"
+            >
+              Use as logo
+            </button>{' '}
+            <button type="button" onClick={() => setLogoGuess(null)}>
+              No, it's a photo
+            </button>
+          </p>
+        )}
 
         {/* ---- Photos ---- */}
         <fieldset>

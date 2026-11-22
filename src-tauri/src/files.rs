@@ -27,6 +27,19 @@ pub struct ProjectState {
     relink_files: Mutex<Vec<PathBuf>>,
     /// Text files (event info) of the folder picked for a new project.
     folder_texts: Mutex<Vec<PathBuf>>,
+    /// The folder the project was started from (P3). Kept next to the project in
+    /// `<name>.assets/.source-folder`, read and written only here: the path never reaches the webview.
+    source: Mutex<Option<PathBuf>>,
+}
+
+/// Sidecar file in the assets folder that remembers the source folder (never sent to the webview).
+pub const SOURCE_FILE: &str = ".source-folder";
+
+/// The remembered source folder of a project, if the sidecar exists and the folder still does.
+pub fn read_source(project: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(assets_dir(project).join(SOURCE_FILE)).ok()?;
+    let dir = PathBuf::from(text.trim());
+    dir.is_dir().then_some(dir)
 }
 
 #[derive(Serialize)]
@@ -208,6 +221,11 @@ pub async fn write_project(state: tauri::State<'_, ProjectState>, json: String, 
     let pending = state.pending.lock().unwrap().take().ok_or("no save in progress")?;
     std::fs::write(&pending, json).map_err(|e| e.to_string())?;
     prune_assets(&assets_dir(&pending), &keep);
+    if let Some(src) = state.source.lock().unwrap().clone() {
+        let dir = assets_dir(&pending);
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join(SOURCE_FILE), src.to_string_lossy().as_bytes());
+    }
     let name = file_name(&pending);
     *state.current.lock().unwrap() = Some(pending);
     Ok(name)
@@ -233,6 +251,7 @@ pub async fn open_project(app: AppHandle, state: tauri::State<'_, ProjectState>)
     let path = p.into_path().map_err(|e| e.to_string())?;
     let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let name = file_name(&path);
+    *state.source.lock().unwrap() = read_source(&path);
     *state.current.lock().unwrap() = Some(path);
     Ok(Some(OpenedProject { name, json }))
 }
@@ -250,6 +269,7 @@ pub fn startup_project(state: tauri::State<'_, ProjectState>) -> Result<Option<O
     };
     let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let name = file_name(&path);
+    *state.source.lock().unwrap() = read_source(&path);
     *state.current.lock().unwrap() = Some(path);
     Ok(Some(OpenedProject { name, json }))
 }
@@ -310,7 +330,23 @@ pub async fn pick_source_folder(app: AppHandle, state: tauri::State<'_, ProjectS
     let out = FolderContents { folder: file_name(&dir), images: describe(&images), texts: describe(&texts) };
     *state.relink_files.lock().unwrap() = images;
     *state.folder_texts.lock().unwrap() = texts;
+    *state.source.lock().unwrap() = Some(dir);
     Ok(Some(out))
+}
+
+/// Lists the images of the project's remembered source folder again (Relink…, "Add new photos
+/// from the folder"), read by index like `pick_relink_dir`. None when there is no such folder.
+#[tauri::command]
+pub fn rescan_source_folder(state: tauri::State<'_, ProjectState>) -> Option<Vec<FolderImage>> {
+    let dir = state.source.lock().unwrap().clone().filter(|d| d.is_dir())?;
+    let files = list_images(&dir);
+    let list = files
+        .iter()
+        .enumerate()
+        .map(|(index, p)| FolderImage { index, name: file_name(p), size: std::fs::metadata(p).map(|m| m.len()).unwrap_or(0) })
+        .collect();
+    *state.relink_files.lock().unwrap() = files;
+    Some(list)
 }
 
 /// One text file of the folder picked by `pick_source_folder` (UTF-8; other encodings decoded lossily).
@@ -333,6 +369,7 @@ pub async fn read_relink_file(state: tauri::State<'_, ProjectState>, index: usiz
 pub fn new_project(state: tauri::State<'_, ProjectState>) {
     *state.current.lock().unwrap() = None;
     *state.pending.lock().unwrap() = None;
+    *state.source.lock().unwrap() = None;
 }
 
 #[cfg(test)]
@@ -364,6 +401,22 @@ mod tests {
         let names: Vec<_> = list_images(&dir).iter().map(|p| file_name(p)).collect();
         assert_eq!(names, vec!["a.png", "b.JPG", "c.webp", "logo.svg"]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn source_folder_sidecar() {
+        let root = std::env::temp_dir().join(format!("flyer-src-{}", std::process::id()));
+        let photos = root.join("photos");
+        std::fs::create_dir_all(&photos).unwrap();
+        let project = root.join("show.flyer");
+        assert_eq!(read_source(&project), None);
+        std::fs::create_dir_all(assets_dir(&project)).unwrap();
+        std::fs::write(assets_dir(&project).join(SOURCE_FILE), photos.to_string_lossy().as_bytes()).unwrap();
+        assert_eq!(read_source(&project), Some(photos.clone()));
+        // Folder gone → nothing remembered.
+        std::fs::remove_dir_all(&photos).unwrap();
+        assert_eq!(read_source(&project), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

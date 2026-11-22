@@ -1,6 +1,32 @@
 # Plan: Image Clean-up (photos) and Transparent Logos
 
-**Status: planned, not built** (requested 2026-11-15). Tasks are mirrored in `todo.md` → "Image clean-up".
+**Status: planned, not built** (requested 2026-11-15; plan refreshed 2026-11-21, see the next section). Tasks are mirrored in `todo.md` → "Image clean-up".
+
+## Update 2026-11-21: what exists now, and the next step in detail
+**Built since this plan was written** (use these; don't redo them):
+- `analysis.quality` (sharpness, blown, crushed, mean, levels) feeds generator weights and the gallery's "Best first". This covers the "quality score → ranking" part of M1.
+- Faces (UltraFace), stored in `analysis.faces`. Detection must skip overlay boxes, and overlay boxes must never be cropped through a face.
+- Folder import **skips** files named like screenshots (`isScreenshotFileName`) and `_mirrors` files. After M1, screenshots are **imported and cleaned** instead of skipped. Keep the skip as a fallback when cleaning fails.
+- Logo: `analysis.background` / `content`, the `Tint` filter, and `looksLikeLogo` (asks "use as band logo?" when no `logo.*` file).
+- Planned elsewhere: the white-logo outline (`logo-outline-plan.md`). It works on whatever alpha the logo has, and a real transparent logo makes it cleaner.
+
+**A new real example:** the Punkis Instagram story (`insta-stories-viewer.org_Instagram_punkis…_exported_400.jpg`) has a burned-in story caption, "Tranquilidad - PUNKIS", at the bottom, and blurred passers-by. Today the crops avoid the caption by luck (it sits below the band). It goes into the test set as a "story caption" case (the bottom-band template).
+
+User decision 2026-11-21: safe fixes (edge crop of screenshots, transparent flat-background logo, duplicate grouping) **apply automatically on import**, with a badge and **Revert**; originals are always kept.
+
+**M1, step by step** (no ML; each step ends with a check):
+1. **Test set.** Collect the screenshots under `reference/test-shows/*/source/` plus the hand-cleaned versions in `reference/test-shows/braille/clean/` (git-ignored). Write a JSON with the true overlay boxes per image. The BRAILLE originals and the Punkis story are the start.
+2. **Layout templates as data** (`src/model/imaging/uiLayouts.json`): Instagram web post, app post, story (progress bars at the top, reply field at the bottom, caption band). Each lists bands and boxes as fractions of the image, plus the colour/shape tests that must pass (dark semi-transparent rounded rects, white UI text, circular arrows, pagination dots).
+3. **Detector** (`src/model/imaging/detect.ts`, pure, on a 320 px greyscale + colour copy): score each template; for the best match, refine each box by searching for its edges (row/column gradient profiles). Output `analysis.overlays: { box: Crop; kind; confidence }[]`. Unit tests on synthetic images (photo + drawn bubbles), plus the test set (IoU ≥ 0.7 against the truth).
+4. **Edge crop fix** (the default when every overlay touches an edge): the largest rectangle without overlays that keeps every face and the photo's aspect within 25%. It is stored as a new asset version (`derivedFrom`, `edits.crop`); the original is kept. Check: SSIM against the hand-cleaned BRAILLE files ≥ 0.9.
+5. **Transparent logo** (flat background): Lab colour key with softness, edge decontamination (`C = (C_obs − (1 − α)·BG) / α`), trim to content + 2% padding, saved as a PNG asset version. `Tint` then uses the real alpha instead of the luminance key. Check: on black, white and mid-grey test boards, no halo pixels (|ΔE| < 5 from the board in a 2-px ring); the BRAILLE logo comes out transparent and trimmed.
+6. **Duplicate grouping:** dHash + histogram correlation; groups shown as "Duplicate of #n". Keep the best copy (largest, colour, no overlays). Check: the BRAILLE B&W/colour pair is found; no false pairs in the 26 photos.
+7. **UI:** badges in Show details (`UI overlay`, `Duplicate of #n`, `Logo: transparent`), a before/after slider, Revert. "Clean all" applies only the safe fixes (edge crops, duplicates, flat-logo keying).
+8. **Folder import:** screenshots get imported and cleaned; if no template matches with confidence, they are skipped with a note (as today).
+
+**Moved to later milestones (unchanged):** interior tags and stickers, repair from twin, patch inpainting, brush, gradient/textured logo backgrounds (M2); ML models (M3, shared with `subject-detection-plan.md`).
+
+**Data model:** as in "Data model changes" below. All fields optional, so no schema bump is needed (only additive fields, as with `mirrorId`). Update `file-format.md` when built.
 
 ## Why
 

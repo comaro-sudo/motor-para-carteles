@@ -23,6 +23,7 @@ pub fn run() {
             files::pick_relink_dir,
             files::read_relink_file,
             files::pick_source_folder,
+            files::rescan_source_folder,
             files::read_folder_text,
             files::startup_project,
         ])

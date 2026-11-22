@@ -17,15 +17,16 @@ export default async function () {
   const fields = { headliner: await val('headliner'), eventName: await val('eventName'), venue: await val('venue'), city: await val('city'), date: await val('date'), priceDoor: await val('priceDoor'), s0: await val('support-0'), o0: await val('support-origin-0') };
   check('fields pre-filled from event info.txt', fields.headliner === 'NOCTURNA' && fields.eventName === 'NOCTURNA y amigos' && fields.venue === 'Nodriza Estudio' && fields.city === 'Monterrey' && /-01-16$/.test(fields.date) && fields.priceDoor === '$100 MXN' && fields.s0 === 'Imperio' && fields.o0 === 'monclova', JSON.stringify(fields));
   check('band logo set from logo.png', !!(await page.$('.band-logo img')));
+  check('logo.png found → no "looks like a logo" question', !(await page.$('[data-testid=logo-guess]')));
 
   await page.click('.show-dialog button[type=submit]');
   await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
   const r = await ev(() => {
     const vs = window.__flyer.useProject.getState().variants;
-    return { n: vs.length, without: vs.filter((v) => v.recipe.style.hideBandName).length, bw: vs.filter((v) => v.recipe.style.treatment === 'bw').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size };
+    return { n: vs.length, dark: vs.filter((v) => v.recipe.style.darkTwin).length, without: vs.filter((v) => v.recipe.style.hideBandName).length, bw: vs.filter((v) => v.recipe.style.treatment === 'bw').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size };
   });
   // 4 photos × layouts × {with, without band name}, plus a B&W twin of each one that isn't B&W.
-  check('band in event name → every flyer also without the band name (× colour/B&W)', r.n === 4 * r.layouts * 2 * 2 && r.without === r.n / 2, JSON.stringify(r));
+  check('band in event name → every flyer also without the band name (× colour/B&W)', r.n - r.dark === 4 * r.layouts * 2 * 2 && r.without === r.n / 2, JSON.stringify(r));
   check('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();
   return failed();

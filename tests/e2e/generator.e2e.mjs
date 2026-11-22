@@ -37,14 +37,42 @@ export default async function () {
   // 3. Gallery
   await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
   const N0 = await cards();
-  // Every photo in the 4 layouts, plus a B&W twin of each one that isn't B&W (the twins are all B&W).
-  // Every photo in the 4 layouts, each in colour and B&W (twins).
-  check('every photo × layout × colour/B&W, with thumbnails', N0 === photos.length * 4 * 2, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
+  const dark0 = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.darkTwin).length);
+  // Every photo in the 4 layouts, each in colour and B&W (twins), plus dark twins of light house/editorial flyers.
+  check('every photo × layout × colour/B&W (+ dark twins), with thumbnails', N0 - dark0 === photos.length * 4 * 2 && dark0 > 0, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
   const labels = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('every applicable template in the batch (4: no event name → no themed night)', new Set(labels).size === 4, JSON.stringify([...new Set(labels)]));
   const v = await state(() => window.__flyer.useProject.getState().variants);
   check('band logo used on every flyer (typed name = a variation)', v.every((x) => x.recipe.style.useLogo));
-  check('every flyer has its twin (B&W ↔ colour)', v.every((x) => v.some((o) => o !== x && o.recipe.seed === x.recipe.seed && (o.recipe.style.treatment === 'bw') !== (x.recipe.style.treatment === 'bw'))));
+  check('dark twins only for house/editorial colour flyers', v.filter((x) => x.recipe.style.darkTwin).every((x) => ['house', 'editorial'].includes(x.recipe.templateId) && x.recipe.style.treatment === 'color'));
+  check('every flyer has its twin (B&W ↔ colour)', v.filter((x) => !x.recipe.style.darkTwin).every((x) => v.some((o) => o !== x && o.recipe.seed === x.recipe.seed && (o.recipe.style.treatment === 'bw') !== (x.recipe.style.treatment === 'bw'))));
+
+  // Gallery for big batches: twins collapsed, filters, grouping, best first.
+  const groups = new Set(v.map((x) => `${x.recipe.templateId}|${x.recipe.photoId}|${x.recipe.seed}|${!!x.recipe.style.hideBandName}|${!!x.recipe.style.useLogo}`)).size;
+  await page.click('[data-facet=twins]');
+  await page.waitForFunction((g) => document.querySelectorAll('.card').length === g, { timeout: 10000 }, groups).catch(() => {});
+  const collapsed = await cards();
+  const firstTwins = await page.$$eval('.card:first-child [data-twin]', (b) => b.length);
+  const twinBefore = await page.$eval('.card:first-child', (c) => c.dataset.variant);
+  await page.click('.card:first-child [data-twin]:nth-child(2)');
+  const twinAfter = await page.$eval('.card:first-child', (c) => c.dataset.variant);
+  check('one card per flyer, its looks switchable on the card', collapsed === groups && firstTwins >= 2 && twinBefore !== twinAfter, `${collapsed} cards for ${N0} flyers; first card ${firstTwins} looks`);
+  await page.click('[data-facet=twins]');
+  await page.select('[data-facet=look]', 'bw');
+  const bwCards = await cards();
+  check('look filter: B&W only', bwCards === v.filter((x) => x.recipe.style.treatment === 'bw').length && bwCards < N0, `${bwCards}`);
+  await page.select('[data-facet=look]', 'all');
+  await page.select('[data-facet=group]', 'photo');
+  const sections = await page.$$eval('.section-title', (s) => s.length);
+  check('group by photo: one section per photo', sections === photos.length, `${sections}`);
+  await page.select('[data-facet=group]', 'none');
+  await page.select('[data-facet=sort]', 'best');
+  await page.waitForFunction((n) => document.querySelectorAll('.card').length === n, { timeout: 10000 }, N0);
+  const bestOrder = await page.$$eval('.card', (c) => c.map((x) => x.dataset.variant));
+  check('best first: every flyer still shown, order changed', bestOrder.length === N0 && bestOrder.some((id, i) => id !== v[i].id), bestOrder.slice(0, 3).join(','));
+  await page.click('[data-facet=reset]');
+  check('reset shows the whole batch again', (await cards()) === N0);
+
   const logoAsset = await state(() => {
     const p = window.__flyer.useProject.getState();
     return p.assets[p.show.bandLogoId]?.analysis;

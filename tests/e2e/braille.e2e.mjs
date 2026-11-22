@@ -45,21 +45,29 @@ export default async function () {
     // Lineup as in source/event info.txt (order updated by the user 2026-11-18).
     acts: [['Punkis'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
   });
+  const tSubmit = Date.now();
   await page.click('.show-dialog button[type=submit]');
   await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
+  const tBatch = (Date.now() - tSubmit) / 1000;
   const n = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+  // Import benchmark (todo §Performance step 1): where the time goes per photo, and the batch itself.
+  const it = await page.evaluate(() => window.__flyer.importTimings.map((t) => ({ ...t })));
+  const sum = (k) => it.reduce((s, t) => s + t[k], 0) / 1000;
+  const total = sum('decode') + sum('resize') + sum('analyze') + sum('faces');
+  check('import timing', it.length > 0, `${it.length} photos: ${total.toFixed(1)}s (decode ${sum('decode').toFixed(1)}, resize ${sum('resize').toFixed(1)}, analyse ${sum('analyze').toFixed(1)}, faces ${sum('faces').toFixed(1)}; slowest faces ${Math.max(...it.map((t) => t.faces)).toFixed(0)} ms); batch of ${n} flyers ${tBatch.toFixed(1)}s`);
+  const dark = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.darkTwin).length);
   const layouts = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.map((v) => v.recipe.templateId)).size);
   // "Braille y amigos" contains BRAILLE → every flyer also comes without the band name (plan P3).
   const without = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.hideBandName).length);
   const base = photos.length * layouts * 2;
-  check('every photo in every layout, with and without the band name, × colour/B&W', without === n / 2 && n === base * 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins)`);
+  check('every photo in every layout, with and without the band name, × colour/B&W, + dark twins', without === n / 2 && n - dark === base * 2 && dark > 0, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) + ${dark} dark twins (light house/editorial)`);
   // User 2026-11-17: the logo by default (no typed band name), and a B&W twin of every flyer that isn't B&W.
   const rules = await page.evaluate(() => {
     const vs = window.__flyer.useProject.getState().variants.map((v) => v.recipe);
     const typed = vs.filter((r) => !r.style.hideBandName && !r.style.useLogo).length;
     // Twin: same seed and band-name flags, and exactly one of the two is B&W (colour/duotone ↔ B&W).
     const bw = (r) => r.style.treatment === 'bw';
-    const noTwin = vs.filter((r) => !vs.some((o) => o !== r && o.seed === r.seed && !!o.style.hideBandName === !!r.style.hideBandName && bw(o) !== bw(r))).length;
+    const noTwin = vs.filter((r) => !r.style.darkTwin && !vs.some((o) => o !== r && o.seed === r.seed && !!o.style.hideBandName === !!r.style.hideBandName && bw(o) !== bw(r))).length;
     return { typed, noTwin };
   });
   check('band name always as the logo; every flyer has its twin (B&W ↔ colour)', rules.typed === 0 && rules.noTwin === 0, JSON.stringify(rules));

@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand';
 import { emptyShow } from '../model/doc';
+import { DEFAULT_FACETS, type GalleryFacets } from '../model/gallery';
 import { DEFAULT_PRESET_ID } from '../model/presets';
 import type { Asset, ShowInfo, Variant } from '../model/types';
 
@@ -24,6 +25,8 @@ interface ProjectState {
   dirty: boolean;
   busy: string | null; // e.g. "Generating 24 flyers…"
   filter: GalleryFilter;
+  /** Gallery filters, twin collapsing, grouping and sort (not saved). */
+  facets: GalleryFacets;
   /** Starring a flyer also makes its variations (other treatments, band-name options). */
   autoVariations: boolean;
   /** Asset ids whose pixels could not be loaded when the project was opened (Relink… finds them). */
@@ -46,6 +49,7 @@ export const initialProject = () => ({
   dirty: false,
   busy: null,
   filter: 'all' as GalleryFilter,
+  facets: DEFAULT_FACETS,
   autoVariations: true,
   missing: [] as string[],
 });

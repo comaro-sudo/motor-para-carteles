@@ -32,7 +32,7 @@ How the code is organised and how data flows. For *why* (product decisions) see 
 
 | Path | What |
 |---|---|
-| `src/model/` | **Pure logic, no DOM.** `types.ts` (data model), `doc.ts` (factories, file parse/serialize, migrations), `generator.ts` (plan + build variants), `templates/` (layouts), `showLayout.ts` (text formatting, merge), `fontPairs.ts`, `color.ts`, `presets.ts`, `photoMetrics.ts` (region brightness, photo weights). Tests in `__tests__/`. |
+| `src/model/` | **Pure logic, no DOM.** `types.ts` (data model), `doc.ts` (factories, file parse/serialize, migrations), `generator.ts` (plan + build variants), `templates/` (layouts), `showLayout.ts` (text formatting, merge), `fontPairs.ts`, `color.ts`, `presets.ts`, `photoMetrics.ts` (region brightness, photo weights, auto-levels, logo look), `gallery.ts` (gallery filters, twin cards, grouping, "best first" ranking), `faceLayout.ts` (faces vs text blocks). Tests in `__tests__/`. |
 | `src/store/` | Zustand stores: `projectStore.ts` (the project), `docStore.ts` (editor doc + undo), `uiStore.ts` (dialog state). |
 | `src/lib/` | Browser-side services: `actions.ts` (commands), `assets.ts` (pixels), `backend.ts` (Tauri wrappers + browser fallbacks), `fonts.ts` (font list + FontFace loading), `measure.ts` (canvas text measuring). |
 | `src/canvas/` | Konva: `FlyerStage.tsx` (editor stage, guides, transformer), `ElementNode.tsx` (one element), `attrs.ts` (element → Konva attrs, duotone filter), `render.ts` (offscreen render: thumbnails, PNG). |

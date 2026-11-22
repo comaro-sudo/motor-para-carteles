@@ -4,7 +4,7 @@
  * - a weight per photo and frame shape, for ranking photos
  */
 import { hexToHsl } from './color';
-import { GRID_H, GRID_W, type Asset, type Crop, type PhotoAnalysis, type Style } from './types';
+import { GRID_H, GRID_W, type Asset, type Crop, type Levels, type PhotoAnalysis, type Style } from './types';
 
 /**
  * Average brightness of `region` (fractions of the frame) of a photo shown with `crop`.
@@ -49,6 +49,35 @@ export function treatedLuma(l: number, style: Pick<Style, 'treatment' | 'duotone
   return d + (li - d) * l;
 }
 
+/** Mid-grey the levels aim for: a dark stage photo in B&W should still read as a photo, not a black square. */
+const TARGET_MID = 0.42;
+
+/**
+ * Auto-levels for B&W and duotone (user todo: "dark stage photos turn near-black in B&W"):
+ * stretch the photo's own black/white points (2nd/98th percentile) to the full range, then a
+ * gamma that lifts its average towards mid-grey. Undefined when the photo needs nothing.
+ */
+export function autoLevels(a: PhotoAnalysis | undefined): Levels | undefined {
+  const q = a?.quality;
+  if (!q) return undefined;
+  let [lo, hi] = q.levels ?? [Math.min(...(a.grid ?? [0])), Math.max(...(a.grid ?? [1]))];
+  // Never clip more than a quarter of the range at either end.
+  lo = Math.min(Math.max(0, lo), 0.25);
+  hi = Math.max(Math.min(1, hi), 0.6);
+  const mid = Math.min(1, Math.max(0.01, (q.mean - lo) / (hi - lo)));
+  const gamma = mid < TARGET_MID ? Math.max(0.5, Math.log(TARGET_MID) / Math.log(mid)) : 1;
+  if (lo < 0.03 && hi > 0.95 && gamma > 0.95) return undefined;
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return { black: r(lo), white: r(hi), gamma: r(gamma) };
+}
+
+/** Brightness after auto-levels. */
+export function leveledLuma(l: number, lv: Levels | undefined): number {
+  if (!lv) return l;
+  const t = Math.min(1, Math.max(0, (l - lv.black) / (lv.white - lv.black)));
+  return t ** lv.gamma;
+}
+
 /** Black or white text over an area of this brightness. */
 export const textColorForLuma = (l: number | undefined) => ((l ?? 0.3) > 0.56 ? '#111111' : '#ffffff');
 
@@ -70,4 +99,23 @@ export function photoWeight(photo: Asset, pool: Asset[], frameAspect: number): n
   const shortSide = Math.min(photo.width, photo.height);
   const resolution = Math.min(1, Math.max(0.2, shortSide / 900));
   return (0.35 + 0.65 * s) * exposure * fit * resolution;
+}
+
+/**
+ * Logo fallback (P3): with no file named logo.*, an image that looks like a logo — transparent, or
+ * a flat plain border around a smaller content box — and has no faces. The dialog asks before using it.
+ */
+export function looksLikeLogo(a: Asset): boolean {
+  const an = a.analysis;
+  if (!an || an.faces?.length) return false;
+  if (an.background === 'transparent') return true;
+  const grid = an.grid;
+  if (!grid || grid.length !== GRID_W * GRID_H) return false;
+  const border: number[] = [];
+  for (let y = 0; y < GRID_H; y++)
+    for (let x = 0; x < GRID_W; x++) if (x === 0 || y === 0 || x === GRID_W - 1 || y === GRID_H - 1) border.push(grid[y * GRID_W + x]);
+  const mean = border.reduce((s, v) => s + v, 0) / border.length;
+  const sd = Math.sqrt(border.reduce((s, v) => s + (v - mean) ** 2, 0) / border.length);
+  const c = an.content ?? { x: 0, y: 0, w: 1, h: 1 };
+  return sd < 0.03 && (mean < 0.12 || mean > 0.88) && c.w * c.h < 0.7;
 }

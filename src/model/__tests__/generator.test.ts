@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { autoVariations, buildFlyer, planRecipes, showForDensity, type BuildEnv } from '../generator';
+import { contrast, luminance } from '../color';
 import { TEMPLATES } from '../templates';
 import type { FlyerDoc, Recipe, Style, TextElement } from '../types';
 import { act, fixture, fullInfo, measure, pairs } from './helpers';
@@ -188,11 +189,31 @@ describe('band logo', () => {
     const r = planRecipes({ show, assets: all, fontPairs: pairs, count: 0, seed: 5, existing: [], mode: 'every', alsoWithoutBandName: true, alsoBlackAndWhite: true });
     const key = (x: (typeof r)[number]) => `${x.seed}|${!!x.style.hideBandName}`;
     const groups = new Map<string, typeof r>();
-    for (const x of r) groups.set(key(x), [...(groups.get(key(x)) ?? []), x]);
+    for (const x of r.filter((x) => !x.style.darkTwin)) groups.set(key(x), [...(groups.get(key(x)) ?? []), x]);
     for (const g of groups.values()) {
       expect(g.length).toBe(2);
       expect(g[1].style.treatment).toBe(g[0].style.treatment === 'bw' ? 'color' : 'bw');
     }
+  });
+
+  it('first batch: light house/editorial colour flyers also get a dark-palette twin', () => {
+    const show = { ...withLogo, eventName: `${withLogo.headliner} y amigos` };
+    const r = planRecipes({ show, assets: all, fontPairs: pairs, count: 0, seed: 5, existing: [], mode: 'every', alsoWithoutBandName: true, alsoBlackAndWhite: true, alsoDarkTwin: true });
+    const dark = r.filter((x) => x.style.darkTwin);
+    const light = r.filter((x) => ['house', 'editorial'].includes(x.templateId) && x.style.treatment === 'color' && !x.style.darkTwin && luminance(x.style.bg) > 0.18);
+    expect(light.length).toBeGreaterThan(0);
+    expect(dark.length).toBe(light.length);
+    for (const d of dark) {
+      expect(['house', 'editorial']).toContain(d.templateId);
+      expect(d.style.treatment).toBe('color');
+      expect(luminance(d.style.bg)).toBeLessThan(0.05);
+      expect(d.style.fg).toBe('#ffffff');
+      expect(contrast(d.style.accent, d.style.bg)).toBeGreaterThanOrEqual(3.5);
+      // Same flyer otherwise: its light sibling has the same seed and band-name flags.
+      expect(light.some((l) => l.seed === d.seed && !!l.style.hideBandName === !!d.style.hideBandName)).toBe(true);
+    }
+    // Other layouts and B&W never get one.
+    expect(r.some((x) => x.style.darkTwin && x.templateId !== 'house' && x.templateId !== 'editorial')).toBe(false);
   });
 });
 
@@ -344,5 +365,20 @@ describe('the engine makes variations by itself', () => {
     const n = (id: string) => r.filter((x) => x.templateId === id).length;
     expect(n('poster')).toBeGreaterThan(n('editorial') * 3);
     expect(n('editorial')).toBeGreaterThan(0);
+  });
+});
+
+describe('poster: text colour per text box', () => {
+  it('a headline over a dark-left / bright-right background becomes white with the soft shadow', () => {
+    const { assets, info, photos } = fixture();
+    const p = photos[0];
+    // Grid 12 × 16: left half dark, right half bright sky, everywhere.
+    const grid = Array.from({ length: 16 * 12 }, (_, i) => (i % 12 < 6 ? 0.1 : 0.95));
+    const photo = { ...p, aspect: 1440 / 1080, analysis: { ...p.analysis!, grid, lumaTop: 0.5, lumaMid: 0.5, lumaBottom: 0.5 } };
+    const d = buildFlyer({ templateId: 'poster', photoId: p.id, seed: 3, style: style({ treatment: 'color', fg: '#111111', align: 'center' }) }, info, { ...assets, [p.id]: photo }, env());
+    const head = d.elements.find((e): e is TextElement => e.type === 'text' && e.bind === 'headliner')!;
+    expect(head.fill).toBe('#ffffff');
+    expect(head.shadow).toBe(true);
+    expect(head.stroke).toBe('#000000');
   });
 });

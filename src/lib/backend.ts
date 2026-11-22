@@ -160,6 +160,23 @@ function withDimensions(f: Omit<FolderImage, 'dimensions'>): FolderImage {
 }
 
 /** Lets the user pick a folder; returns its image files (null if cancelled). */
+/**
+ * Desktop: the images of the folder this project was started from (remembered by Rust next to the
+ * project; P3), for Relink… and "Add new photos from the folder". Null when none is remembered.
+ */
+export async function rescanSourceFolder(): Promise<FolderImage[] | null> {
+  if (!inTauri) return null;
+  const list = await invoke<{ index: number; name: string; size: number }[] | null>('rescan_source_folder');
+  if (!list) return null;
+  return list.map((f) =>
+    withDimensions({
+      name: f.name,
+      size: f.size,
+      read: async () => new Blob([await invoke<ArrayBuffer>('read_relink_file', { index: f.index })], { type: mimeOf(f.name) }),
+    }),
+  );
+}
+
 export async function pickImageFolder(): Promise<FolderImage[] | null> {
   if (inTauri) {
     const list = await invoke<{ index: number; name: string; size: number }[] | null>('pick_relink_dir');

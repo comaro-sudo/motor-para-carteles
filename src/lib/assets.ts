@@ -135,6 +135,17 @@ async function mirrorBlob(original: Asset): Promise<{ blob: Blob; bmp: ImageBitm
     ctx.drawImage(img, 0, -h); // top: flipped, its bottom edge meets the original's top edge
     ctx.drawImage(img, 0, -3 * h); // bottom: flipped, its top edge meets the original's bottom edge
     ctx.restore();
+    // Reflections fade darker away from the original (seamless at the joins), so a big reflection
+    // below a wide photo (BRAILLE 383) reads as a reflection, not as a second band upside down.
+    const fade = (y0: number, y1: number) => {
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,0.5)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, Math.min(y0, y1), w, Math.abs(y1 - y0));
+    };
+    fade(h, 0); // top copy: dark at the very top
+    fade(2 * h, 3 * h); // bottom copy: dark at the very bottom
     const blob = await c.convertToBlob({ type: original.mime === 'image/png' ? 'image/png' : 'image/jpeg', quality: 0.9 });
     return { blob, bmp: c.transferToImageBitmap() };
   } finally {
@@ -172,6 +183,16 @@ export async function rebuildMirrorPixels(mirror: Asset, original: Asset): Promi
  * Imports an image file: downscales big photos, measures colours/luminance,
  * registers the pixels and returns the asset metadata.
  */
+/** Time spent per imported photo (ms), for the import benchmark (todo §Performance step 1). */
+export interface ImportTiming {
+  name: string;
+  decode: number;
+  resize: number;
+  analyze: number;
+  faces: number;
+}
+export const importTimings: ImportTiming[] = [];
+
 export async function importImageFile(file: File): Promise<Asset> {
   const name = file.name.replace(/\.[^.]+$/, '');
   if (file.type === 'image/svg+xml') {
@@ -188,8 +209,11 @@ export async function importImageFile(file: File): Promise<Asset> {
     }
   }
 
+  const t0 = performance.now();
   const bmp = await createImageBitmap(file);
+  const t: ImportTiming = { name, decode: performance.now() - t0, resize: 0, analyze: 0, faces: 0 };
   try {
+    let tt = performance.now();
     let blob: Blob = file;
     let width = bmp.width;
     let height = bmp.height;
@@ -204,7 +228,11 @@ export async function importImageFile(file: File): Promise<Asset> {
       const keepPng = file.type === 'image/png';
       blob = await c.convertToBlob({ type: keepPng ? 'image/png' : 'image/jpeg', quality: 0.92 });
     }
+    t.resize = performance.now() - tt;
+    tt = performance.now();
     const analysis = analyze(bmp, bmp.width, bmp.height);
+    t.analyze = performance.now() - tt;
+    tt = performance.now();
     // Faces, so crops can aim for them (best effort: no faces → previous cropping rule).
     try {
       const faces = await detectFaces(bmp, bmp.width, bmp.height);
@@ -212,6 +240,8 @@ export async function importImageFile(file: File): Promise<Asset> {
     } catch (e) {
       console.warn('face detection failed', e);
     }
+    t.faces = performance.now() - tt;
+    importTimings.push(t);
     const asset = makeAsset({ name, width, height, mime: blob.type || file.type, analysis });
     registerBlob(asset.id, blob);
     return asset;
@@ -339,9 +369,11 @@ function gridAndQuality(src: CanvasImageSource, w: number, h: number): Pick<Phot
     }
   }
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const sorted = Float32Array.from(g).sort();
+  const pct = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
   return {
     grid,
-    quality: { sharpness: Math.round(sharpness * 1e6) / 1e6, blown: r3(blown / g.length), crushed: r3(crushed / g.length), mean: r3(total / g.length) },
+    quality: { sharpness: Math.round(sharpness * 1e6) / 1e6, blown: r3(blown / g.length), crushed: r3(crushed / g.length), mean: r3(total / g.length), levels: [r3(pct(0.02)), r3(pct(0.98))] },
   };
 }
 

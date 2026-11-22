@@ -6,6 +6,7 @@
  * buildFlyer()   turns one recipe into a FlyerDoc
  */
 import { contrast, shade, textOn, hexToHsl, luminance } from './color';
+import { coveredFaceArea } from './faceLayout';
 import { findPair, type FontPair } from './fontPairs';
 import { photoWeight } from './photoMetrics';
 import { artboardFromPreset } from './presets';
@@ -49,6 +50,8 @@ export interface PlanInput {
    * that isn't B&W (user, 2026-11-17), and a colour twin of every B&W one (user, 2026-11-19).
    */
   alsoBlackAndWhite?: boolean;
+  /** In 'every' mode: light house/editorial colour flyers also get a dark-palette twin (user, 2026-11-21). */
+  alsoDarkTwin?: boolean;
   templates?: Template[];
 }
 
@@ -187,7 +190,11 @@ export function planRecipes(input: PlanInput): Recipe[] {
         if (input.alsoWithoutBandName) versions.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
         for (const v of versions) {
           every.push(v);
-          if (input.alsoBlackAndWhite) every.push(deriveRecipe(v, { treatment: v.style.treatment === 'bw' ? 'color' : 'bw' }));
+          const twin = input.alsoBlackAndWhite ? deriveRecipe(v, { treatment: v.style.treatment === 'bw' ? 'color' : 'bw' }) : undefined;
+          if (twin) every.push(twin);
+          // Light house/editorial colour flyers also get a dark-palette twin (user, 2026-11-21), from whichever is in colour.
+          const dark = input.alsoDarkTwin && darkTwin(v.style.treatment === 'color' || !twin ? v : twin, input.assets[photoId]);
+          if (dark) every.push(dark);
         }
       }
     }
@@ -265,6 +272,55 @@ export function monoStyle(style: Style): Style {
   let accent = gray(style.accent);
   if (contrast(accent, bg) < 3) accent = bg === '#ffffff' ? '#555555' : '#a6a6a6';
   return { ...style, bg, fg, accent };
+}
+
+/** Layouts on a plain background that get a dark-palette twin when their background is light. */
+const DARK_TWIN_LAYOUTS = ['house', 'editorial'];
+
+/**
+ * The dark-palette twin of a light house/editorial colour flyer, as an extra version (user,
+ * 2026-11-21: BRAILLE new-photos 57 in the colours of 65). Background = the photo's main colour
+ * very dark, white text, the photo's most vivid colour as a bright accent (as lineup/night pick it).
+ * Undefined when the flyer doesn't qualify.
+ */
+export function darkTwin(recipe: Recipe, photo: Asset | undefined): Recipe | undefined {
+  const st = recipe.style;
+  if (!DARK_TWIN_LAYOUTS.includes(recipe.templateId) || st.treatment !== 'color' || st.darkTwin) return undefined;
+  if (luminance(st.bg) <= 0.18) return undefined; // already dark
+  const colors = photoColors(photo);
+  const bg = shade(colors[0], 0.1, 0.5);
+  const fg = '#ffffff';
+  const vivid = [...colors].sort((a, b) => hexToHsl(b).s - hexToHsl(a).s)[0];
+  return deriveRecipe(recipe, { bg, fg, accent: readableAccent(vivid, bg, fg), darkTwin: true });
+}
+
+/**
+ * Sampled batches ("Generate more", "More like this", plan P4): a flyer that still covers a face
+ * is swapped for one that doesn't, keeping what the batch locked: `keep: 'photo'` tries the
+ * photo's other layouts, `keep: 'template'` tries the layout with other photos. A flyer with
+ * no face-free alternative stays (the gallery marks it).
+ */
+export function avoidCoveredFaces(recipes: Recipe[], input: Pick<PlanInput, 'show' | 'assets' | 'fontPairs' | 'existing'>, env: BuildEnv, keep: 'photo' | 'template'): Recipe[] {
+  const covers = (r: Recipe) => coveredFaceArea(buildFlyer(r, input.show, input.assets, env), env.measure) > 0;
+  const seen = new Set([...input.existing, ...recipes].map(recipeKey));
+  const hasLogo = !!(input.show.bandLogoId && input.assets[input.show.bandLogoId]);
+  const fitting = TEMPLATES.filter((t) => !t.applies || t.applies(input.show));
+  const photos = input.show.photoIds.filter((id) => input.assets[id]);
+  return recipes.map((r) => {
+    if (!covers(r)) return r;
+    const options =
+      keep === 'photo'
+        ? fitting.filter((t) => t.id !== r.templateId).map((t) => ({ template: t, photoId: r.photoId }))
+        : photos.filter((id) => id !== r.photoId).map((photoId) => ({ template: getTemplate(r.templateId) ?? TEMPLATES[0], photoId }));
+    for (const [i, o] of options.entries()) {
+      const seed = (r.seed + 7919 * (i + 1)) % 2 ** 31;
+      const alt: Recipe = { templateId: o.template.id, photoId: o.photoId, seed, style: pickStyle(o.template, input.assets[o.photoId], input.fontPairs, rngFrom(seed), hasLogo) };
+      if (seen.has(recipeKey(alt)) || covers(alt)) continue;
+      seen.add(recipeKey(alt));
+      return alt;
+    }
+    return r;
+  });
 }
 
 /** Builds the flyer a recipe describes. */

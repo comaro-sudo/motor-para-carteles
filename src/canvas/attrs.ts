@@ -63,12 +63,15 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
     duotoneLight: el.duotone?.[1],
     saturation: el.saturation ?? 0,
     luminance: el.luminance ?? 0,
+    levelsBlack: el.levels?.black,
+    levelsWhite: el.levels?.white,
+    levelsGamma: el.levels?.gamma,
     tintColor: el.tint?.color,
     tintKey: el.tint?.key,
   };
 }
 
-export const isFiltered = (el: ImageElement) => !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
+export const isFiltered = (el: ImageElement) => !!el.levels || !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
 
 /** Maps each pixel's luminance onto a gradient between two colours (attrs duotoneDark/Light). */
 export function Duotone(this: Konva.Node, imageData: ImageData) {
@@ -80,6 +83,21 @@ export function Duotone(this: Konva.Node, imageData: ImageData) {
     d[i] = dark.r + (light.r - dark.r) * t;
     d[i + 1] = dark.g + (light.g - dark.g) * t;
     d[i + 2] = dark.b + (light.b - dark.b) * t;
+  }
+}
+
+/** Auto-levels: black/white points stretched to the full range, then gamma (attrs levelsBlack/White/Gamma). */
+export function Levels(this: Konva.Node, imageData: ImageData) {
+  const black = this.getAttr('levelsBlack') ?? 0;
+  const white = this.getAttr('levelsWhite') ?? 1;
+  const gamma = this.getAttr('levelsGamma') ?? 1;
+  const lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) lut[i] = 255 * Math.min(1, Math.max(0, (i / 255 - black) / (white - black))) ** gamma;
+  const d = imageData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = lut[d[i]];
+    d[i + 1] = lut[d[i + 1]];
+    d[i + 2] = lut[d[i + 2]];
   }
 }
 
@@ -103,6 +121,7 @@ export function Tint(this: Konva.Node, imageData: ImageData) {
 export function imageFilters(el: ImageElement) {
   const f: Konva.Filter[] = [];
   if (el.grayscale) f.push(Konva.Filters.Grayscale);
+  if (el.levels) f.push(Levels as Konva.Filter);
   if (el.contrast) f.push(Konva.Filters.Contrast);
   if (el.saturation || el.luminance) f.push(Konva.Filters.HSL);
   if (el.duotone) f.push(Duotone as Konva.Filter);

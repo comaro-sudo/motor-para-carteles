@@ -91,3 +91,38 @@ describe('photo poster keeps faces clear (plan P4)', () => {
     expect(photo?.type === 'image' && photo.crop?.w).toBeCloseTo(1);
   });
 });
+
+describe('random faces across every layout (plan P4 property test)', () => {
+  it('layouts with text outside the photo never cover a face; the poster rarely, and only when the faces fill the frame', async () => {
+    const { planRecipes, avoidCoveredFaces } = await import('../generator');
+    const { rngFrom } = await import('../templates/common');
+    const { fixture, fullInfo } = await import('./helpers');
+    const rng = rngFrom(42);
+    let posterCovers = 0;
+    let posters = 0;
+    for (let k = 0; k < 40; k++) {
+      // 1–6 faces of random size in a photo of random shape.
+      const n = 1 + Math.floor(rng() * 6);
+      const faces: Crop[] = Array.from({ length: n }, () => {
+        const w = 0.04 + rng() * 0.16;
+        return { x: rng() * (1 - w), y: rng() * 0.7, w, h: w * (0.9 + rng() * 0.4) };
+      });
+      const { assets, info, photos } = fixture({ ...fullInfo(), eventName: 'Fest' }, 1);
+      const p = { ...photos[0], analysis: { ...photos[0].analysis!, faces } };
+      const all = { ...assets, [p.id]: p };
+      const show = { ...info, photoIds: [p.id] };
+      const recipes = planRecipes({ show, assets: all, fontPairs: pairs, count: 0, seed: k, existing: [], mode: 'every' });
+      for (const r of recipes) {
+        const covered = coveredFaceArea(buildFlyer(r, show, all, env), measure);
+        if (r.templateId === 'poster') {
+          posters++;
+          if (covered > 0) posterCovers++;
+        } else expect(covered, `${r.templateId} with ${n} faces`).toBe(0);
+      }
+      // Sampled batches swap a covering poster for another layout of the same photo.
+      const swapped = avoidCoveredFaces(recipes, { show, assets: all, fontPairs: pairs, existing: [] }, env, 'photo');
+      for (const r of swapped) expect(coveredFaceArea(buildFlyer(r, show, all, env), measure)).toBe(0);
+    }
+    expect(posterCovers / posters).toBeLessThan(0.2);
+  });
+});

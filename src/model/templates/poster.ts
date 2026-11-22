@@ -16,8 +16,8 @@
  * beside the faces (e.g. over a shirt), shrink it. If nothing is clean,
  * the one covering the least face area wins (the gallery then marks it).
  */
-import { coveredFaceArea } from '../faceLayout';
-import { regionLuma, textColorForLuma, treatedLuma } from '../photoMetrics';
+import { coveredFaceArea, textBox, type Rect } from '../faceLayout';
+import { leveledLuma, regionLuma, textColorForLuma, treatedLuma } from '../photoMetrics';
 import {
   addressText,
   formatShowDate,
@@ -27,8 +27,8 @@ import {
   ticketsText,
   venueText,
 } from '../showLayout';
-import type { FlyerElement, TextElement } from '../types';
-import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, writer, type BuildCtx, type Template, type TemplateResult } from './common';
+import type { FlyerElement, ImageElement, TextElement } from '../types';
+import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, withSubtleOutline, writer, type BuildCtx, type Template, type TemplateResult } from './common';
 
 const TRACK = 0.12; // em, fine print
 
@@ -109,7 +109,7 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
     // The image actually shown (the `_mirrors` companion when the frame uses it).
     const shown = (p && ctx.assets[p.assetId]) || ctx.photo;
     const l = regionLuma(shown?.analysis, p?.crop, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
-    return l === undefined ? style.fg : textColorForLuma(treatedLuma(l, style));
+    return l === undefined ? style.fg : textColorForLuma(treatedLuma(leveledLuma(l, p?.levels), style));
   };
   const topFg = behind(0.03, 0.32, f);
   const bottomFg = behind(0.6, 0.97, bf);
@@ -250,8 +250,48 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
 
   return {
     background: '#000000',
-    elements: [...photos, ...top, ...bottom.reverse(), ...logos.elements],
+    elements: [...photos, ...textPerBox(full, p, [...top, ...bottom.reverse()]), ...logos.elements],
   };
+}
+
+/**
+ * Text colour per text box, not per block (BRAILLE new photos 37/38: white "BRAILLE Y AMIGOS" over a
+ * dark-left / bright-sky-right background, "AMIGOS" weak). Measures the photo behind each box (an act's
+ * name and its origin together): a colour that clearly fails there flips; a box over a mixed background
+ * (dark on one side, bright on the other) becomes white with the soft shadow, which reads on both.
+ */
+function textPerBox(ctx: BuildCtx, p: ImageElement | null, els: FlyerElement[]): FlyerElement[] {
+  const shown = p && ctx.assets[p.assetId];
+  if (!p || !shown?.analysis) return els;
+  const { width: W, height: H } = ctx.artboard;
+  const key = (e: FlyerElement) => (e.bind ?? e.id).replace(/^(support|origin):/, 'act:');
+  const boxes = new Map<string, Rect>();
+  for (const e of els) {
+    if (e.type !== 'text') continue;
+    const b = textBox(e, W, H, ctx.measure);
+    const u = boxes.get(key(e));
+    boxes.set(key(e), u ? { x: Math.min(u.x, b.x), y: Math.min(u.y, b.y), w: Math.max(u.x + u.w, b.x + b.w) - Math.min(u.x, b.x), h: Math.max(u.y + u.h, b.y + b.h) - Math.min(u.y, b.y) } : b);
+  }
+  const lumaAt = (x: number, y: number, w: number, h: number) => {
+    const l = regionLuma(shown.analysis, p.crop, { x: x / W, y: y / H, w: w / W, h: h / H });
+    return l === undefined ? undefined : treatedLuma(leveledLuma(l, p.levels), ctx.style);
+  };
+  const verdict = new Map<string, { fill?: string; shadow?: boolean }>();
+  for (const [k, b] of boxes) {
+    const slices = [0, 1, 2, 3].map((i) => lumaAt(b.x + (b.w * i) / 4, b.y, b.w / 4, b.h)).filter((l): l is number => l !== undefined);
+    if (!slices.length) continue;
+    const avg = slices.reduce((s, l) => s + l, 0) / slices.length;
+    const spread = Math.max(...slices) - Math.min(...slices);
+    if (spread > 0.3) verdict.set(k, { fill: '#ffffff', shadow: true });
+    else if (avg > 0.7) verdict.set(k, { fill: '#111111', shadow: false });
+    else if (avg < 0.4) verdict.set(k, { fill: '#ffffff', shadow: true });
+  }
+  return els.map((e) => {
+    if (e.type !== 'text') return e;
+    const v = verdict.get(key(e));
+    if (!v?.fill || (v.fill === e.fill && v.shadow === !!e.shadow)) return e;
+    return withSubtleOutline({ ...e, fill: v.fill, shadow: v.shadow }, e.fontSize * W, false);
+  });
 }
 
 export const posterTemplate: Template = {

@@ -41,7 +41,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
       "analysis": { "avg": "#5a3b40", "palette": ["#cc3344"], "lumaTop": 0.42, "lumaMid": 0.3, "lumaBottom": 0.12,
                     "background": "dark", "content": { "x": 0, "y": 0.4, "w": 1, "h": 0.2 },
                     "grid": [/* 12×16 brightness, row-major */],
-                    "quality": { "sharpness": 0.019, "blown": 0.01, "crushed": 0.22, "mean": 0.17 } },
+                    "quality": { "sharpness": 0.019, "blown": 0.01, "crushed": 0.22, "mean": 0.17, "levels"?: [0.01, 0.62] } },   // levels: 2nd/98th percentile brightness (2026-11-21)
       "file": "k3j9x0aa.jpg"                 // desktop; or "src": "data:image/jpeg;base64,…" (browser/legacy)
     }
   },
@@ -60,6 +60,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - `recipe: null` marks a hand-made flyer (from "Skip — blank canvas", or migrated from an old single-flyer file).
 - Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
 - Unused assets (not in the photo pool, logos or any element) are dropped on save.
+- 2026-11-21 (optional fields, no migration): image `levels` (auto-levels for B&W/duotone; older files without it render as before), `quality.levels` in photo analysis (older assets fall back to the brightness grid), `style.darkTwin` in recipes (label of the dark-palette twin). On the desktop, `<name>.assets/.source-folder` remembers the folder the project was started from; only Rust reads and writes it (the path never reaches the webview).
 - `_mirrors` companions (2026-11-19, optional fields, no migration): a photo may have `"mirrorId"`, the id of an asset named `<photo name>_mirrors` (3× as tall: the photo with flipped copies above and below) that has `"mirrorOf"` pointing back. It is not in `photoIds`. If its file is missing on open or relink, it is rebuilt from the original instead of being reported missing.
 
 ## Elements
@@ -71,7 +72,8 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
   "letterSpacing", "stroke", "strokeWidth", "stretch"?, "shadow"? }
 // image
 { …common, "type": "image", "assetId", "aspect", "crop"?: { "x","y","w","h" },
-  "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"], "saturation"?, "luminance"?,   // neon = saturation 1.1, luminance 0.08, contrast 22
+  "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"], "saturation"?, "luminance"?,
+  "levels"?: { "black": 0.01, "white": 0.62, "gamma": 0.7 },   // B&W/duotone auto-levels (2026-11-21)   // neon = saturation 1.1, luminance 0.08, contrast 22
   "tint"?: { "color": "#ffffff", "key": "alpha" | "light" | "dark" } }   // logo recolour
 ```
 

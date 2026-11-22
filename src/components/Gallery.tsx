@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { actions } from '../lib/actions';
 import { faceOverlaps } from '../model/faceLayout';
+import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type GalleryFacets } from '../model/gallery';
 import type { Treatment, Variant } from '../model/types';
 import { measureText } from '../lib/measure';
-import { getTemplate } from '../model/templates';
+import { getTemplate, TEMPLATES } from '../model/templates';
 import { useProject, visibleVariants, type GalleryFilter } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 
@@ -15,6 +16,7 @@ const TREATMENTS: { id: Treatment; label: string }[] = [
 ];
 
 const treatmentLabel = (t: Treatment) => TREATMENTS.find((x) => x.id === t)?.label ?? t;
+const lookLabel = (v: Variant) => (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom');
 
 type BandName = 'logo' | 'text' | 'none';
 
@@ -62,6 +64,129 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   );
 }
 
+/** One card; with twins collapsed, small buttons switch between the flyer's looks (Colour / B&W / Dark). */
+function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string | null; setMenuFor: (id: string | null) => void }) {
+  const thumbs = useProject((s) => s.thumbs);
+  const busy = useProject((s) => s.busy);
+  const show = useProject((s) => s.show);
+  const [pick, setPick] = useState<string | null>(null);
+  const v = card.twins.find((x) => x.id === pick) ?? card.v;
+  const t = v.recipe ? getTemplate(v.recipe.templateId) : undefined;
+  return (
+    <div className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}`} data-variant={v.id}>
+      <button className="thumb-btn" onClick={() => actions.openVariant(v.id)} title="Open in editor">
+        {thumbs[v.id] ? <img src={thumbs[v.id]} alt="" /> : <div className="thumb-loading">rendering…</div>}
+      </button>
+      {card.twins.length > 1 && (
+        <div className="twin-row" data-testid="twins">
+          {card.twins.map((x) => (
+            <button key={x.id} className={`twin${x.id === v.id ? ' active' : ''}`} onClick={() => setPick(x.id)} title="Show this version" data-twin={x.id}>
+              {lookLabel(x)}
+              {x.starred ? ' ★' : ''}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="card-bar">
+        <button className={`icon star${v.starred ? ' on' : ''}`} onClick={() => actions.toggleStar(v.id)} title="Star">
+          {v.starred ? '★' : '☆'}
+        </button>
+        <span className="card-label">
+          {t?.name ?? 'Custom'}
+          {v.recipe && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
+          {v.edited && <em className="edited"> · edited</em>}
+          {faceOverlaps(v.doc, measureText).length > 0 && (
+            <em className="covers-face" title="Text or the logo covers a face on this flyer" data-testid="covers-face">
+              {' '}
+              · ⚠ covers a face
+            </em>
+          )}
+        </span>
+        {v.recipe && (
+          <button className="icon" onClick={() => actions.moreLikeThis(v.id)} title="More like this" disabled={!!busy}>
+            ⟳
+          </button>
+        )}
+        {v.recipe && (
+          <button className="icon" onClick={() => setMenuFor(menuFor === v.id ? null : v.id)} title="Variations: colour, neon, B&W, duotone, logo on/off" disabled={!!busy}>
+            ◐
+          </button>
+        )}
+        <button className="icon" onClick={() => actions.openVariant(v.id)} title="Edit">
+          ✎
+        </button>
+        <button className="icon reject" onClick={() => actions.toggleReject(v.id)} title={v.rejected ? 'Restore' : 'Reject'}>
+          {v.rejected ? '↺' : '✕'}
+        </button>
+      </div>
+      {menuFor === v.id && v.recipe && <VariationsMenu v={v} hasLogo={!!show.bandLogoId} hasEvent={!!show.eventName.trim()} onClose={() => setMenuFor(null)} />}
+    </div>
+  );
+}
+
+/** Filters for big batches: photo, layout, look, band name; twins; group; sort. */
+function FacetBar({ variants }: { variants: Variant[] }) {
+  const facets = useProject((s) => s.facets);
+  const assets = useProject((s) => s.assets);
+  const setP = useProject((s) => s.set);
+  const set = (patch: Partial<GalleryFacets>) => setP({ facets: { ...facets, ...patch } });
+  const photos = [...new Set(variants.flatMap((v) => (v.recipe ? [v.recipe.photoId] : [])))];
+  const layouts = [...new Set(variants.flatMap((v) => (v.recipe ? [v.recipe.templateId] : [])))];
+  const looks = [...new Set(variants.flatMap((v) => { const l = lookOf(v); return l ? [l] : []; }))];
+  const changed = JSON.stringify(facets) !== JSON.stringify(DEFAULT_FACETS);
+  return (
+    <div className="facet-bar" data-testid="facet-bar">
+      <select value={facets.photo} onChange={(e) => set({ photo: e.target.value })} data-facet="photo" title="Photo">
+        <option value="all">All photos ({photos.length})</option>
+        {photos.map((id, i) => (
+          <option key={id} value={id}>
+            {i + 1}. {assets[id]?.name ?? id}
+          </option>
+        ))}
+      </select>
+      <select value={facets.layout} onChange={(e) => set({ layout: e.target.value })} data-facet="layout" title="Layout">
+        <option value="all">All layouts</option>
+        {TEMPLATES.filter((t) => layouts.includes(t.id)).map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+      <select value={facets.look} onChange={(e) => set({ look: e.target.value as GalleryFacets['look'] })} data-facet="look" title="Look">
+        <option value="all">All looks</option>
+        {looks.map((l) => (
+          <option key={l} value={l}>
+            {l === 'dark' ? 'Dark' : treatmentLabel(l)}
+          </option>
+        ))}
+      </select>
+      <select value={facets.band} onChange={(e) => set({ band: e.target.value as GalleryFacets['band'] })} data-facet="band" title="Band name">
+        <option value="all">Band name: any</option>
+        <option value="logo">Logo</option>
+        <option value="text">Typed name</option>
+        <option value="none">No band name</option>
+      </select>
+      <label title="One card per flyer; switch between its colour, B&W and dark versions on the card">
+        <input type="checkbox" checked={facets.collapseTwins} onChange={(e) => set({ collapseTwins: e.target.checked })} data-facet="twins" /> One card per flyer
+      </label>
+      <select value={facets.group} onChange={(e) => set({ group: e.target.value as GalleryFacets['group'] })} data-facet="group" title="Group">
+        <option value="none">No grouping</option>
+        <option value="photo">Group by photo</option>
+        <option value="layout">Group by layout</option>
+      </select>
+      <select value={facets.sort} onChange={(e) => set({ sort: e.target.value as GalleryFacets['sort'] })} data-facet="sort" title="Order">
+        <option value="batch">Batch order</option>
+        <option value="best">Best first</option>
+      </select>
+      {changed && (
+        <button onClick={() => set(DEFAULT_FACETS)} data-facet="reset">
+          Reset
+        </button>
+      )}
+    </div>
+  );
+}
+
 const FILTERS: { id: GalleryFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'starred', label: '★ Starred' },
@@ -70,7 +195,6 @@ const FILTERS: { id: GalleryFilter; label: string }[] = [
 
 export function Gallery() {
   const variants = useProject((s) => s.variants);
-  const thumbs = useProject((s) => s.thumbs);
   const filter = useProject((s) => s.filter);
   const busy = useProject((s) => s.busy);
   const show = useProject((s) => s.show);
@@ -79,7 +203,15 @@ export function Gallery() {
   const autoVar = useProject((s) => s.autoVariations);
   const missing = useProject((s) => s.missing);
 
+  const facets = useProject((s) => s.facets);
+  const assets = useProject((s) => s.assets);
   const list = visibleVariants(variants, filter);
+  const scores = useMemo(
+    () => (facets.sort === 'best' ? rankScores(variants, assets, show.photoIds, measureText) : undefined),
+    [facets.sort, variants, assets, show.photoIds],
+  );
+  const sections = galleryView(list, facets, { photo: (id) => assets[id]?.name ?? id, layout: (id) => getTemplate(id)?.name ?? id }, scores);
+  const shownCount = sections.reduce((s, x) => s + x.cards.length, 0);
   const starred = variants.filter((v) => v.starred && !v.rejected).length;
   const counts: Record<GalleryFilter, number> = {
     all: variants.filter((v) => !v.rejected).length,
@@ -113,6 +245,7 @@ export function Gallery() {
         </button>
       </div>
 
+      {variants.length > 0 && <FacetBar variants={variants} />}
       {busy && <div className="busy">{busy}</div>}
       {missing.length > 0 && !busy && (
         <div className="missing-banner" data-testid="missing-banner">
@@ -131,50 +264,26 @@ export function Gallery() {
           </button>
         </div>
       ) : (
-        <div className="grid" data-testid="gallery-grid">
-          {list.map((v) => {
-            const t = v.recipe ? getTemplate(v.recipe.templateId) : undefined;
-            return (
-              <div key={v.id} className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}`} data-variant={v.id}>
-                <button className="thumb-btn" onClick={() => actions.openVariant(v.id)} title="Open in editor">
-                  {thumbs[v.id] ? <img src={thumbs[v.id]} alt="" /> : <div className="thumb-loading">rendering…</div>}
-                </button>
-                <div className="card-bar">
-                  <button className={`icon star${v.starred ? ' on' : ''}`} onClick={() => actions.toggleStar(v.id)} title="Star">
-                    {v.starred ? '★' : '☆'}
-                  </button>
-                  <span className="card-label">
-                    {t?.name ?? 'Custom'}
-                    {v.recipe && <em> · {treatmentLabel(v.recipe.style.treatment)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
-                    {v.edited && <em className="edited"> · edited</em>}
-                    {faceOverlaps(v.doc, measureText).length > 0 && (
-                      <em className="covers-face" title="Text or the logo covers a face on this flyer" data-testid="covers-face">
-                        {' '}
-                        · ⚠ covers a face
-                      </em>
-                    )}
-                  </span>
-                  {v.recipe && (
-                    <button className="icon" onClick={() => actions.moreLikeThis(v.id)} title="More like this" disabled={!!busy}>
-                      ⟳
-                    </button>
-                  )}
-                  {v.recipe && (
-                    <button className="icon" onClick={() => setMenuFor(menuFor === v.id ? null : v.id)} title="Variations: colour, neon, B&W, duotone, logo on/off" disabled={!!busy}>
-                      ◐
-                    </button>
-                  )}
-                  <button className="icon" onClick={() => actions.openVariant(v.id)} title="Edit">
-                    ✎
-                  </button>
-                  <button className="icon reject" onClick={() => actions.toggleReject(v.id)} title={v.rejected ? 'Restore' : 'Reject'}>
-                    {v.rejected ? '↺' : '✕'}
-                  </button>
-                </div>
-                {menuFor === v.id && v.recipe && <VariationsMenu v={v} hasLogo={!!show.bandLogoId} hasEvent={!!show.eventName.trim()} onClose={() => setMenuFor(null)} />}
+        <div className="sections">
+          {shownCount < list.length && (
+            <div className="gallery-meta shown-count" data-testid="shown-count">
+              {shownCount} card{shownCount === 1 ? '' : 's'} of {list.length} flyers
+            </div>
+          )}
+          {sections.map((sec) => (
+            <section key={sec.key}>
+              {sec.title && (
+                <h3 className="section-title">
+                  {sec.title} <span className="n">{sec.cards.length}</span>
+                </h3>
+              )}
+              <div className="grid" data-testid="gallery-grid">
+                {sec.cards.map((c) => (
+                  <FlyerCard key={c.v.id} card={c} menuFor={menuFor} setMenuFor={setMenuFor} />
+                ))}
               </div>
-            );
-          })}
+            </section>
+          ))}
         </div>
       )}
     </main>

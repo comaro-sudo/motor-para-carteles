@@ -96,8 +96,16 @@ export interface ImageElement extends BaseElement {
   saturation?: number;
   /** Brightness lift, -1..1 (0 = unchanged). */
   luminance?: number;
+  /** Auto-levels (B&W / duotone of dark or flat photos): black and white points 0–1, then gamma (< 1 brightens). */
+  levels?: Levels;
   /** Recolour a logo: its shape (from alpha or luminance) filled with one colour. */
   tint?: { color: string; key: LogoKey };
+}
+
+export interface Levels {
+  black: number;
+  white: number;
+  gamma: number;
 }
 
 /** How to cut a logo's shape out of its image: transparency, light-on-dark or dark-on-light. */
@@ -136,6 +144,8 @@ export interface PhotoQuality {
   crushed: number;
   /** Average brightness 0–1. */
   mean: number;
+  /** 2nd and 98th percentile of brightness (0–1): the photo's real black and white points. */
+  levels?: [number, number];
 }
 
 /**
@@ -243,6 +253,8 @@ export interface Style {
    * (e.g. "BRAILLE Y AMIGOS"). Only applies when the show has an event name.
    */
   hideBandName?: boolean;
+  /** The dark-palette twin of a light house/editorial flyer (label only; the colours are in bg/fg/accent). */
+  darkTwin?: boolean;
 }
 
 export interface Recipe {

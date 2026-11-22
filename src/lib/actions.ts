@@ -6,7 +6,7 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { autoVariations, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { autoVariations, avoidCoveredFaces, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf } from '../model/showLayout';
 import type { Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
@@ -181,9 +181,9 @@ export const actions = {
         // When the event name already has the band's name ("BRAILLE y amigos"), also make every flyer without the band name.
         // Every flyer also comes in the other look: B&W ones in colour, the others in B&W.
         const withoutBand = bandInEventName(show);
-        const recipes = planRecipes({ show, assets: useProject.getState().assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand, alsoBlackAndWhite: true });
+        const recipes = planRecipes({ show, assets: useProject.getState().assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand, alsoBlackAndWhite: true, alsoDarkTwin: true });
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
-        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''} × colour/B&W`;
+        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''} × colour/B&W + dark versions`;
         busy(`Rendering ${recipes.length} flyers (${how})…`);
         await addGenerated(recipes);
         notify(`Generated ${recipes.length} flyers: ${how}`);
@@ -211,7 +211,8 @@ export const actions = {
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
       const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: newSeed(), existing });
-      await addGenerated(recipes);
+      // A flyer that can't clear a face becomes another layout of the same photo (plan P4).
+      await addGenerated(avoidCoveredFaces(recipes, { show, assets, fontPairs: env.fontPairs, existing }, env, 'photo'));
     }),
 
   /** Half keep template + photo (new style), half keep only the template. */
@@ -228,7 +229,8 @@ export const actions = {
       const seed = newSeed();
       const a = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed, existing, lock: { templateId: src.recipe.templateId, photoId: src.recipe.photoId } });
       const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId } });
-      await addGenerated([...a, ...b], id);
+      // The layout is what "like this" keeps: a flyer that can't clear a face takes another photo (plan P4).
+      await addGenerated([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], id);
     }),
 
   /** A variation of one flyer: same layout + photo, some style choices changed (logo, treatment). Inserted next to it. */
@@ -314,12 +316,25 @@ export const actions = {
    */
   relink: () =>
     run('Relink', async () => {
-      const files = await backend.pickImageFolder();
-      if (!files) return;
       const { missing, assets, variants } = useProject.getState();
-      busy(`Relinking ${missing.length} photos…`);
-      const res = await relinkFromFiles(missing.map((id) => assets[id]).filter((a) => a && !a.mirrorOf), files);
-      const matched = res.matched;
+      const wanted = () => missing.map((id) => assets[id]).filter((a) => a && !a.mirrorOf);
+      // First the folder the project was started from (remembered, P3); ask only for what is still missing.
+      let matched = 0;
+      let res = { matched: 0, still: missing.filter((id) => !assets[id]?.mirrorOf) };
+      const remembered = await backend.rescanSourceFolder();
+      if (remembered) {
+        busy(`Relinking ${missing.length} photos from the source folder…`);
+        res = await relinkFromFiles(wanted(), remembered);
+        matched += res.matched;
+      }
+      if (res.still.length) {
+        const files = await backend.pickImageFolder();
+        if (files) {
+          busy(`Relinking ${res.still.length} photos…`);
+          res = await relinkFromFiles(res.still.map((id) => assets[id]).filter(Boolean), files);
+          matched += res.matched;
+        } else if (!remembered) return;
+      }
       // `_mirrors` companions come back from their relinked originals.
       const still = await repairMirrors([...res.still, ...missing.filter((id) => assets[id]?.mirrorOf)]);
       useProject.setState({ missing: still });
@@ -429,7 +444,16 @@ export async function openFromJson(name: string, json: string) {
     missing.splice(0, missing.length, ...still);
     useProject.setState({ missing: still });
   }
-  notify(missing.length ? `Opened ${name}: ${missing.length} photo(s) missing. Use Relink… to find them.` : `Opened ${name}`, missing.length ? 'error' : 'ok');
+  // Desktop + photos embedded in the JSON (saved by the web version): Save writes them as files (P1).
+  const embedded = backend.inTauri && Object.values(file.assets).some((a) => a.src);
+  notify(
+    missing.length
+      ? `Opened ${name}: ${missing.length} photo(s) missing. Use Relink… to find them.`
+      : embedded
+        ? `Opened ${name}. Its photos are inside the file; Save will keep them as files in a ${name.replace(/\.flyer$/i, '')}.assets folder next to it.`
+        : `Opened ${name}`,
+    missing.length ? 'error' : 'ok',
+  );
   await refreshThumbs(variants.map((v) => v.id));
 }
 

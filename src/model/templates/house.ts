@@ -129,7 +129,8 @@ export const houseTemplate: Template = {
     if (venueLine) {
       const px = w.fit(venueLine, heavy, 0, f.sw * 0.8, f.sw * 0.09, f.sw * 0.045);
       cursor -= px * w.lines(venueLine, heavy, px);
-      bottom.push(w.text('venue', 'meta', 'Venue', venueLine, heavy, px, cursor, { align: 'center', lineHeight: 0.95 }));
+      // The accent (same as the text colour unless the palette has one, e.g. the dark twin) on the venue and support acts.
+      bottom.push(w.text('venue', 'meta', 'Venue', venueLine, heavy, px, cursor, { align: 'center', lineHeight: 0.95, fill: style.accent }));
       cursor -= f.gap * 0.2;
     }
     const city = cityText(show);
@@ -146,7 +147,7 @@ export const houseTemplate: Template = {
       const v = `${label} ${acts.join(', ').toUpperCase()}`;
       const px = w.fit(v, display, 0.02, f.sw * 0.85, f.sw * 0.065, f.sw * 0.035);
       cursor -= px * w.lines(v, display, px, 0.02);
-      const el: TextElement = w.text('support', 'support', 'Support acts', v, display, px, cursor, { align: 'center', letterSpacing: 0.02 });
+      const el: TextElement = w.text('support', 'support', 'Support acts', v, display, px, cursor, { align: 'center', letterSpacing: 0.02, fill: style.accent });
       bottom.push(el);
       cursor -= f.gap;
     }

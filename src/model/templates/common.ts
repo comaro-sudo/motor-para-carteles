@@ -6,6 +6,7 @@ import { luminance } from '../color';
 import { wrapCount } from '../wrap';
 import { facesFit, inOriginal, mirrorCrop } from '../mirror';
 import { makeImage, makeText } from '../doc';
+import { autoLevels } from '../photoMetrics';
 import type { FontKind, FontRef, LayoutFonts } from '../fontPairs';
 import { copyFor, type Copy, type Measure } from '../showLayout';
 import type {
@@ -143,12 +144,15 @@ export function coverCrop(srcAspect: number, frameAspect: number, faces?: Crop[]
 }
 
 /** Image treatment from the style → element attributes. */
-export function treatmentAttrs(style: Style): Partial<ImageElement> {
+export function treatmentAttrs(style: Style, photo?: Asset): Partial<ImageElement> {
+  // B&W and duotone of a dark or flat photo: auto-levels first, so it doesn't turn near-black.
+  const levels = autoLevels(photo?.analysis);
   switch (style.treatment) {
     case 'bw':
-      return { grayscale: true, contrast: 18 };
+      // Levels already stretch to full range: less contrast on top, or highlights and shadows clip.
+      return levels ? { grayscale: true, contrast: 8, levels } : { grayscale: true, contrast: 18 };
     case 'duotone':
-      return { duotone: style.duotone, contrast: 12 };
+      return levels ? { duotone: style.duotone, contrast: 6, levels } : { duotone: style.duotone, contrast: 12 };
     case 'neon':
       // The photo's own colours, pushed bright and saturated.
       return { saturation: 1.1, luminance: 0.08, contrast: 22 };
@@ -190,7 +194,7 @@ export function photoBox(
     w: box.w / ab.width,
     aspect: frameAspect,
     crop,
-    ...treatmentAttrs(style),
+    ...treatmentAttrs(style, photo),
   });
 }
 
