@@ -6,7 +6,7 @@ import { luminance } from '../color';
 import { wrapCount } from '../wrap';
 import { facesFit, inOriginal, mirrorCrop } from '../mirror';
 import { makeImage, makeText } from '../doc';
-import { autoLevels } from '../photoMetrics';
+import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
 import type { FontKind, FontRef, LayoutFonts } from '../fontPairs';
 import { copyFor, type Copy, type Measure } from '../showLayout';
 import type {
@@ -253,6 +253,50 @@ export function writer(ctx: BuildCtx): Writer {
 
 /** Outline width for white text: ~2.5% of the letter size, at least ~1.2 px so small text gets one too. */
 export const SUBTLE_OUTLINE_EM = 0.025;
+
+/** White logo over a light photo (user 2026-11-21, "subtler"): outline = 0.5% of the logo height, 1–3 px, black at 40%. */
+export const LOGO_OUTLINE_EM = 0.005;
+export const LOGO_OUTLINE_MIN_PX = 1;
+export const LOGO_OUTLINE_MAX_PX = 3;
+export const LOGO_OUTLINE_OPACITY = 0.4;
+/** A slice of the photo behind a logo brighter than this (after treatment and levels) counts as light. */
+export const LIGHT_BEHIND = 0.6;
+
+/**
+ * Brightness (0–1, after the treatment and auto-levels) of the photo element `p` behind `rect`
+ * (artboard px), in `n` vertical slices from left to right. Slices outside the photo are left out.
+ */
+export function behindSlices(ctx: BuildCtx, p: ImageElement, rect: { x: number; y: number; w: number; h: number }, n = 4): number[] {
+  const shown = ctx.assets[p.assetId];
+  if (!shown?.analysis) return [];
+  const { width: W, height: H } = ctx.artboard;
+  const fx = p.x * W;
+  const fy = p.y * H;
+  const fw = p.w * W;
+  const fh = fw * p.aspect;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const x0 = Math.max(fx, rect.x + (rect.w * i) / n);
+    const x1 = Math.min(fx + fw, rect.x + (rect.w * (i + 1)) / n);
+    const y0 = Math.max(fy, rect.y);
+    const y1 = Math.min(fy + fh, rect.y + rect.h);
+    if (x1 <= x0 || y1 <= y0) continue;
+    const l = regionLuma(shown.analysis, p.crop, { x: (x0 - fx) / fw, y: (y0 - fy) / fh, w: (x1 - x0) / fw, h: (y1 - y0) / fh });
+    if (l !== undefined) out.push(treatedLuma(leveledLuma(l, p.levels), ctx.style));
+  }
+  return out;
+}
+
+/** The subtle outline a white logo needs over the photo `p` (undefined: none). */
+export function logoOutlineFor(ctx: BuildCtx, logo: ImageElement, p: ImageElement | null): ImageElement['outline'] {
+  if (!p || !logo.tint || luminance(logo.tint.color) < 0.75) return undefined;
+  const { width: W, height: H } = ctx.artboard;
+  const w = logo.w * W;
+  const h = w * logo.aspect;
+  if (!behindSlices(ctx, p, { x: logo.x * W, y: logo.y * H, w, h }).some((l) => l > LIGHT_BEHIND)) return undefined;
+  const px = Math.min(LOGO_OUTLINE_MAX_PX, Math.max(LOGO_OUTLINE_MIN_PX, h * LOGO_OUTLINE_EM));
+  return { color: '#000000', width: px / w, opacity: LOGO_OUTLINE_OPACITY };
+}
 const SUBTLE_OUTLINE_MIN_PX = 1.2;
 /** White outlines (on dark/coloured text) are even subtler (user, 2026-11-16): an eighth of the black one (made subtler again twice on 2026-11-17). */
 export const SUBTLE_WHITE_OUTLINE_EM = 0.003;

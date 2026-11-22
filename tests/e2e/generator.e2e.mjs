@@ -78,6 +78,34 @@ export default async function () {
     return p.assets[p.show.bandLogoId]?.analysis;
   });
   check('logo analysed: dark background, trimmed content', logoAsset?.background === 'dark' && logoAsset.content.h < 0.5, JSON.stringify(logoAsset?.content));
+
+  // White logo on white: invisible without the outline; the subtle outline draws grey edges, also just outside the box (padding).
+  const outlined = await state(async () => {
+    const { useProject, renderPng } = window.__flyer;
+    const p = useProject.getState();
+    const logo = p.assets[p.show.bandLogoId];
+    const crop = logo.analysis.content;
+    const aspect = (crop.h * logo.height) / (crop.w * logo.width);
+    const el = (outline) => ({ id: 'L', type: 'image', name: 'Band logo', bind: 'headliner', x: 0.1, y: 0.1, w: 0.8, aspect, crop, rotation: 0, opacity: 1, visible: true, locked: false, assetId: logo.id, tint: { color: '#ffffff', key: logo.analysis.background === 'dark' ? 'light' : 'dark' }, ...(outline ? { outline: { color: '#000000', width: outline / 864, opacity: 0.4 } } : {}) });
+    const stats = async (outline) => {
+      const doc = { artboard: { width: 1080, height: 1440, background: '#ffffff' }, show: p.show, assets: p.assets, elements: [el(outline)] };
+      const bmp = await createImageBitmap(await renderPng(doc));
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c.getContext('2d');
+      g.drawImage(bmp, 0, 0);
+      const box = { x: 108, y: 144, w: 864, h: Math.round(864 * aspect) };
+      const d = g.getImageData(box.x - 4, box.y - 4, box.w + 8, box.h + 8).data;
+      let grey = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] < 235) grey++;
+      // Just outside the left edge of the box: only the outline can reach there.
+      const edge = g.getImageData(box.x - 3, box.y, 3, box.h).data;
+      let outside = 0;
+      for (let i = 0; i < edge.length; i += 4) if (edge[i] < 235) outside++;
+      return { grey, outside };
+    };
+    return { off: await stats(0), on: await stats(2), thick: await stats(10) };
+  });
+  check('white logo on white: outline draws grey edges (none without it); a thick one is not cut off at the box edge', outlined.off.grey === 0 && outlined.on.grey > 200 && outlined.thick.outside > 0, JSON.stringify(outlined));
   // `_mirrors` companions are 3× as tall as their photo by design; the photos themselves are downscaled.
   check('big photo downscaled to ≤2560', (await state(() => Object.values(window.__flyer.useProject.getState().assets).every((a) => a.mirrorOf || Math.max(a.width, a.height) <= 2560))));
   check('square/landscape photos get a _mirrors companion', (await state(() => { const as = Object.values(window.__flyer.useProject.getState().assets); return as.filter((a) => a.mirrorOf).every((m) => as.some((p) => p.mirrorId === m.id && m.name === p.name + '_mirrors' && m.height === p.height * 3)); })));

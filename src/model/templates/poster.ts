@@ -28,7 +28,7 @@ import {
   venueText,
 } from '../showLayout';
 import type { FlyerElement, ImageElement, TextElement } from '../types';
-import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, withSubtleOutline, writer, type BuildCtx, type Template, type TemplateResult } from './common';
+import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, behindSlices, logoOutlineFor, withSubtleOutline, writer, type BuildCtx, type Template, type TemplateResult } from './common';
 
 const TRACK = 0.12; // em, fine print
 
@@ -250,8 +250,17 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
 
   return {
     background: '#000000',
-    elements: [...photos, ...textPerBox(full, p, [...top, ...bottom.reverse()]), ...logos.elements],
+    elements: [...photos, ...outlineLogos(full, p, textPerBox(full, p, [...top, ...bottom.reverse()])), ...logos.elements],
   };
+}
+
+/** White band logo over a light part of the photo: a very subtle black outline (user, 2026-11-21). */
+function outlineLogos(ctx: BuildCtx, p: ImageElement | null, els: FlyerElement[]): FlyerElement[] {
+  return els.map((e) => {
+    if (e.type !== 'image' || e.bind !== 'headliner') return e;
+    const outline = logoOutlineFor(ctx, e, p);
+    return outline ? { ...e, outline } : e;
+  });
 }
 
 /**
@@ -272,13 +281,9 @@ function textPerBox(ctx: BuildCtx, p: ImageElement | null, els: FlyerElement[]):
     const u = boxes.get(key(e));
     boxes.set(key(e), u ? { x: Math.min(u.x, b.x), y: Math.min(u.y, b.y), w: Math.max(u.x + u.w, b.x + b.w) - Math.min(u.x, b.x), h: Math.max(u.y + u.h, b.y + b.h) - Math.min(u.y, b.y) } : b);
   }
-  const lumaAt = (x: number, y: number, w: number, h: number) => {
-    const l = regionLuma(shown.analysis, p.crop, { x: x / W, y: y / H, w: w / W, h: h / H });
-    return l === undefined ? undefined : treatedLuma(leveledLuma(l, p.levels), ctx.style);
-  };
   const verdict = new Map<string, { fill?: string; shadow?: boolean }>();
   for (const [k, b] of boxes) {
-    const slices = [0, 1, 2, 3].map((i) => lumaAt(b.x + (b.w * i) / 4, b.y, b.w / 4, b.h)).filter((l): l is number => l !== undefined);
+    const slices = behindSlices(ctx, p, b);
     if (!slices.length) continue;
     const avg = slices.reduce((s, l) => s + l, 0) / slices.length;
     const spread = Math.max(...slices) - Math.min(...slices);

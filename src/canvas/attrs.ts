@@ -68,10 +68,17 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
     levelsGamma: el.levels?.gamma,
     tintColor: el.tint?.color,
     tintKey: el.tint?.key,
+    outlineColor: el.outline?.color,
+    outlineWidth: el.outline ? el.outline.width * w : 0,
+    outlineOpacity: el.outline?.opacity ?? 0,
+    outlinePad: outlinePad(el, ab),
   };
 }
 
-export const isFiltered = (el: ImageElement) => !!el.levels || !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
+/** Extra room (px) around a cached image so its outline isn't cut off at the box edge. */
+export const outlinePad = (el: ImageElement, ab: Artboard) => (el.outline ? Math.ceil(el.outline.width * el.w * ab.width) + 2 : 0);
+
+export const isFiltered = (el: ImageElement) => !!el.outline || !!el.levels || !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
 
 /** Maps each pixel's luminance onto a gradient between two colours (attrs duotoneDark/Light). */
 export function Duotone(this: Konva.Node, imageData: ImageData) {
@@ -118,6 +125,63 @@ export function Tint(this: Konva.Node, imageData: ImageData) {
   }
 }
 
+/**
+ * Outline around the (tinted) shape: alpha grown by the outline width, softened by 1 px, drawn in
+ * the outline colour UNDER the shape (attrs outlineColor/Width/Opacity/Pad; width in node px).
+ * Needs the node cached with `offset: outlinePad` so the outline has room at the box edges.
+ */
+export function Outline(this: Konva.Node, imageData: ImageData) {
+  const widthPx = this.getAttr('outlineWidth') ?? 0;
+  const opacity = this.getAttr('outlineOpacity') ?? 0;
+  if (!widthPx || !opacity) return;
+  const c = hexToRgb(this.getAttr('outlineColor') ?? '#000000');
+  const pad = this.getAttr('outlinePad') ?? 0;
+  const { width: W, height: H, data: d } = imageData;
+  // Cache pixels per node px (the cache canvas is (width + 2·pad) × pixelRatio wide).
+  const scale = W / (this.width() + 2 * pad);
+  const r = Math.max(1, Math.round(widthPx * scale));
+  const a = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) a[i] = d[i * 4 + 3] / 255;
+  // Separable max (square dilation), then a 3×3 box blur for a soft edge.
+  const tmp = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let m = 0;
+      for (let k = Math.max(0, x - r); k <= Math.min(W - 1, x + r); k++) m = Math.max(m, a[y * W + k]);
+      tmp[y * W + x] = m;
+    }
+  const dil = new Float32Array(W * H);
+  for (let x = 0; x < W; x++)
+    for (let y = 0; y < H; y++) {
+      let m = 0;
+      for (let k = Math.max(0, y - r); k <= Math.min(H - 1, y + r); k++) m = Math.max(m, tmp[k * W + x]);
+      dil[y * W + x] = m;
+    }
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let s = 0;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          s += dil[yy * W + xx];
+          n++;
+        }
+      const i = y * W + x;
+      const la = a[i];
+      const oa = (s / n) * opacity * (1 - la); // outline only where the shape doesn't cover
+      const ra = la + oa;
+      if (ra <= 0) continue;
+      const p = i * 4;
+      d[p] = (d[p] * la + c.r * oa) / ra;
+      d[p + 1] = (d[p + 1] * la + c.g * oa) / ra;
+      d[p + 2] = (d[p + 2] * la + c.b * oa) / ra;
+      d[p + 3] = ra * 255;
+    }
+}
+
 export function imageFilters(el: ImageElement) {
   const f: Konva.Filter[] = [];
   if (el.grayscale) f.push(Konva.Filters.Grayscale);
@@ -126,5 +190,6 @@ export function imageFilters(el: ImageElement) {
   if (el.saturation || el.luminance) f.push(Konva.Filters.HSL);
   if (el.duotone) f.push(Duotone as Konva.Filter);
   if (el.tint) f.push(Tint as Konva.Filter);
+  if (el.outline) f.push(Outline as Konva.Filter);
   return f;
 }

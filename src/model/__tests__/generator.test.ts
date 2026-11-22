@@ -382,3 +382,40 @@ describe('poster: text colour per text box', () => {
     expect(head.stroke).toBe('#000000');
   });
 });
+
+describe('white logo over a light photo: subtle black outline (user 2026-11-21)', () => {
+  it('outlined only when the logo is white and some of the photo behind it is light', async () => {
+    const { logoOutlineFor, LOGO_OUTLINE_OPACITY } = await import('../templates/common');
+    const { makeAsset, makeImage } = await import('../doc');
+    const grid = (left: number, right: number) => Array.from({ length: 16 * 12 }, (_, i) => (i % 12 < 6 ? left : right));
+    const photoOf = (g: number[]) => ({ ...makeAsset({ width: 1080, height: 1440, analysis: { avg: '#777777', palette: [], lumaTop: 0.5, lumaMid: 0.5, lumaBottom: 0.5, grid: g } }), id: 'p' });
+    const logoAsset = { ...makeAsset({ width: 900, height: 300 }), id: 'l' };
+    const ctxFor = (g: number[]) =>
+      ({ artboard: { width: 1080, height: 1440 }, assets: { p: photoOf(g), l: logoAsset }, style: style({ treatment: 'color' }) }) as unknown as Parameters<typeof logoOutlineFor>[0];
+    const p = makeImage(photoOf(grid(0.5, 0.5)), { bind: 'mainPhoto', x: 0, y: 0, w: 1, aspect: 1440 / 1080, crop: { x: 0, y: 0, w: 1, h: 1 } });
+    const pe = { ...p, assetId: 'p' };
+    const logo = (color: string) => ({ ...makeImage(logoAsset, { bind: 'headliner', x: 0.05, y: 0.1, w: 0.9, aspect: 1 / 3, tint: { color, key: 'light' as const } }), assetId: 'l' });
+    const bright = logoOutlineFor(ctxFor(grid(0.9, 0.9)), logo('#ffffff'), pe)!;
+    expect(bright.color).toBe('#000000');
+    expect(bright.opacity).toBe(LOGO_OUTLINE_OPACITY);
+    // 0.5% of a 324 px tall logo ≈ 1.6 px, as a fraction of its 972 px width.
+    expect(bright.width * 972).toBeCloseTo(1.62, 1);
+    expect(logoOutlineFor(ctxFor(grid(0.1, 0.1)), logo('#ffffff'), pe)).toBeUndefined(); // dark photo
+    expect(logoOutlineFor(ctxFor(grid(0.9, 0.9)), logo('#111111'), pe)).toBeUndefined(); // black logo
+    expect(logoOutlineFor(ctxFor(grid(0.1, 0.9)), logo('#ffffff'), pe)).toBeDefined(); // half sky
+    expect(logoOutlineFor(ctxFor(grid(0.9, 0.9)), logo('#ffffff'), null)).toBeUndefined(); // plain background
+    // Thickness clamped to 1–3 px.
+    const huge = { ...logo('#ffffff'), aspect: 1.2 };
+    const o = logoOutlineFor(ctxFor(grid(0.9, 0.9)), huge, pe)!;
+    expect(o.width * 972).toBeLessThanOrEqual(3.0001);
+  });
+
+  it('house, editorial and night logos (plain background) never get one', () => {
+    const { assets, info, l1 } = fixture({ ...fullInfo(), eventName: 'Fest' });
+    const show = { ...info, bandLogoId: l1.id };
+    for (const templateId of ['house', 'editorial', 'night']) {
+      const d = buildFlyer({ templateId, photoId: info.photoIds[0], seed: 2, style: style({ treatment: 'color', useLogo: true, bg: '#f2ece0', fg: '#1a1a1a' }) }, show, assets, env());
+      expect(d.elements.some((e) => e.type === 'image' && !!e.outline)).toBe(false);
+    }
+  });
+});

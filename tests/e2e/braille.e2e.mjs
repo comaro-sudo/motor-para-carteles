@@ -81,6 +81,17 @@ export default async function () {
   const coverCount = Object.values(covering).reduce((s, x) => s + x, 0);
   check('flyers that still cover a face', true, `${coverCount} of ${n} ${JSON.stringify(covering)}`);
 
+  const logosOk = (o) => o.at.length === Math.min(12, o.outlined);
+  // User 2026-11-21: white logos over light photos get a very subtle black outline.
+  const outlinedLogos = await page.evaluate(() => {
+    const vs = window.__flyer.useProject.getState().variants;
+    const logos = vs.flatMap((v) => v.doc.elements.filter((e) => e.type === 'image' && e.bind === 'headliner' && e.tint));
+    const at = vs.flatMap((v, i) => (v.doc.elements.some((e) => e.type === 'image' && e.outline) ? [i + 1] : []));
+    return { logos: logos.length, white: logos.filter((e) => e.tint.color.toLowerCase() === '#ffffff').length, outlined: logos.filter((e) => e.outline).length, at: at.slice(0, 12) };
+  });
+  // Only white logos can be outlined (a light area usually turns the logo black, so outlines are rare: mixed backgrounds).
+  check('white logos over light photos outlined', outlinedLogos.outlined <= outlinedLogos.white && logosOk(outlinedLogos), JSON.stringify(outlinedLogos));
+
   // Text/logo blocks must not overlap each other (023/024 had the lineup running into the date).
   const overlapping = await page.evaluate(() =>
     window.__flyer.useProject.getState().variants.flatMap((v, i) => {

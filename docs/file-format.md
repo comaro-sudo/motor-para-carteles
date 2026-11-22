@@ -73,7 +73,8 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 // image
 { …common, "type": "image", "assetId", "aspect", "crop"?: { "x","y","w","h" },
   "grayscale"?, "contrast"?, "duotone"?: ["#dark", "#light"], "saturation"?, "luminance"?,
-  "levels"?: { "black": 0.01, "white": 0.62, "gamma": 0.7 },   // B&W/duotone auto-levels (2026-11-21)   // neon = saturation 1.1, luminance 0.08, contrast 22
+  "levels"?: { "black": 0.01, "white": 0.62, "gamma": 0.7 },   // B&W/duotone auto-levels (2026-11-21)
+  "outline"?: { "color": "#000000", "width": 0.0017, "opacity": 0.4 },   // logo outline, width = fraction of the element width (2026-11-21)   // neon = saturation 1.1, luminance 0.08, contrast 22
   "tint"?: { "color": "#ffffff", "key": "alpha" | "light" | "dark" } }   // logo recolour
 ```
 

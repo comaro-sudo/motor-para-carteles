@@ -100,6 +100,8 @@ export interface ImageElement extends BaseElement {
   levels?: Levels;
   /** Recolour a logo: its shape (from alpha or luminance) filled with one colour. */
   tint?: { color: string; key: LogoKey };
+  /** Thin outline around a tinted logo's shape (user 2026-11-21: white logo over light photos). Width: fraction of the element's width. */
+  outline?: { color: string; width: number; opacity: number };
 }
 
 export interface Levels {

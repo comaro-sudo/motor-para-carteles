@@ -4,7 +4,7 @@
 **Decisions (user, 2026-11-21)**: logo outline subtler (0.6 trigger, 40%, white logos only); bundle ID `com.flyerengine.desktop`; no code signing for now (accept the SmartScreen warning); clean-VM tests skipped for now; subject-detection model up to ~50 MB; image clean-up safe fixes apply automatically with Revert; work through the list in a row, one commit per item.
 
 **Suggested order** (all planned 2026-11-21; none built yet)
-1. **Subtle black outline on white logos over light photos** (user request). Plan: `logo-outline-plan.md`.
+1. ~~Subtle black outline on white logos over light photos~~: done 2026-11-21 (done.md).
 2. **Batch size control**: version switches in the show dialog (BRAILLE is 588 flyers). Plan: `batch-plan.md` part A.
 3. **Faster batches**: 34 s to build and render 588 flyers; import is only 3.4 s. Plan: `batch-plan.md` part B.
 4. **"Don't use this photo" / "Remove photo"** on gallery cards (the cluttered drummer shot). Plan: `photo-pool-plan.md` part A.

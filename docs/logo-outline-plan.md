@@ -1,6 +1,6 @@
 # Plan: subtle black outline on white logos over light photos
 
-Status: **planned 2026-11-21, not built.** User decision 2026-11-21: **subtler**: trigger 0.6, black at **40%**, white logos only (no mirror case).
+Status: **built 2026-11-21** (see done.md). Planned the same day. User decision 2026-11-21: **subtler**: trigger 0.6, black at **40%**, white logos only (no mirror case).
 
 ## The request
 "When a white logo is over light images, make a very subtle black outline for the logo." (user, 2026-11-21)

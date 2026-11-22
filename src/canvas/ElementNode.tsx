@@ -5,7 +5,7 @@ import { getImage, useAssetUrls } from '../lib/assets';
 import { ensureFamily, useFonts } from '../lib/fonts';
 import type { Artboard, FlyerElement, ImageElement, TextElement } from '../model/types';
 import { useDoc } from '../store/docStore';
-import { imageAttrs, isFiltered, textAttrs } from './attrs';
+import { imageAttrs, isFiltered, outlinePad, textAttrs } from './attrs';
 
 type KEvt = Konva.KonvaEventObject<Event>;
 
@@ -100,10 +100,10 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
   useEffect(() => {
     const n = ref.current;
     if (!n || !img) return;
-    if (filtered) n.cache();
+    if (filtered) n.cache({ offset: outlinePad(el, ab) });
     else n.clearCache();
     n.getLayer()?.batchDraw();
-  }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], el.tint?.color, el.tint?.key, el.saturation, el.luminance, el.levels?.black, el.levels?.white, el.levels?.gamma, w, el.aspect, el.crop]);
+  }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], el.tint?.color, el.tint?.key, el.saturation, el.luminance, el.levels?.black, el.levels?.white, el.levels?.gamma, el.outline?.width, el.outline?.opacity, el.outline?.color, w, el.aspect, el.crop]);
 
   return (
     <KImage
