@@ -190,8 +190,9 @@ export function scoreVariant(v: Variant, pool: Asset[], measure: Measure): Score
   return { photo, faces, members, legibility, look, total: photo * faces * members * legibility * look };
 }
 
-/** Score of every flyer by id (for sort 'best'). */
-export function rankScores(variants: Variant[], assets: Record<string, Asset>, photoIds: string[], measure: Measure): Map<string, number> {
+/** Score of every flyer by id (for sort 'best'). Flyers of a photo marked "don't use" sink (× 0.5). */
+export function rankScores(variants: Variant[], assets: Record<string, Asset>, photoIds: string[], measure: Measure, unusedPhotoIds: string[] = []): Map<string, number> {
   const pool = photoIds.map((id) => assets[id]).filter(Boolean);
-  return new Map(variants.map((v) => [v.id, scoreVariant(v, pool, measure).total]));
+  const unused = new Set(unusedPhotoIds);
+  return new Map(variants.map((v) => [v.id, scoreVariant(v, pool, measure).total * (v.recipe && unused.has(v.recipe.photoId) ? 0.5 : 1)]));
 }

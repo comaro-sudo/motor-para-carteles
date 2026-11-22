@@ -218,6 +218,26 @@ export default async function () {
   check('reopened project', (await cards()) === N1 + 7);
   fs.rmSync(tmp);
 
+  // Photo pool (photo-pool-plan.md part A): "don't use" → no new flyers from it; "remove" → its untouched flyers rejected.
+  const firstCard = await page.$eval('.card', (c) => c.dataset.variant);
+  const photoId = await state((id) => window.__flyer.useProject.getState().variants.find((v) => v.id === id).recipe.photoId, firstCard);
+  await page.click(`.card[data-variant="${firstCard}"] [data-testid=photo-menu-btn]`);
+  await page.click('[data-testid=photo-menu] [data-photo-action=toggle]');
+  const dimmed = await page.$$eval('[data-testid=photo-unused]', (e) => e.length);
+  const nPool = await state(() => window.__flyer.useProject.getState().variants.length);
+  await state(() => window.__flyer.actions.generateMore());
+  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length > k && !document.querySelector('.gallery .busy'), { timeout: 120000 }, nPool);
+  const fromIt = await state(({ k, p }) => window.__flyer.useProject.getState().variants.slice(k).filter((v) => v.recipe?.photoId === p).length, { k: nPool, p: photoId });
+  check("don't use this photo: its flyers dimmed, no new ones from it", dimmed > 0 && fromIt === 0, JSON.stringify({ dimmed, fromIt }));
+  await state((id) => window.__flyer.actions.toggleStar(id), firstCard);
+  await state((p) => window.__flyer.actions.removePhoto(p), photoId);
+  const removed = await state(({ p, id }) => {
+    const s = window.__flyer.useProject.getState();
+    const mine = s.variants.filter((v) => v.recipe?.photoId === p);
+    return { inPool: s.show.photoIds.includes(p), rejected: mine.filter((v) => v.rejected).length, kept: mine.filter((v) => !v.rejected).map((v) => v.id), starredKept: mine.some((v) => v.id === id && !v.rejected) };
+  }, { p: photoId, id: firstCard });
+  check('remove photo: out of the pool, untouched flyers rejected, the starred one kept', !removed.inPool && removed.rejected > 0 && removed.starredKept, JSON.stringify({ ...removed, kept: removed.kept.length }));
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   return failed();

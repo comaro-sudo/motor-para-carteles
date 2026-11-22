@@ -217,6 +217,8 @@ export interface ShowInfo {
   logoIds: string[];
   /** Which extra versions the first batch makes (show dialog "Versions"; all on when missing). */
   batch?: BatchOptions;
+  /** Photos kept in the pool but not used for new flyers (gallery card → "Don't use this photo"). */
+  unusedPhotoIds?: string[];
 }
 
 export interface Insets {

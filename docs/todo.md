@@ -7,7 +7,7 @@
 1. ~~Subtle black outline on white logos over light photos~~: done 2026-11-21 (done.md).
 2. ~~Batch size control~~: done 2026-11-21 (version switches in the show dialog).
 3. ~~Faster batches~~: done 2026-11-21 (first cards in 2.5 s, whole BRAILLE batch 9.7 s instead of 23.7 s).
-4. **"Don't use this photo" / "Remove photo"** on gallery cards (the cluttered drummer shot). Plan: `photo-pool-plan.md` part A.
+4. ~~"Don't use this photo" / "Remove photo"~~: done 2026-11-21.
 5. **Low-resolution warning** for photos too small for print (Punkis, 720 px). Plan: `photo-pool-plan.md` part B.
 6. **ARM64 installer + new bundle identifier** (one rebuild/reinstall cycle; needs the identifier decision). Plan: `installer-plan.md` §10, §12.
 7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
@@ -32,7 +32,6 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 
 **2b. Smarter choices**
 - [ ] Clutter / "is the band the subject" detection: faces are detected now, but a sharp photo full of posters (BRAILLE drummer) still ranks well. Needs subject detection (Phase 4). Meanwhile, reject in the gallery or remove from the pool.
-- [ ] "Remove photo from pool" action on gallery cards (today only via Show details)
 - [ ] Text position from where the empty space is (beyond faces): the poster already avoids faces and picks text colour from the area behind it; use the brightness grid to prefer calm areas
 - [ ] Let the user pick the background colour from the photo palette (house + editorial already use it)
 - [ ] Poster side column: the logo gets small in the 56% column (BRAILLE 011 logo version); allow a wider column or a minimum logo size when it still clears the faces

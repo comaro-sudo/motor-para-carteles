@@ -296,6 +296,32 @@ export const actions = {
       await addGenerated([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], id);
     }),
 
+  /** Keep the photo in the pool but make no new flyers from it (or use it again). */
+  setPhotoUsed: (photoId: string, used: boolean) => {
+    const { show } = useProject.getState();
+    const unused = new Set(show.unusedPhotoIds ?? []);
+    if (used) unused.delete(photoId);
+    else unused.add(photoId);
+    useProject.setState({ show: { ...show, unusedPhotoIds: [...unused] }, dirty: true });
+    notify(used ? 'Photo used again for new flyers' : 'Photo not used for new flyers; its flyers are dimmed');
+  },
+
+  /** Removes a photo from the pool and rejects its untouched flyers; starred or edited ones stay. */
+  removePhoto: (photoId: string) => {
+    const { show, variants, assets } = useProject.getState();
+    const mine = variants.filter((v) => v.recipe?.photoId === photoId);
+    const kept = mine.filter((v) => v.starred || v.edited);
+    const name = assets[photoId]?.name ?? 'this photo';
+    const msg = `Remove “${name}” from the photos and reject its ${mine.length - kept.length} flyer(s)?` + (kept.length ? ` ${kept.length} starred or edited flyer(s) stay.` : '');
+    if (!window.confirm(msg)) return;
+    useProject.setState({
+      show: { ...show, photoIds: show.photoIds.filter((id) => id !== photoId), unusedPhotoIds: (show.unusedPhotoIds ?? []).filter((id) => id !== photoId) },
+      variants: variants.map((v) => (v.recipe?.photoId === photoId && !v.starred && !v.edited ? { ...v, rejected: true } : v)),
+      dirty: true,
+    });
+    notify(`Removed ${name}: ${mine.length - kept.length} flyer(s) rejected (see the Rejected tab)`);
+  },
+
   /** A variation of one flyer: same layout + photo, some style choices changed (logo, treatment). Inserted next to it. */
   deriveVariant: (id: string, patch: Partial<Style>) =>
     run('Variation', async () => {

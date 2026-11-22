@@ -64,18 +64,48 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   );
 }
 
+/** The card's photo: don't use it for new flyers (or use it again), or remove it with its flyers. */
+function PhotoMenu({ photoId, unused, onClose }: { photoId: string; unused: boolean; onClose: () => void }) {
+  return (
+    <div className="variations photo-menu" onMouseLeave={onClose} data-testid="photo-menu">
+      <div className="var-title">This flyer's photo</div>
+      <button
+        onClick={() => {
+          onClose();
+          actions.setPhotoUsed(photoId, unused);
+        }}
+        data-photo-action="toggle"
+      >
+        {unused ? 'Use this photo again' : "Don't use this photo"}
+      </button>
+      <button
+        className="danger"
+        onClick={() => {
+          onClose();
+          actions.removePhoto(photoId);
+        }}
+        data-photo-action="remove"
+      >
+        Remove photo and its flyers
+      </button>
+    </div>
+  );
+}
+
 /** One card; with twins collapsed, small buttons switch between the flyer's looks (Colour / B&W / Dark). */
 function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string | null; setMenuFor: (id: string | null) => void }) {
   const busy = useProject((s) => s.busy);
   const show = useProject((s) => s.show);
   const [pick, setPick] = useState<string | null>(null);
+  const [photoMenu, setPhotoMenu] = useState(false);
   const v = card.twins.find((x) => x.id === pick) ?? card.v;
+  const photoUnused = useProject((s) => !!v.recipe && (s.show.unusedPhotoIds ?? []).includes(v.recipe.photoId));
   // Only this card's thumbnail: a new thumbnail elsewhere doesn't re-render every card.
   const thumb = useProject((s) => s.thumbs[v.id]);
   const coversFace = useMemo(() => faceOverlaps(v.doc, measureText).length > 0, [v.doc]);
   const t = v.recipe ? getTemplate(v.recipe.templateId) : undefined;
   return (
-    <div className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}`} data-variant={v.id}>
+    <div className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}${photoUnused ? ' photo-unused' : ''}`} data-variant={v.id}>
       <button className="thumb-btn" onClick={() => actions.openVariant(v.id)} title="Open in editor">
         {thumb ? <img src={thumb} alt="" /> : <div className="thumb-loading">rendering…</div>}
       </button>
@@ -97,6 +127,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
           {t?.name ?? 'Custom'}
           {v.recipe && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
           {v.edited && <em className="edited"> · edited</em>}
+          {photoUnused && <em className="unused" data-testid="photo-unused"> · photo not used</em>}
           {coversFace && (
             <em className="covers-face" title="Text or the logo covers a face on this flyer" data-testid="covers-face">
               {' '}
@@ -114,6 +145,11 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
             ◐
           </button>
         )}
+        {v.recipe && (
+          <button className="icon" onClick={() => setPhotoMenu(!photoMenu)} title="Photo: don't use it, or remove it" data-testid="photo-menu-btn">
+            ▣
+          </button>
+        )}
         <button className="icon" onClick={() => actions.openVariant(v.id)} title="Edit">
           ✎
         </button>
@@ -121,6 +157,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
           {v.rejected ? '↺' : '✕'}
         </button>
       </div>
+      {photoMenu && v.recipe && <PhotoMenu photoId={v.recipe.photoId} unused={photoUnused} onClose={() => setPhotoMenu(false)} />}
       {menuFor === v.id && v.recipe && <VariationsMenu v={v} hasLogo={!!show.bandLogoId} hasEvent={!!show.eventName.trim()} onClose={() => setMenuFor(null)} />}
     </div>
   );
@@ -130,6 +167,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
 function FacetBar({ variants }: { variants: Variant[] }) {
   const facets = useProject((s) => s.facets);
   const assets = useProject((s) => s.assets);
+  const unused = useProject((s) => s.show.unusedPhotoIds ?? []);
   const setP = useProject((s) => s.set);
   const set = (patch: Partial<GalleryFacets>) => setP({ facets: { ...facets, ...patch } });
   const photos = [...new Set(variants.flatMap((v) => (v.recipe ? [v.recipe.photoId] : [])))];
@@ -143,6 +181,7 @@ function FacetBar({ variants }: { variants: Variant[] }) {
         {photos.map((id, i) => (
           <option key={id} value={id}>
             {i + 1}. {assets[id]?.name ?? id}
+            {unused.includes(id) ? ' (not used)' : ''}
           </option>
         ))}
       </select>
@@ -209,8 +248,8 @@ export function Gallery() {
   const assets = useProject((s) => s.assets);
   const list = visibleVariants(variants, filter);
   const scores = useMemo(
-    () => (facets.sort === 'best' ? rankScores(variants, assets, show.photoIds, measureText) : undefined),
-    [facets.sort, variants, assets, show.photoIds],
+    () => (facets.sort === 'best' ? rankScores(variants, assets, show.photoIds, measureText, show.unusedPhotoIds) : undefined),
+    [facets.sort, variants, assets, show.photoIds, show.unusedPhotoIds],
   );
   const sections = galleryView(list, facets, { photo: (id) => assets[id]?.name ?? id, layout: (id) => getTemplate(id)?.name ?? id }, scores);
   const shownCount = sections.reduce((s, x) => s + x.cards.length, 0);

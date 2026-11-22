@@ -15,10 +15,11 @@ import { useUi } from '../store/uiStore';
 /** Font pairs for counting only (fonts never change how many flyers a batch has). */
 const countPairs = resolveFontPairs([]);
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds'>;
 
 interface Form extends TextFields {
   batch: BatchOptions;
+  unusedPhotoIds: string[];
   support: Act[];
   photos: Asset[];
   logos: Asset[];
@@ -114,13 +115,18 @@ function DropZone({
   );
 }
 
-function Thumbs({ items, onRemove, contain }: { items: Asset[]; onRemove: (i: number) => void; contain?: boolean }) {
+function Thumbs({ items, onRemove, contain, unused, onToggleUse }: { items: Asset[]; onRemove: (i: number) => void; contain?: boolean; unused?: string[]; onToggleUse?: (id: string) => void }) {
   useAssetUrls((s) => s.urls); // re-render when pixels arrive
   return (
     <>
       {items.map((p, i) => (
-        <div key={p.id} className={`thumb${contain ? ' contain' : ''}`}>
+        <div key={p.id} className={`thumb${contain ? ' contain' : ''}${unused?.includes(p.id) ? ' unused' : ''}`}>
           <img src={assetUrl(p.id)} alt={p.name} />
+          {onToggleUse && (
+            <button type="button" className="thumb-use" title={unused?.includes(p.id) ? 'Not used for new flyers: click to use it' : 'Used for new flyers: click to stop'} onClick={() => onToggleUse(p.id)} data-testid="photo-use">
+              {unused?.includes(p.id) ? 'not used' : 'used'}
+            </button>
+          )}
           <button type="button" className="thumb-x" title="Remove" onClick={() => onRemove(i)}>
             ✕
           </button>
@@ -155,11 +161,12 @@ export function ShowDialog() {
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, bandLogoId, batch, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, ...textFields } = show;
     setForm({
       ...textFields,
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
       batch: { ...DEFAULT_BATCH, ...batch },
+      unusedPhotoIds: unusedPhotoIds ?? [],
       support: support.length ? support : [{ name: '', origin: '' }],
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
@@ -286,7 +293,7 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, v.trim()])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
@@ -295,6 +302,7 @@ export function ShowDialog() {
       logoIds: logos.map((p) => p.id),
       bandLogoId: bandLogo?.id ?? null,
       batch,
+      unusedPhotoIds: unusedPhotoIds.filter((id) => photos.some((p) => p.id === id)),
     };
     close();
     await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : [])], mode);
@@ -356,7 +364,12 @@ export function ShowDialog() {
               Photos of the main band <em>*</em> <span className="count">{form.photos.length ? `${form.photos.length} added` : ''}</span>
             </span>
             <div className="photo-row">
-              <Thumbs items={form.photos} onRemove={(i) => set({ photos: form.photos.filter((_, j) => j !== i) })} />
+              <Thumbs
+                items={form.photos}
+                onRemove={(i) => set({ photos: form.photos.filter((_, j) => j !== i) })}
+                unused={form.unusedPhotoIds}
+                onToggleUse={(id) => set({ unusedPhotoIds: form.unusedPhotoIds.includes(id) ? form.unusedPhotoIds.filter((x) => x !== id) : [...form.unusedPhotoIds, id] })}
+              />
               <DropZone
                 label="+ Drop photos or click"
                 testId="photos-input"

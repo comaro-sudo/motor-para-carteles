@@ -60,6 +60,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - `recipe: null` marks a hand-made flyer (from "Skip — blank canvas", or migrated from an old single-flyer file).
 - Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
 - Unused assets (not in the photo pool, logos or any element) are dropped on save.
+- 2026-11-21: `show.unusedPhotoIds` (photos kept in the pool but not used for new flyers).
 - 2026-11-21: `show.batch` = `{ twins, dark, noBand }` (show dialog "Versions"; missing = all on).
 - 2026-11-21 (optional fields, no migration): image `levels` (auto-levels for B&W/duotone; older files without it render as before), `quality.levels` in photo analysis (older assets fall back to the brightness grid), `style.darkTwin` in recipes (label of the dark-palette twin). On the desktop, `<name>.assets/.source-folder` remembers the folder the project was started from; only Rust reads and writes it (the path never reaches the webview).
 - `_mirrors` companions (2026-11-19, optional fields, no migration): a photo may have `"mirrorId"`, the id of an asset named `<photo name>_mirrors` (3× as tall: the photo with flipped copies above and below) that has `"mirrorOf"` pointing back. It is not in `photoIds`. If its file is missing on open or relink, it is rebuilt from the original instead of being reported missing.

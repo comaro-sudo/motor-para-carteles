@@ -165,7 +165,9 @@ export function planRecipes(input: PlanInput): Recipe[] {
   const fitting = all.filter((t) => !t.applies || t.applies(input.show));
   const templates = fitting.length ? fitting : all;
   const rng = rngFrom(input.seed);
-  const photos = input.show.photoIds.filter((id) => input.assets[id]);
+  // Photos marked "don't use" make no new flyers (photo-pool-plan.md part A).
+  const unused = new Set(input.show.unusedPhotoIds ?? []);
+  const photos = input.show.photoIds.filter((id) => input.assets[id] && !unused.has(id));
   const seen = new Set(input.existing.map(recipeKey));
   const out: Recipe[] = [];
 
@@ -329,7 +331,7 @@ export function avoidCoveredFaces(recipes: Recipe[], input: Pick<PlanInput, 'sho
   const seen = new Set([...input.existing, ...recipes].map(recipeKey));
   const hasLogo = !!(input.show.bandLogoId && input.assets[input.show.bandLogoId]);
   const fitting = TEMPLATES.filter((t) => !t.applies || t.applies(input.show));
-  const photos = input.show.photoIds.filter((id) => input.assets[id]);
+  const photos = input.show.photoIds.filter((id) => input.assets[id] && !(input.show.unusedPhotoIds ?? []).includes(id));
   return recipes.map((r) => {
     if (!covers(r)) return r;
     const options =

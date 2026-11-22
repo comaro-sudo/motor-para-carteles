@@ -435,3 +435,14 @@ describe('first batch versions (show dialog switches)', () => {
     expect(all.some((r) => r.style.darkTwin) && all.some((r) => r.style.hideBandName) && all.some((r) => r.style.treatment === 'bw')).toBe(true);
   });
 });
+
+describe('photos marked "don\'t use"', () => {
+  it('make no new flyers in any mode', async () => {
+    const { firstBatch } = await import('../generator');
+    const { assets, info, photos } = fixture({}, 3);
+    const show = { ...info, unusedPhotoIds: [photos[0].id] };
+    expect(firstBatch(show, assets, pairs, 1).some((r) => r.photoId === photos[0].id)).toBe(false);
+    expect(planRecipes({ show, assets, fontPairs: pairs, count: 30, seed: 2, existing: [] }).some((r) => r.photoId === photos[0].id)).toBe(false);
+    expect(firstBatch(info, assets, pairs, 1).some((r) => r.photoId === photos[0].id)).toBe(true);
+  });
+});
