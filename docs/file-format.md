@@ -60,6 +60,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - `recipe: null` marks a hand-made flyer (from "Skip — blank canvas", or migrated from an old single-flyer file).
 - Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
 - Unused assets (not in the photo pool, logos or any element) are dropped on save.
+- 2026-11-21: `style.finish` (`clean` | `grain` | `halftone` | `dither`) in recipes; image `finish: { kind, seed }` (seed from the photo id).
 - 2026-11-21: assets may have `derivedFrom` (the original of a cleaned copy; kept in the project for Revert) and `edits` (`{ crop?, undarken?, overlays?, key? }`); `analysis.hash` (dHash, 16 hex digits).
 - 2026-11-21: `show.unusedPhotoIds` (photos kept in the pool but not used for new flyers).
 - 2026-11-21: `show.batch` = `{ twins, dark, noBand }` (show dialog "Versions"; missing = all on).

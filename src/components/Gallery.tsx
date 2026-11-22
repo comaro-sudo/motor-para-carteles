@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { FINISHES, type Finish } from '../model/effects/grit';
 import { actions } from '../lib/actions';
 import { faceOverlaps } from '../model/faceLayout';
 import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type GalleryFacets } from '../model/gallery';
@@ -17,7 +18,10 @@ const TREATMENTS: { id: Treatment; label: string }[] = [
 ];
 
 const treatmentLabel = (t: Treatment) => TREATMENTS.find((x) => x.id === t)?.label ?? t;
-const lookLabel = (v: Variant) => (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom');
+const FINISH_LABEL: Record<Finish, string> = { clean: 'Clean', grain: 'Grain', halftone: 'Halftone', dither: 'Dither' };
+const finishOf = (v: Variant): Finish => v.recipe?.style.finish ?? 'clean';
+const lookLabel = (v: Variant) =>
+  (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom') + (finishOf(v) !== 'clean' ? ` ${FINISH_LABEL[finishOf(v)].toLowerCase()}` : '');
 
 type BandName = 'logo' | 'text' | 'none';
 
@@ -27,7 +31,8 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   const current: BandName = style.hideBandName && hasEvent ? 'none' : style.useLogo && hasLogo ? 'logo' : 'text';
   const [treatment, setTreatment] = useState<Treatment>(style.treatment);
   const [band, setBand] = useState<BandName>(current);
-  const unchanged = treatment === style.treatment && band === current;
+  const [finish, setFinish] = useState<Finish>(style.finish ?? 'clean');
+  const unchanged = treatment === style.treatment && band === current && finish === (style.finish ?? 'clean');
   const options: { id: BandName; label: string; title: string }[] = [
     ...(hasLogo ? [{ id: 'logo' as const, label: 'Logo', title: 'Band logo' }] : []),
     { id: 'text', label: 'Text', title: 'Band name typed' },
@@ -40,6 +45,14 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
         {TREATMENTS.map((t) => (
           <button key={t.id} className={treatment === t.id ? 'active' : ''} onClick={() => setTreatment(t.id)} data-treatment={t.id}>
             {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="var-title">Finish</div>
+      <div className="var-row">
+        {FINISHES.map((f) => (
+          <button key={f} className={finish === f ? 'active' : ''} onClick={() => setFinish(f)} data-finish={f}>
+            {FINISH_LABEL[f]}
           </button>
         ))}
       </div>
@@ -56,7 +69,7 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
         disabled={unchanged}
         onClick={() => {
           onClose();
-          void actions.deriveVariant(v.id, { treatment, useLogo: band === 'logo', hideBandName: band === 'none' });
+          void actions.deriveVariant(v.id, { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish });
         }}
       >
         Create
@@ -207,6 +220,14 @@ function FacetBar({ variants }: { variants: Variant[] }) {
         {looks.map((l) => (
           <option key={l} value={l}>
             {l === 'dark' ? 'Dark' : treatmentLabel(l)}
+          </option>
+        ))}
+      </select>
+      <select value={facets.finish} onChange={(e) => set({ finish: e.target.value as GalleryFacets['finish'] })} data-facet="finish" title="Finish">
+        <option value="all">Any finish</option>
+        {FINISHES.map((f) => (
+          <option key={f} value={f}>
+            {FINISH_LABEL[f]}
           </option>
         ))}
       </select>

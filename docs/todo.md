@@ -12,7 +12,7 @@
 6. ~~ARM64 installer + new bundle identifier~~: done 2026-11-21.
 7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
 8. ~~Image clean-up M1~~: core done 2026-11-21 (`image-cleanup-plan.md` "M1 as built"); the rest moved to M2.
-9. **Grit effects M1**: grain, halftone, dither as a "Finish" variation. Plan: `grit-effects-plan.md`.
+9. ~~Grit effects M1~~: done 2026-11-21 (review set `output/finishes-2026-11-21/`); M2: xerox, riso, paper/folds textures, whole-flyer grain.
 10. **Subject detection** (Phase 4): clutter, wall-poster faces in `_mirrors`, text placement. Plan: `subject-detection-plan.md`.
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
 

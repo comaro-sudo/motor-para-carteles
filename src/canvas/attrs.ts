@@ -4,6 +4,7 @@
  */
 import Konva from 'konva';
 import { hexToRgb } from '../model/color';
+import { dither, grain, halftone, DITHER_CELL, GRAIN_CELL, GRAIN_STRENGTH, HALFTONE_PITCH } from '../model/effects/grit';
 import type { Artboard, ImageElement, TextElement } from '../model/types';
 
 export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
@@ -72,13 +73,15 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
     outlineWidth: el.outline ? el.outline.width * w : 0,
     outlineOpacity: el.outline?.opacity ?? 0,
     outlinePad: outlinePad(el, ab),
+    finishKind: el.finish?.kind,
+    finishSeed: el.finish?.seed ?? 0,
   };
 }
 
 /** Extra room (px) around a cached image so its outline isn't cut off at the box edge. */
 export const outlinePad = (el: ImageElement, ab: Artboard) => (el.outline ? Math.ceil(el.outline.width * el.w * ab.width) + 2 : 0);
 
-export const isFiltered = (el: ImageElement) => !!el.outline || !!el.levels || !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
+export const isFiltered = (el: ImageElement) => !!el.finish || !!el.outline || !!el.levels || !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
 
 /** Maps each pixel's luminance onto a gradient between two colours (attrs duotoneDark/Light). */
 export function Duotone(this: Konva.Node, imageData: ImageData) {
@@ -182,12 +185,27 @@ export function Outline(this: Konva.Node, imageData: ImageData) {
     }
 }
 
+/**
+ * Grit finish (grit-effects-plan.md): grain, halftone or dither, sized in artboard px (node px),
+ * converted to the cache's pixels so thumbnails and exports show the same pattern.
+ */
+export function Grit(this: Konva.Node, imageData: ImageData) {
+  const kind = this.getAttr('finishKind');
+  if (!kind) return;
+  const pad = this.getAttr('outlinePad') ?? 0;
+  const scale = imageData.width / (this.width() + 2 * pad);
+  if (kind === 'grain') grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, this.getAttr('finishSeed') ?? 0);
+  else if (kind === 'halftone') halftone(imageData, HALFTONE_PITCH * scale);
+  else if (kind === 'dither') dither(imageData, DITHER_CELL * scale, 'fs');
+}
+
 export function imageFilters(el: ImageElement) {
   const f: Konva.Filter[] = [];
   if (el.grayscale) f.push(Konva.Filters.Grayscale);
   if (el.levels) f.push(Levels as Konva.Filter);
   if (el.contrast) f.push(Konva.Filters.Contrast);
   if (el.saturation || el.luminance) f.push(Konva.Filters.HSL);
+  if (el.finish) f.push(Grit as Konva.Filter);
   if (el.duotone) f.push(Duotone as Konva.Filter);
   if (el.tint) f.push(Tint as Konva.Filter);
   if (el.outline) f.push(Outline as Konva.Filter);

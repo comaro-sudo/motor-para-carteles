@@ -103,7 +103,7 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
     if (filtered) n.cache({ offset: outlinePad(el, ab) });
     else n.clearCache();
     n.getLayer()?.batchDraw();
-  }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], el.tint?.color, el.tint?.key, el.saturation, el.luminance, el.levels?.black, el.levels?.white, el.levels?.gamma, el.outline?.width, el.outline?.opacity, el.outline?.color, w, el.aspect, el.crop]);
+  }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], el.tint?.color, el.tint?.key, el.saturation, el.luminance, el.levels?.black, el.levels?.white, el.levels?.gamma, el.outline?.width, el.outline?.opacity, el.outline?.color, el.finish?.kind, el.finish?.seed, w, el.aspect, el.crop]);
 
   return (
     <KImage

@@ -57,7 +57,7 @@ export interface PlanInput {
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : ''].join('|');
+  [r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : ''].join('|');
 
 /** No band name (logo or text) when the style hides it and the event name already carries it. */
 export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
@@ -394,6 +394,7 @@ export function autoVariations(recipe: Recipe, show: ShowInfo, existing: Recipe[
     a.seed === b.seed &&
     a.style.treatment === b.style.treatment &&
     !!a.style.useLogo === !!b.style.useLogo &&
-    !!a.style.hideBandName === !!b.style.hideBandName;
+    !!a.style.hideBandName === !!b.style.hideBandName &&
+    (a.style.finish ?? 'clean') === (b.style.finish ?? 'clean');
   return patches.map((p) => deriveRecipe(recipe, p)).filter((r) => !existing.some((e) => same(e, r)));
 }

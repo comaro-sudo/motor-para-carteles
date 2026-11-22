@@ -241,6 +241,37 @@ export default async function () {
   }, { p: photoId, id: firstCard });
   check('remove photo: out of the pool, untouched flyers rejected, the starred one kept', !removed.inPool && removed.rejected > 0 && removed.starredKept, JSON.stringify({ ...removed, kept: removed.kept.length }));
 
+  // Grit finish (grit-effects-plan.md M1): ◐ → Finish: Dither → the photo really is dithered (2 levels per channel).
+  const src = await page.$eval('.card', (c) => c.dataset.variant);
+  const nBefore = await state(() => window.__flyer.useProject.getState().variants.length);
+  await page.click(`.card[data-variant="${src}"] [title^="Variations"]`);
+  await page.waitForSelector('[data-testid=variations-menu]');
+  await page.click('[data-testid=variations-menu] [data-finish="dither"]');
+  await page.click('[data-testid=variations-menu] .var-create');
+  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length === k + 1, { timeout: 60000 }, nBefore);
+  const dithered = await state(async (srcId) => {
+    const { useProject, renderPng } = window.__flyer;
+    const vs = useProject.getState().variants;
+    const v = vs[vs.findIndex((x) => x.id === srcId) + 1];
+    const el = v.doc.elements.find((e) => e.type === 'image' && e.bind === 'mainPhoto');
+    const bmp = await createImageBitmap(await renderPng(v.doc));
+    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const g = c.getContext('2d');
+    g.drawImage(bmp, 0, 0);
+    // Sample the middle of the photo frame (away from text): share of pixels with every channel 0 or 255.
+    const W = bmp.width;
+    const H = bmp.height;
+    const box = { x: Math.round((el.x + el.w * 0.3) * W), y: Math.round((el.y + el.w * el.aspect * 0.35 * (W / H)) * H), w: Math.round(el.w * W * 0.2), h: 40 };
+    const d = g.getImageData(box.x, box.y, box.w, box.h).data;
+    let two = 0;
+    for (let i = 0; i < d.length; i += 4) if ([d[i], d[i + 1], d[i + 2]].every((x) => x < 6 || x > 249)) two++;
+    return { finish: v.recipe.style.finish, el: el.finish?.kind, share: two / (d.length / 4), label: document.querySelector(`.card[data-variant="${v.id}"] .card-label`)?.textContent };
+  }, src);
+  check('finish variation: dithered photo (only black/white or 8 colours), labelled', dithered.finish === 'dither' && dithered.el === 'dither' && dithered.share > 0.9 && /dither/i.test(dithered.label ?? ''), JSON.stringify(dithered));
+  await page.select('[data-facet=finish]', 'dither');
+  check('finish filter shows the dithered flyer', (await cards()) === 1);
+  await page.select('[data-facet=finish]', 'all');
+
   // Image clean-up on import (image-cleanup-plan.md M1): an Instagram grid tile under the mouse (darkened to 70%,
   // white ♥/💬 counts, white page strip below) and a smaller B&W copy of a photo already in the pool.
   const fx = (f) => fs.readFileSync(path.join(FIXTURES, f)).toString('base64');

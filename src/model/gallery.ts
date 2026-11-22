@@ -7,6 +7,7 @@ import { contrast, luminance } from './color';
 import { facesOfPhoto, faceOverlaps, textBox, type Rect } from './faceLayout';
 import { leveledLuma, photoWeight, regionLuma, treatedLuma } from './photoMetrics';
 import type { Measure } from './showLayout';
+import type { Finish } from './effects/grit';
 import type { Asset, ImageElement, Treatment, Variant } from './types';
 
 export type Look = Treatment | 'dark';
@@ -14,6 +15,7 @@ export type BandShown = 'logo' | 'text' | 'none';
 
 export interface GalleryFacets {
   photo: string; // asset id or 'all'
+  finish: Finish | 'all';
   layout: string; // template id or 'all'
   look: Look | 'all';
   band: BandShown | 'all';
@@ -23,7 +25,7 @@ export interface GalleryFacets {
   group: 'none' | 'photo' | 'layout';
 }
 
-export const DEFAULT_FACETS: GalleryFacets = { photo: 'all', layout: 'all', look: 'all', band: 'all', collapseTwins: false, sort: 'batch', group: 'none' };
+export const DEFAULT_FACETS: GalleryFacets = { finish: 'all', photo: 'all', layout: 'all', look: 'all', band: 'all', collapseTwins: false, sort: 'batch', group: 'none' };
 
 export const lookOf = (v: Variant): Look | undefined => (v.recipe ? (v.recipe.style.darkTwin ? 'dark' : v.recipe.style.treatment) : undefined);
 export const bandOf = (v: Variant): BandShown | undefined =>
@@ -41,6 +43,7 @@ export function matchesFacets(v: Variant, f: GalleryFacets): boolean {
   if (f.layout !== 'all' && r?.templateId !== f.layout) return false;
   if (f.look !== 'all' && lookOf(v) !== f.look) return false;
   if (f.band !== 'all' && bandOf(v) !== f.band) return false;
+  if (f.finish !== 'all' && (r?.style.finish ?? 'clean') !== f.finish) return false;
   return true;
 }
 

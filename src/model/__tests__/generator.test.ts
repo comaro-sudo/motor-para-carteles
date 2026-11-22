@@ -446,3 +446,18 @@ describe('photos marked "don\'t use"', () => {
     expect(firstBatch(info, assets, pairs, 1).some((r) => r.photoId === photos[0].id)).toBe(true);
   });
 });
+
+describe('grit finish', () => {
+  it('reaches the photo element, seeded by the photo; clean adds nothing; layout unchanged', () => {
+    const { assets, info, photos } = fixture();
+    const r = { templateId: 'poster', photoId: photos[0].id, seed: 4, style: style({ treatment: 'bw' }) };
+    const clean = buildFlyer(r, info, assets, env());
+    const ht = buildFlyer({ ...r, style: { ...r.style, finish: 'halftone' } }, info, assets, env());
+    const main = (d: FlyerDoc) => d.elements.find((e) => e.type === 'image' && e.bind === 'mainPhoto') as Extract<FlyerDoc['elements'][number], { type: 'image' }>;
+    expect(main(clean).finish).toBeUndefined();
+    expect(main(ht).finish?.kind).toBe('halftone');
+    expect(main(ht).finish?.seed).toBe(main(buildFlyer({ ...r, style: { ...r.style, finish: 'halftone' } }, info, assets, env())).finish?.seed);
+    // Same layout: only the finish differs.
+    expect(ht.elements.map((e) => [e.type, e.x, e.y, e.w])).toEqual(clean.elements.map((e) => [e.type, e.x, e.y, e.w]));
+  });
+});

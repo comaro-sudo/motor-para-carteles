@@ -150,6 +150,30 @@ export default async function () {
   const json = await page.evaluate(async (n) => window.__blobs.slice(n).find(({ b }) => b.type === 'application/json').b.text(), before);
   fs.writeFileSync(path.join(out, 'braille.flyer'), json);
   check('saved editable project', JSON.parse(json).variants.length === n, path.join(out, 'braille.flyer'));
+  // Grit finishes review set (grit-effects-plan.md M1): two posters (colour, B&W) × clean/grain/halftone/dither,
+  // in output/finishes-<date>/. Made after saving, so the regression set and braille.flyer are unchanged.
+  if (!only && !process.env.FLYER_SEED) {
+    const fdir = path.join(SHOW, 'output', 'finishes-2026-11-21');
+    fs.mkdirSync(fdir, { recursive: true });
+    const shots = await page.evaluate(async () => {
+      const { useProject, renderPng } = window.__flyer;
+      const vs = useProject.getState().variants;
+      const pick = [vs.find((v) => v.recipe.templateId === 'poster' && v.recipe.style.treatment === 'color' && v.recipe.style.useLogo), vs.find((v) => v.recipe.templateId === 'poster' && v.recipe.style.treatment === 'bw' && v.recipe.style.useLogo)].filter(Boolean);
+      const out = [];
+      for (const [k, v] of pick.entries())
+        for (const finish of ['clean', 'grain', 'halftone', 'dither']) {
+          const doc = { ...v.doc, elements: v.doc.elements.map((e) => (e.bind === 'mainPhoto' && finish !== 'clean' ? { ...e, finish: { kind: finish, seed: 1 } } : e)) };
+          const buf = new Uint8Array(await (await renderPng(doc)).arrayBuffer());
+          let s = '';
+          for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+          out.push({ name: `${k + 1}-${v.recipe.style.treatment}-${finish}.png`, data: btoa(s) });
+        }
+      return out;
+    });
+    for (const f of fs.readdirSync(fdir)) if (/^\d-(color|bw)-\w+\.png$/.test(f)) fs.rmSync(path.join(fdir, f));
+    shots.forEach((x) => fs.writeFileSync(path.join(fdir, x.name), Buffer.from(x.data, 'base64')));
+    check('finishes review set', shots.length === 8, fdir);
+  }
   check('Spanish copy', (await page.$$eval('.card-label', () => 1)) === 1 && (await page.evaluate(() => navigator.language)).startsWith('es'));
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

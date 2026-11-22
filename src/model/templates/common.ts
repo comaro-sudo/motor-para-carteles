@@ -7,6 +7,7 @@ import { wrapCount } from '../wrap';
 import { facesFit, inOriginal, mirrorCrop } from '../mirror';
 import { makeImage, makeText } from '../doc';
 import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
+import { seedOf } from '../effects/grit';
 import type { FontKind, FontRef, LayoutFonts } from '../fontPairs';
 import { copyFor, type Copy, type Measure } from '../showLayout';
 import type {
@@ -145,6 +146,12 @@ export function coverCrop(srcAspect: number, frameAspect: number, faces?: Crop[]
 
 /** Image treatment from the style → element attributes. */
 export function treatmentAttrs(style: Style, photo?: Asset): Partial<ImageElement> {
+  // Grit finish (seeded by the photo, so existing layouts and random draws don't change).
+  const finish = style.finish && style.finish !== 'clean' ? { finish: { kind: style.finish, seed: seedOf(photo?.id ?? 'photo') } } : {};
+  return { ...treatmentOnly(style, photo), ...finish };
+}
+
+function treatmentOnly(style: Style, photo?: Asset): Partial<ImageElement> {
   // B&W and duotone of a dark or flat photo: auto-levels first, so it doesn't turn near-black.
   const levels = autoLevels(photo?.analysis);
   switch (style.treatment) {

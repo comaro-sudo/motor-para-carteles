@@ -1,6 +1,6 @@
 # Plan: grit effects (halftone, riso, dithering, textures)
 
-Status: **planned 2026-11-21, not built.** This is Phase 3 in `todo.md`.
+Status: **M1 built 2026-11-21** (done.md): grain, halftone, dither as photo filters (`model/effects/grit.ts` + Konva `Grit` filter), "Finish" row in ◐ Variations, gallery Finish filter, review set `output/finishes-2026-11-21/`. In M1 grain is on the photo (not the whole flyer) so the editor shows exactly what exports. M2/M3 planned. This is Phase 3 in `todo.md`.
 
 ## Why
 The 140 studied flyers (`flyer-research.md`) are rarely "clean digital". One-ink photocopy and duotone are the most common treatments, plus halftone dots, riso two-ink prints with misregistration, grain and paper or tape textures. The engine has colour, B&W, duotone and neon (Konva filters), but no grit.

@@ -1,3 +1,4 @@
+import type { Finish } from './effects/grit';
 /**
  * Flyer engine data model.
  *
@@ -100,6 +101,8 @@ export interface ImageElement extends BaseElement {
   levels?: Levels;
   /** Recolour a logo: its shape (from alpha or luminance) filled with one colour. */
   tint?: { color: string; key: LogoKey };
+  /** Grit finish on this photo (seeded, so it looks the same every time). */
+  finish?: { kind: Exclude<Finish, 'clean'>; seed: number };
   /** Thin outline around a tinted logo's shape (user 2026-11-21: white logo over light photos). Width: fraction of the element's width. */
   outline?: { color: string; width: number; opacity: number };
 }
@@ -289,6 +292,8 @@ export interface Style {
   hideBandName?: boolean;
   /** The dark-palette twin of a light house/editorial flyer (label only; the colours are in bg/fg/accent). */
   darkTwin?: boolean;
+  /** Grit finish on the photo (grit-effects-plan.md): clean (none), grain, halftone, dither. */
+  finish?: Finish;
 }
 
 export interface Recipe {
