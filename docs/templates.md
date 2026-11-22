@@ -14,10 +14,11 @@ The layouts the generator uses. Each one corresponds to an archetype in `flyer-r
 | `collage` | Photo collage | E | 3–4 prints in two staggered columns, ±3° | heavy, serif, condensed | colour 5 · B&W 3 · duotone 2 |
 | `promo` | Promo badge | G | Inset, full safe width + starburst badge | heavy, condensed | colour 6 · duotone 2 · B&W 2 |
 | `centerpiece` | Logo centerpiece | B | Strip across the top (26%) | condensed, serif, heavy | duotone 4 · B&W 4 · colour 2 |
+| `cutout` | Cut-out | (text behind subject) | Background removed, band in front of the name | condensed, heavy | colour 4 · B&W 4 · duotone 3 |
 
 **When a template is used** (`applies`): `lineup` needs a main band + at least one support act; `night` needs an event name; `admat` needs tour dates; `grid` 2+ photos, `collage` 3+; `promo` something to promote (free with RSVP, a price, an age limit or extras); `centerpiece` a band logo. The others always apply.
 
-**First batch** (`inFirstBatch`): poster, house, editorial, lineup, night, and the tour admat when the show has tour dates. Grid, collage, promo and centerpiece come only in sampled batches ("Generate more", "More like this", drag a photo onto a card): the first batch already shows every photo in every layout, and these would multiply it. Templates are filtered *before* seeds are drawn, so flyers of existing shows don't change.
+**First batch** (`inFirstBatch`): poster, house, editorial, lineup, night, and the tour admat when the show has tour dates. Grid, collage, promo, centerpiece and cutout come only in sampled batches ("Generate more", "More like this", drag a photo onto a card): the first batch already shows every photo in every layout, and these would multiply it. Templates are filtered *before* seeds are drawn, so flyers of existing shows don't change.
 
 **Faces**: none of these layouts puts text on a photo; the promo badge goes in the first photo corner (top right, top left, bottom right, bottom left) that covers no face, and is left out when all four would. The face property test (`faceLayout.test.ts`) checks every layout with random faces. Review samples: `node tests/e2e/run.mjs template-samples` → `reference/test-shows/braille/output/new-layouts-2026-11-22/`.
 
@@ -120,6 +121,15 @@ Big photo, headline and details below, and a **starburst badge** (`label: starbu
 
 ## centerpiece — Logo centerpiece
 The band logo as the artwork: as large as the middle allows, tinted with the accent; a photo strip on top; details below.
+
+## cutout — Cut-out (background removed)
+```
+BRAILLE          ← name (or logo) huge at the top, drawn FIRST
+ ⌒ ⌒ ⌒           ← heads of the cut-out band in front of the lower part of the letters
+┌ band, no background ┐
+details below
+```
+The photo's mask (`asset.cutoutId`) becomes its alpha. Tries photo tops from 0.45 to 1.05 × the name's height, and faces at 0.4 or 0.55 of the frame, until the band hides at most a third of the name *and* the cut is clean (`cleanCutout`: no grid cell along the crop's top edge above 0.55, at least half the band cells confident). No clean cut → the plain photo below the name. Text under the photo doesn't count as covering its faces (stacking order).
 
 ## For fans of
 `show.fansOf` (Show details → Event → "For fans of"; commas between names) prints as **FOR FANS OF A · B · C** / **PARA FANS DE …** (bind `fansOf`, accent colour) in `night`, `grid`, `collage`, `promo` and `centerpiece`. Minimal density drops it.

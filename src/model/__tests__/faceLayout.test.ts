@@ -166,3 +166,16 @@ describe('mark faces by hand (editor tool)', () => {
     expect(hit.face.h).toBeCloseTo(0.3);
   });
 });
+
+describe('stacking order', () => {
+  it('text drawn under a photo (behind a cut-out band) does not cover its faces', () => {
+    const photo = { ...makeAsset({ width: 1000, height: 1000, analysis: { avg: '#000000', palette: [], lumaTop: 0, lumaMid: 0, lumaBottom: 0, faces: [{ x: 0.4, y: 0.1, w: 0.2, h: 0.2 }] } }), id: 'p' };
+    const img = { ...makeImage(photo, { bind: 'mainPhoto', x: 0, y: 0, w: 1, aspect: 1440 / 1080 }), assetId: 'p' };
+    const text = makeText({ text: 'BRAILLE', x: 0, y: 0.1, w: 1, fontSize: 0.2, align: 'center' });
+    const behind = { ...newDoc(), assets: { p: photo }, elements: [text, img] };
+    const over = { ...newDoc(), assets: { p: photo }, elements: [img, text] };
+    expect(coveredFaceArea(behind, measure)).toBe(0);
+    expect(coveredFaceArea(over, measure)).toBeGreaterThan(0);
+    expect(faceOverlaps(behind, measure)).toHaveLength(0);
+  });
+});

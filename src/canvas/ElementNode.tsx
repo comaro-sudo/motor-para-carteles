@@ -142,6 +142,7 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
 
 function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
   const img = useAssetImage(el.assetId);
+  const mask = useAssetImage(el.cutout?.maskId ?? '');
   const updateElement = useDoc((s) => s.updateElement);
   const handlers = useHandlers(el, ab);
   const ref = useRef<Konva.Image>(null);
@@ -155,14 +156,14 @@ function ImageNode({ el, ab }: { el: ImageElement; ab: Artboard }) {
     if (filtered) n.cache({ offset: outlinePad(el, ab) });
     else n.clearCache();
     n.getLayer()?.batchDraw();
-  }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], el.tint?.color, el.tint?.key, el.saturation, el.luminance, el.levels?.black, el.levels?.white, el.levels?.gamma, el.outline?.width, el.outline?.opacity, el.outline?.color, el.finish?.kind, el.finish?.seed, w, el.aspect, el.crop]);
+  }, [img, filtered, el.grayscale, el.contrast, el.duotone?.[0], el.duotone?.[1], el.tint?.color, el.tint?.key, el.saturation, el.luminance, el.levels?.black, el.levels?.white, el.levels?.gamma, el.outline?.width, el.outline?.opacity, el.outline?.color, el.finish?.kind, el.finish?.seed, el.cutout?.maskId, mask, w, el.aspect, el.crop]);
 
   const tape = tapeAttrs(el, ab);
   return (
     <>
     <KImage
       ref={ref}
-      {...imageAttrs(el, ab, img)}
+      {...imageAttrs(el, ab, img, mask)}
       {...handlers}
       name="element"
       onTransformEnd={(e: KEvt) => {

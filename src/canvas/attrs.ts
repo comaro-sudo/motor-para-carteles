@@ -7,6 +7,7 @@ import { hexToRgb } from '../model/color';
 import { folds, grain, GRAIN_CELL, GRAIN_STRENGTH, paper } from '../model/effects/grit';
 import type { Artboard, ImageElement, TextElement } from '../model/types';
 import { arcPath, labelBox, starburst } from '../model/label';
+import { cutoutAlpha, type MaskPixels } from '../model/effects/cutout';
 import { TAPE_COLOR, TAPE_OPACITY, tapeStrips } from '../model/tape';
 import { measureText } from '../lib/measure';
 
@@ -120,7 +121,35 @@ export function textPathAttrs(el: TextElement, ab: Artboard): Konva.TextPathConf
   };
 }
 
-export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement | null): Konva.ImageConfig {
+const maskCache = new WeakMap<HTMLImageElement, MaskPixels>();
+export function maskPixels(img: HTMLImageElement | null | undefined): MaskPixels | undefined {
+  if (!img || !img.naturalWidth) return undefined;
+  const known = maskCache.get(img);
+  if (known) return known;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const rgba = g.getImageData(0, 0, c.width, c.height).data;
+  const data = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4];
+  const m = { data, width: c.width, height: c.height };
+  maskCache.set(img, m);
+  return m;
+}
+
+/**
+ * Background removal: the cut-out mask (whole photo, low-res) becomes the alpha of the photo's
+ * cropped frame. Bilinear upsampling, then a smoothstep that sharpens the soft u2netp edge.
+ */
+export function Cutout(this: Konva.Node, imageData: ImageData) {
+  const m = this.getAttr('cutoutMask') as MaskPixels | undefined;
+  if (!m) return;
+  cutoutAlpha(imageData, m, this.getAttr('cutoutCrop') ?? { x: 0, y: 0, w: 1, h: 1 });
+}
+
+export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement | null, mask?: HTMLImageElement | null): Konva.ImageConfig {
   const w = el.w * ab.width;
   const nw = img?.naturalWidth || 0;
   const nh = img?.naturalHeight || 0;
@@ -148,6 +177,8 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
     levelsBlack: el.levels?.black,
     levelsWhite: el.levels?.white,
     levelsGamma: el.levels?.gamma,
+    cutoutMask: el.cutout ? maskPixels(mask) : undefined,
+    cutoutCrop: el.crop,
     tintColor: el.tint?.color,
     tintKey: el.tint?.key,
     outlineColor: el.outline?.color,
@@ -162,7 +193,7 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
 /** Extra room (px) around a cached image so its outline isn't cut off at the box edge. */
 export const outlinePad = (el: ImageElement, ab: Artboard) => (el.outline ? Math.ceil(el.outline.width * el.w * ab.width) + 2 : 0);
 
-export const isFiltered = (el: ImageElement) => !!el.finish || !!el.outline || !!el.levels || !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
+export const isFiltered = (el: ImageElement) => !!el.cutout || !!el.finish || !!el.outline || !!el.levels || !!el.grayscale || !!el.contrast || !!el.duotone || !!el.tint || !!el.saturation || !!el.luminance;
 
 /** Maps each pixel's luminance onto a gradient between two colours (attrs duotoneDark/Light). */
 export function Duotone(this: Konva.Node, imageData: ImageData) {
@@ -296,5 +327,6 @@ export function imageFilters(el: ImageElement) {
   if (el.duotone) f.push(Duotone as Konva.Filter);
   if (el.tint) f.push(Tint as Konva.Filter);
   if (el.outline) f.push(Outline as Konva.Filter);
+  if (el.cutout) f.push(Cutout as Konva.Filter);
   return f;
 }

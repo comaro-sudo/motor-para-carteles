@@ -4,10 +4,10 @@ import { houseTemplate } from './house';
 import { lineupTemplate } from './lineup';
 import { nightTemplate } from './night';
 import { posterTemplate } from './poster';
-import { admatTemplate, centerpieceTemplate, collageTemplate, gridTemplate, promoTemplate } from './extra';
+import { admatTemplate, centerpieceTemplate, collageTemplate, cutoutTemplate, gridTemplate, promoTemplate } from './extra';
 
 /** Every template the generator can use (see docs/templates.md). */
-export const TEMPLATES: Template[] = [posterTemplate, houseTemplate, editorialTemplate, lineupTemplate, nightTemplate, admatTemplate, gridTemplate, collageTemplate, promoTemplate, centerpieceTemplate];
+export const TEMPLATES: Template[] = [posterTemplate, houseTemplate, editorialTemplate, lineupTemplate, nightTemplate, admatTemplate, gridTemplate, collageTemplate, promoTemplate, centerpieceTemplate, cutoutTemplate];
 
 export const getTemplate = (id: string): Template | undefined => TEMPLATES.find((t) => t.id === id);
 

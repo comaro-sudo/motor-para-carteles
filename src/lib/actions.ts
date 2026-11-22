@@ -4,7 +4,7 @@
  * generator (model/generator.ts), rendering and the backend.
  */
 import { renderPng, renderThumbnail } from '../canvas/render';
-import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
+import { assetFileName, makeAsset, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
 import { applyLocks, autoVariations, avoidCoveredFaces, kitFromRecipe, kitLocks, photoOnLayout, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
@@ -16,7 +16,7 @@ import { useUi } from '../store/uiStore';
 import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
 import { mirroredFaces, mirrorUseful } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
-import { subjectFor } from './subject';
+import { maskFor, subjectFor } from './subject';
 import { qrSvg } from '../model/qr';
 import { printPdf } from '../model/pdf';
 import { saveBrandKit } from './brandKits';
@@ -220,6 +220,46 @@ async function ensureSubjects() {
   useProject.setState({ assets: next });
 }
 
+/**
+ * Cut-out masks (background removal) as small grey PNG assets linked from each photo (`cutoutId`), so
+ * the cut-out layout works offline and after reopening. Uses this session's masks; photos from older
+ * projects run the model once more (WebGPU ≈ 0.2–0.3 s a photo).
+ */
+export async function ensureCutouts() {
+  const { show, assets } = useProject.getState();
+  if (show.findSubject === false) return;
+  const has = (id: string) => !!assets[id].cutoutId && !!assets[assets[id].cutoutId!];
+  const todo = show.photoIds.filter((id) => assets[id] && !has(id) && hasPixels(id) && assets[id].mime !== 'image/svg+xml');
+  if (!todo.length) return;
+  const made = await Promise.all(
+    todo.map(async (id) => {
+      const mask = await maskFor(id);
+      if (!mask) return null;
+      const side = Math.round(Math.sqrt(mask.length));
+      const c = new OffscreenCanvas(side, side);
+      const img = new ImageData(side, side);
+      for (let i = 0; i < mask.length; i++) {
+        const v = mask[i];
+        img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+        img.data[i * 4 + 3] = 255;
+      }
+      c.getContext('2d')!.putImageData(img, 0, 0);
+      const blob = await c.convertToBlob({ type: 'image/png' });
+      const photo = useProject.getState().assets[id];
+      const asset = makeAsset({ name: `${photo.name}_cutout`, width: side, height: side, mime: 'image/png', cutoutOf: id });
+      registerBlob(asset.id, blob);
+      return [id, asset] as const;
+    }),
+  );
+  const next = { ...useProject.getState().assets };
+  for (const m of made) {
+    if (!m || !next[m[0]]) continue;
+    next[m[1].id] = m[1];
+    next[m[0]] = { ...next[m[0]], cutoutId: m[1].id };
+  }
+  useProject.setState({ assets: next });
+}
+
 async function ensureMirrors(minAspect = 0) {
   const { show, assets } = useProject.getState();
   const next = { ...assets };
@@ -270,6 +310,7 @@ export const actions = {
       for (const a of newAssets) assets[a.id] = a;
       useProject.setState({ show, assets, dirty: true });
       await ensureSubjects();
+      await ensureCutouts();
       const tm = performance.now();
       await ensureMirrors();
       prepTimings.mirrors = performance.now() - tm;
@@ -312,6 +353,7 @@ export const actions = {
         return;
       }
       busy(`Generating ${MORE_SIZE} more…`);
+      await ensureCutouts();
       await ensureMirrors();
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
@@ -329,6 +371,7 @@ export const actions = {
       const src = variants.find((v) => v.id === id);
       if (!src?.recipe) return;
       busy('Generating similar…');
+      await ensureCutouts();
       await ensureMirrors();
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
@@ -351,6 +394,7 @@ export const actions = {
       const r = photoOnLayout(src, target);
       if (!r) return notify('That flyer already uses this photo');
       busy('Putting the photo in this layout…');
+      await ensureCutouts();
       await ensureMirrors();
       await addGenerated([r], targetId);
       notify('New flyer: this layout with the dragged photo (next to it)');

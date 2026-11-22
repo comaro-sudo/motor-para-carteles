@@ -93,7 +93,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [ ] Plastic-wrap overlay (not started; low value)
 
 ## Phase 4 — Print and AI
-- [ ] Evaluate background removal: ONNX in-process vs rembg sidecar. Feeds the generator: cutout templates and "text behind the subject".
+- [x] Background removal + cut-out layout, in-process with the u2netp model we already ship (2026-11-22, done.md). No rembg sidecar (Python, ~150 MB, slower start).
+- [ ] Sharper cut-outs: u2netp's 320 × 320 mask is soft on hair and fingers. Options within the ~50 MB model budget: `silueta` (43 MB, u2net distilled) or MODNet (25 MB, people only), and/or a guided-filter edge refine on the full photo. Measure on BRAILLE before choosing.
 - Subject detection is complete and **on by default** (u2netp, WebGPU/CPU workers). Remaining clutter rejection and wall-poster-face filtering are tracked in section 2b (`subject-detection-plan.md`).
 - [x] Print PDF with bleed and crop marks (2026-11-22, done.md)
 - [ ] CMYK: not built. A browser canvas is RGB only; a real CMYK PDF needs an ICC transform (e.g. FOGRA39/GRACoL via LittleCMS in Rust) and PDF/X-1a/X-4 output. Today the PDF is RGB and the export message tells the user to ask the print shop to convert (most shops' RIPs do). Build only if a shop rejects RGB.

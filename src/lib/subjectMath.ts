@@ -34,3 +34,14 @@ export function maskToGrid(y: Float32Array): number[] {
     }
   return grid;
 }
+
+/** The full mask as bytes (SIZE × SIZE, 0–255, min–max normalised), for the cut-out (background removal). */
+export function maskToBytes(y: Float32Array): Uint8Array {
+  let mn = Infinity;
+  let mx = -Infinity;
+  for (const v of y) (mn = Math.min(mn, v)), (mx = Math.max(mx, v));
+  const span = Math.max(1e-6, mx - mn);
+  const out = new Uint8Array(SIZE * SIZE);
+  for (let i = 0; i < out.length; i++) out[i] = Math.round(((y[i] - mn) / span) * 255);
+  return out;
+}

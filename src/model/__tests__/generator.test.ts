@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { autoVariations, buildFlyer, planRecipes, showForDensity, type BuildEnv } from '../generator';
 import { contrast, luminance } from '../color';
 import { TEMPLATES } from '../templates';
-import type { FlyerDoc, Recipe, Style, TextElement } from '../types';
+import type { Asset, FlyerDoc, Recipe, Style, TextElement } from '../types';
+import { makeAsset } from '../doc';
+import { cleanCutout } from '../templates/extra';
 import { act, fixture, fullInfo, measure, pairs } from './helpers';
 
 const env = (locale = 'en-US'): BuildEnv => ({ presetId: 'ig-3x4', fontPairs: pairs, measure, locale });
@@ -56,7 +58,7 @@ describe('planRecipes', () => {
 
   it('spreads across every template and every photo', () => {
     const { assets, info } = fixture({}, 4);
-    const r = planRecipes({ show: info, assets, fontPairs: pairs, count: 24, seed: 7, existing: [] });
+    const r = planRecipes({ show: info, assets, fontPairs: pairs, count: 48, seed: 7, existing: [] });
     const fitting = TEMPLATES.filter((t) => !t.applies || t.applies(info)).map((t) => t.id);
     expect(fitting).not.toContain('night'); // no event name
     expect(new Set(r.map((x) => x.templateId))).toEqual(new Set(fitting));
@@ -640,5 +642,39 @@ describe('more layouts (grid, collage, promo badge, tour admat, logo centerpiece
   it('"for fans of" prints on the night layout and the new ones', () => {
     const show = { ...info, eventName: 'Fest' };
     for (const id of ['night', 'grid', 'promo']) expect(textOf(build(id, show), 'fansOf'), id).toBe('FOR FANS OF TURNSTILE · FUGAZI');
+  });
+});
+
+describe('cut-out layout (background removed, the band in front of its name)', () => {
+  const { assets, info, photos } = fixture({ ...fullInfo() }, 2);
+  // Band in the lower two thirds of the photo, clear background above.
+  const grid = Array.from({ length: 24 * 32 }, (_, i) => (Math.floor(i / 24) >= 11 && i % 24 >= 4 && i % 24 < 20 ? 0.95 : 0.02));
+  const mask = makeAsset({ name: 'm', width: 320, height: 320, mime: 'image/png', cutoutOf: photos[0].id });
+  const withMask = (g: number[]) => ({ ...assets, [mask.id]: mask, [photos[0].id]: { ...photos[0], cutoutId: mask.id, analysis: { ...photos[0].analysis!, subject: g } } });
+  const build = (a: Record<string, Asset>) => buildFlyer({ templateId: 'cutout', photoId: photos[0].id, seed: 2, style: style() }, info, a, env());
+
+  it('name first, then the photo with its mask: the band stands in front of the letters', () => {
+    const d = build(withMask(grid));
+    const head = d.elements.findIndex((e) => e.bind === 'headliner');
+    const photo = d.elements.findIndex((e) => e.bind === 'mainPhoto');
+    expect(head).toBeLessThan(photo);
+    const p = d.elements[photo];
+    expect(p.type === 'image' && p.cutout?.maskId).toBe(mask.id);
+  });
+
+  it('no clean cut (band touching the top edge, or a blurry mask): the plain photo below the name', () => {
+    const touching = grid.map((v, i) => (i % 24 >= 8 && i % 24 < 14 ? 0.95 : v));
+    const blurry = grid.map((v) => (v > 0.5 ? 0.5 : v));
+    for (const g of [touching, blurry]) {
+      const d = build(withMask(g));
+      const p = d.elements.find((e) => e.bind === 'mainPhoto');
+      expect(p?.type === 'image' && p.cutout).toBeFalsy();
+    }
+    expect(cleanCutout({ ...photos[0], analysis: { ...photos[0].analysis!, subject: grid } }, { x: 0, y: 0, w: 1, h: 1 })).toBe(true);
+  });
+
+  it('without a mask it is a plain photo layout', () => {
+    const p = build(assets).elements.find((e) => e.bind === 'mainPhoto');
+    expect(p?.type === 'image' && p.cutout).toBeFalsy();
   });
 });

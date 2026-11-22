@@ -117,16 +117,24 @@ export interface FaceOverlap {
 }
 
 /** Which blocks cover a face, and how much (sorted, worst first). */
+/** Faces with the index of their photo in the stacking order (text below a photo can't cover its faces). */
+function facesByLayer(doc: FlyerDoc): { rect: Rect; layer: number }[] {
+  const { width: W, height: H } = doc.artboard;
+  return doc.elements.flatMap((e, layer) => (e.type === 'image' && e.visible ? facesOfPhoto(e, doc.assets[e.assetId], W, H).map((rect) => ({ rect, layer })) : []));
+}
+
 export function faceOverlaps(doc: FlyerDoc, measure: Measure): FaceOverlap[] {
-  const faces = facesOnFlyer(doc);
+  const faces = facesByLayer(doc);
   if (!faces.length) return [];
   const out: FaceOverlap[] = [];
   for (const { el, rect } of blockBoxes(doc, measure)) {
+    const layer = doc.elements.indexOf(el);
     let covered = 0;
     let total = 0;
     for (const f of faces) {
-      covered += intersection(rect, f);
-      total += area(f);
+      if (layer < f.layer) continue; // drawn under the photo (text behind a cut-out band)
+      covered += intersection(rect, f.rect);
+      total += area(f.rect);
     }
     if (covered > 0) out.push({ elementId: el.id, share: covered / total });
   }
@@ -135,10 +143,13 @@ export function faceOverlaps(doc: FlyerDoc, measure: Measure): FaceOverlap[] {
 
 /** Total covered face area (px²), for comparing candidate layouts. */
 export function coveredFaceArea(doc: FlyerDoc, measure: Measure): number {
-  const faces = facesOnFlyer(doc);
+  const faces = facesByLayer(doc);
   if (!faces.length) return 0;
   let s = 0;
-  for (const { rect } of blockBoxes(doc, measure)) for (const f of faces) s += intersection(rect, f);
+  for (const { el, rect } of blockBoxes(doc, measure)) {
+    const layer = doc.elements.indexOf(el);
+    for (const f of faces) if (layer > f.layer) s += intersection(rect, f.rect);
+  }
   return s;
 }
 

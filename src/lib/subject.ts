@@ -16,8 +16,11 @@ interface Slot {
 }
 
 let pool: Promise<{ slots: Slot[]; ep: SubjectBackend }> | null = null;
-const queue: { id: number; bitmap: ImageBitmap; done: (g: number[] | undefined) => void }[] = [];
-const waiting = new Map<number, (g: number[] | undefined) => void>();
+type Done = (g: number[] | undefined, mask?: Uint8Array) => void;
+const queue: { id: number; bitmap: ImageBitmap; done: Done }[] = [];
+const waiting = new Map<number, Done>();
+/** Full 320 × 320 masks (0–255) of this session, for cut-outs; kept until the asset gets its mask asset. */
+const masks = new Map<string, Uint8Array>();
 let nextId = 1;
 const cache = new Map<string, Promise<number[] | undefined>>();
 /** Timing of the last masks (ms each) and which backend ran them, for the e2e log. */
@@ -55,7 +58,7 @@ function getPool() {
         if (e.data?.type !== 'result') return;
         s.busy = false;
         subjectStats.ms.push(e.data.ms);
-        waiting.get(e.data.id)?.(e.data.grid);
+        waiting.get(e.data.id)?.(e.data.grid, e.data.mask);
         waiting.delete(e.data.id);
         pump();
       });
@@ -91,13 +94,26 @@ export function subjectFor(assetId: string): Promise<number[] | undefined> {
     .then(
       (bitmap) =>
         new Promise<number[] | undefined>((done) => {
-          queue.push({ id: nextId++, bitmap, done });
+          queue.push({
+            id: nextId++,
+            bitmap,
+            done: (g, mask) => {
+              if (mask) masks.set(assetId, mask);
+              done(g);
+            },
+          });
           pump();
         }),
     )
     .catch(() => undefined);
   cache.set(assetId, p);
   return p;
+}
+
+/** The full mask (SIZE × SIZE bytes) of a photo, when it was computed in this session. */
+export async function maskFor(assetId: string): Promise<Uint8Array | undefined> {
+  await subjectFor(assetId);
+  return masks.get(assetId);
 }
 
 /** Starts masks for photos in the background (Show details, as soon as they are added). */

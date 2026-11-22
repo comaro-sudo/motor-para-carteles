@@ -14,6 +14,7 @@
  * batch already puts every photo in every layout.
  */
 import { coveredFaceArea } from '../faceLayout';
+import { SUBJECT_H, SUBJECT_W, subjectIn } from '../subject';
 import { tapeFor } from '../tape';
 import { cityText, fansOfText, formatShowDate, headlineOf, supportActs, ticketsText, timeText, tourLines, venueName } from '../showLayout';
 import type { Asset, FlyerElement, ImageElement } from '../types';
@@ -344,6 +345,102 @@ export const centerpieceTemplate: Template = {
     } else {
       const head = headline(ctx, w, f.sy + stripH + f.gap * 2, space * 0.6);
       if (head.el) els.push(head.el);
+    }
+    return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
+  },
+};
+
+// --- Cut-out: the band in front of its own name ---------------------------------------------------------
+
+/** Share (0–1) of a flyer box covered by the band, from the photo's subject grid through the element's crop. */
+function bandShareIn(photoEl: ImageElement, photo: Asset, box: { x: number; y: number; w: number; h: number }, W: number, H: number): number {
+  const fx = photoEl.x * W;
+  const fy = photoEl.y * H;
+  const fw = photoEl.w * W;
+  const fh = fw * photoEl.aspect;
+  const x0 = Math.max(box.x, fx);
+  const y0 = Math.max(box.y, fy);
+  const x1 = Math.min(box.x + box.w, fx + fw);
+  const y1 = Math.min(box.y + box.h, fy + fh);
+  if (x1 <= x0 || y1 <= y0) return 0;
+  const c = photoEl.crop ?? { x: 0, y: 0, w: 1, h: 1 };
+  const r = { x: c.x + ((x0 - fx) / fw) * c.w, y: c.y + ((y0 - fy) / fh) * c.h, w: ((x1 - x0) / fw) * c.w, h: ((y1 - y0) / fh) * c.h };
+  const inside = subjectIn(photo.analysis?.subject, r) ?? 0;
+  return (inside * (x1 - x0) * (y1 - y0)) / (box.w * box.h);
+}
+
+/**
+ * Whether a cut-out of this crop looks clean: the band doesn't touch the top edge (a straight cut
+ * through a head or a guitar looks broken once the background is gone) and the mask is confident
+ * (mostly clearly band or clearly background, not a blurry in-between).
+ */
+export function cleanCutout(photo: Asset, crop: { x: number; y: number; w: number; h: number }): boolean {
+  const grid = photo.analysis?.subject;
+  if (!grid || grid.length !== SUBJECT_W * SUBJECT_H) return false;
+  // Along the top edge, cell by cell: one head cut flat is enough to look broken. The 24 × 32 grid
+  // smears a head just below the edge upwards a little, so the bar is 0.55, not 0.
+  const row = Math.min(SUBJECT_H - 1, Math.max(0, Math.floor((crop.y + crop.h * 0.02) * SUBJECT_H)));
+  const c0 = Math.max(0, Math.floor(crop.x * SUBJECT_W));
+  const c1 = Math.min(SUBJECT_W, Math.ceil((crop.x + crop.w) * SUBJECT_W));
+  for (let c = c0; c < c1; c++) if (grid[row * SUBJECT_W + c] > 0.55) return false;
+  let some = 0;
+  let sure = 0;
+  for (const v of grid) {
+    if (v > 0.25) some++;
+    if (v > 0.75) sure++;
+  }
+  return some > 0 && sure / some >= 0.5;
+}
+
+export const cutoutTemplate: Template = {
+  id: 'cutout',
+  name: 'Cut-out',
+  description: 'Background removed: the band stands in front of its huge name; details below.',
+  fontKinds: ['condensed', 'heavy'],
+  placements: ['inset'],
+  photoAspect: 0.9,
+  preference: 1,
+  treatments: { color: 4, bw: 4, duotone: 3 },
+  inFirstBatch: false,
+  build(ctx) {
+    const w = writer(ctx);
+    const { f } = w;
+    const logos = logoStrip(ctx, f.sy + f.sh);
+    const block = details(ctx, w, logos.top);
+    const photoBottom = block.top - f.gap;
+    const mask = ctx.photo?.cutoutId && ctx.assets[ctx.photo.cutoutId] ? ctx.photo.cutoutId : undefined;
+    // The name (or logo): as big as the width allows (up to a quarter of the height), at the top.
+    const name = headline(ctx, w, f.sy, f.sh * 0.25, 1);
+    if (name.el?.type === 'text' && ctx.style.accent !== ctx.style.bg) name.el.fill = ctx.style.accent;
+    const nameH = name.h;
+    const text = !!name.el;
+    // With a cut-out the photo starts high, so heads rise in front of the lower part of the letters;
+    // without one it starts below the name (no overlap, never over a face).
+    // Faces a little lower in the frame (0.55) give heads room when the usual crop cuts one.
+    const tries = mask ? [0.45, 0.6, 0.75, 0.9, 1.05].flatMap((k) => [0.4, 0.55].map((faceY) => ({ k, faceY }))) : [{ k: 1.05, faceY: 0.4 }];
+    let chosen: { photo: ImageElement | null; top: number } = { photo: null, top: f.sy };
+    for (const { k, faceY } of tries) {
+      const top = f.sy + nameH * k;
+      const p = photoBox(ctx, { x: f.sx, y: top, w: f.sw, h: Math.max(f.sh * 0.2, photoBottom - top) }, 'mainPhoto', { faceY });
+      chosen = { photo: p, top };
+      // Readable (the band hides at most a third of the name) and a clean cut along the top.
+      if (!p || !ctx.photo || !text || p.assetId !== ctx.photo.id) break;
+      const share = bandShareIn(p, ctx.photo, { x: f.sx, y: f.sy, w: f.sw, h: nameH }, f.W, f.H);
+      if (share <= 0.33 && cleanCutout(ctx.photo, p.crop ?? { x: 0, y: 0, w: 1, h: 1 })) break;
+    }
+    const els: FlyerElement[] = [];
+    // Name first (underneath), then the photo: the band is drawn over the letters.
+    if (name.el) els.push(name.el);
+    const p = chosen.photo;
+    if (p) {
+      const clean = !!mask && p.assetId === ctx.photo?.id && cleanCutout(ctx.photo, p.crop ?? { x: 0, y: 0, w: 1, h: 1 });
+      if (clean) els.push({ ...p, cutout: { maskId: mask! } });
+      else {
+        // No clean cut-out: the plain photo below the name.
+        const top = f.sy + nameH + f.gap;
+        const plain = photoBox(ctx, { x: f.sx, y: top, w: f.sw, h: Math.max(f.sh * 0.2, photoBottom - top) });
+        if (plain) els.push(plain);
+      }
     }
     return { background: ctx.style.bg, elements: [...els, ...block.elements.reverse(), ...logos.elements] };
   },

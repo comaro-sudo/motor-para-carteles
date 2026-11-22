@@ -15,12 +15,12 @@ export async function prepare(doc: FlyerDoc): Promise<Map<string, HTMLImageEleme
   await document.fonts.ready;
   const imgs = new Map<string, HTMLImageElement>();
   await Promise.all(
-    doc.elements.map(async (e) => {
-      if (e.type !== 'image' || imgs.has(e.assetId)) return;
+    doc.elements.flatMap((e) => (e.type === 'image' ? [e.assetId, ...(e.cutout ? [e.cutout.maskId] : [])] : [])).map(async (id) => {
+      if (imgs.has(id)) return;
       try {
-        imgs.set(e.assetId, await getImage(e.assetId));
+        imgs.set(id, await getImage(id));
       } catch {
-        /* missing pixels: drawn as empty */
+        /* missing pixels: drawn as empty (a missing cut-out mask: the whole photo) */
       }
     }),
   );
@@ -44,7 +44,7 @@ export async function renderCanvas(doc: FlyerDoc, scale = 1): Promise<HTMLCanvas
         layer.add(el.arc ? new Konva.TextPath(textPathAttrs(el, ab)) : new Konva.Text(textAttrs(el, ab)));
       } else {
         const img = imgs.get(el.assetId) ?? null;
-        const node = new Konva.Image(imageAttrs(el, ab, img));
+        const node = new Konva.Image(imageAttrs(el, ab, img, el.cutout ? imgs.get(el.cutout.maskId) : null));
         layer.add(node);
         if (img && isFiltered(el)) node.cache({ pixelRatio: Math.min(1, scale * 1.5) || 1, offset: outlinePad(el, ab) });
         const tape = tapeAttrs(el, ab);

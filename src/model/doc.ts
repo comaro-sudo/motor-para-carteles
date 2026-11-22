@@ -105,7 +105,14 @@ export function makeImage(asset: Asset, partial: Partial<ImageElement> = {}): Im
 export function usedAssetIds(show: ShowInfo, docs: { elements: FlyerDoc['elements'] }[], assets?: Record<string, Asset>): Set<string> {
   const used = new Set<string>([...show.photoIds, ...show.logoIds]);
   if (show.bandLogoId) used.add(show.bandLogoId);
-  for (const d of docs) for (const el of d.elements) if (el.type === 'image') used.add(el.assetId);
+  for (const d of docs)
+    for (const el of d.elements)
+      if (el.type === 'image') {
+        used.add(el.assetId);
+        if (el.cutout) used.add(el.cutout.maskId);
+      }
+  // Cut-out masks of the show's photos stay, so the cut-out layout works after reopening.
+  if (assets) for (const id of show.photoIds) if (assets[id]?.cutoutId && assets[assets[id].cutoutId!]) used.add(assets[id].cutoutId!);
   // Originals of cleaned copies stay in the project, so Revert works after reopening.
   if (assets) for (const id of [...used]) for (let a = assets[id]; a?.derivedFrom && !used.has(a.derivedFrom); a = assets[a.derivedFrom]) used.add(a.derivedFrom);
   return used;

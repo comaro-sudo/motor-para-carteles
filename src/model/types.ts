@@ -120,6 +120,8 @@ export interface ImageElement extends BaseElement {
   finish?: { kind: Exclude<Finish, 'clean'>; seed: number };
   /** Thin outline around a tinted logo's shape (user 2026-11-21: white logo over light photos). Width: fraction of the element's width. */
   outline?: { color: string; width: number; opacity: number };
+  /** Background removed: the photo's cut-out mask (asset id) becomes its alpha. */
+  cutout?: { maskId: string };
   /** Masking-tape strips over these corners (model/tape.ts); seeded torn ends and angles. */
   tape?: { corners: TapeCorner[]; seed: number };
 }
@@ -198,6 +200,10 @@ export interface Asset {
   mirrorId?: string;
   /** Set on a `_mirrors` asset: the photo it was made from (it can be rebuilt from it). */
   mirrorOf?: string;
+  /** Id of this photo's cut-out mask (320 × 320 grey PNG from u2netp: white = band). */
+  cutoutId?: string;
+  /** Set on a cut-out mask asset: the photo it belongs to. */
+  cutoutOf?: string;
   /** A cleaned copy (image-cleanup-plan.md): the original asset's id, kept for Revert. */
   derivedFrom?: string;
   /** What the clean-up did (shown on the badge). */

@@ -7,7 +7,7 @@
  * Messages out: { type: 'ready', ep: 'webgpu' | 'wasm' | 'none' } · { type: 'result', id, grid?, ms }
  */
 import type { InferenceSession } from 'onnxruntime-web/webgpu';
-import { maskToGrid, preprocess, SIZE } from './subjectMath';
+import { maskToBytes, maskToGrid, preprocess, SIZE } from './subjectMath';
 
 let session: InferenceSession | null = null;
 let ort: typeof import('onnxruntime-web/webgpu') | null = null;
@@ -35,7 +35,7 @@ async function init(gpu: boolean): Promise<'webgpu' | 'wasm' | 'none'> {
   }
 }
 
-async function run(bitmap: ImageBitmap): Promise<number[] | undefined> {
+async function run(bitmap: ImageBitmap): Promise<{ grid: number[]; mask: Uint8Array } | undefined> {
   if (!session || !ort) return undefined;
   const c = new OffscreenCanvas(SIZE, SIZE);
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
@@ -44,7 +44,8 @@ async function run(bitmap: ImageBitmap): Promise<number[] | undefined> {
   bitmap.close();
   const x = preprocess(ctx.getImageData(0, 0, SIZE, SIZE).data);
   const out = await session.run({ [session.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, SIZE, SIZE]) });
-  return maskToGrid(out[session.outputNames[0]].data as Float32Array);
+  const y = out[session.outputNames[0]].data as Float32Array;
+  return { grid: maskToGrid(y), mask: maskToBytes(y) };
 }
 
 self.onmessage = async (e: MessageEvent) => {
@@ -54,12 +55,12 @@ self.onmessage = async (e: MessageEvent) => {
     (self as unknown as Worker).postMessage({ type: 'ready', ep });
   } else if (m.type === 'run') {
     const t = performance.now();
-    let grid: number[] | undefined;
+    let r: { grid: number[]; mask: Uint8Array } | undefined;
     try {
-      grid = await run(m.bitmap);
+      r = await run(m.bitmap);
     } catch (err) {
       console.warn('subject detection failed', err);
     }
-    (self as unknown as Worker).postMessage({ type: 'result', id: m.id, grid, ms: performance.now() - t });
+    (self as unknown as Worker).postMessage({ type: 'result', id: m.id, grid: r?.grid, mask: r?.mask, ms: performance.now() - t }, r ? [r.mask.buffer] : []);
   }
 };
