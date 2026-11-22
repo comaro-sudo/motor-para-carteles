@@ -13,7 +13,8 @@ import { artboardFromPreset } from './presets';
 import type { Measure } from './showLayout';
 import { pickOne, pickWeighted, rngFrom, type Template } from './templates/common';
 import { getTemplate, TEMPLATES } from './templates';
-import type { Asset, FlyerDoc, Recipe, ShowInfo, Style } from './types';
+import { bandInEventName } from './eventInfo';
+import type { Asset, BatchOptions, FlyerDoc, Recipe, ShowInfo, Style } from './types';
 
 /** Used when a photo has no saturated colours (e.g. black-and-white photos). */
 const FALLBACK_COLORS = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#e9c46a', '#8338ec', '#ff006e', '#3a86ff', '#90be6d'];
@@ -272,6 +273,29 @@ export function monoStyle(style: Style): Style {
   let accent = gray(style.accent);
   if (contrast(accent, bg) < 3) accent = bg === '#ffffff' ? '#555555' : '#a6a6a6';
   return { ...style, bg, fg, accent };
+}
+
+export const DEFAULT_BATCH: BatchOptions = { twins: true, dark: true, noBand: true };
+export const batchOptions = (show: ShowInfo): BatchOptions => ({ ...DEFAULT_BATCH, ...show.batch });
+
+/**
+ * The first batch: every photo in every fitting layout, plus the versions the show's batch options
+ * ask for (without band name when the event name has it, colour/B&W twins, dark twins).
+ */
+export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPairs: FontPair[], seed: number): Recipe[] {
+  const o = batchOptions(show);
+  return planRecipes({
+    show,
+    assets,
+    fontPairs,
+    count: 0,
+    seed,
+    existing: [],
+    mode: 'every',
+    alsoWithoutBandName: o.noBand && bandInEventName(show),
+    alsoBlackAndWhite: o.twins,
+    alsoDarkTwin: o.dark,
+  });
 }
 
 /** Layouts on a plain background that get a dark-palette twin when their background is light. */

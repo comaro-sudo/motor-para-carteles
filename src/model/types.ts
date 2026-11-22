@@ -178,6 +178,16 @@ export interface Act {
 }
 
 /** Everything the Show details dialog asks for. Required: ≥1 photo, date, venue, and main band or event name. */
+/** First-batch versions (user rules 2026-11-17/19/21: all on by default; batch-plan.md part A). */
+export interface BatchOptions {
+  /** Colour ↔ B&W twin of every flyer. */
+  twins: boolean;
+  /** Dark-palette twin of light house/editorial colour flyers. */
+  dark: boolean;
+  /** Every flyer also without the band name (only when the event name contains it). */
+  noBand: boolean;
+}
+
 export interface ShowInfo {
   // Event
   eventName: string;
@@ -205,6 +215,8 @@ export interface ShowInfo {
   // Images (asset ids)
   photoIds: string[]; // pool of main-band photos; the generator picks from these
   logoIds: string[];
+  /** Which extra versions the first batch makes (show dialog "Versions"; all on when missing). */
+  batch?: BatchOptions;
 }
 
 export interface Insets {

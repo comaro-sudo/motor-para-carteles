@@ -19,6 +19,18 @@ export default async function () {
   check('band logo set from logo.png', !!(await page.$('.band-logo img')));
   check('logo.png found → no "looks like a logo" question', !(await page.$('[data-testid=logo-guess]')));
 
+  // Versions switches (batch-plan.md part A): live count; all on by default.
+  const count = () => page.$eval('[data-testid=batch-count]', (e) => Number(e.textContent.replace(/[^0-9]/g, '')));
+  const all = await count();
+  const boxes = await page.$$eval('[data-version]', (b) => b.map((x) => [x.dataset.version, x.checked]));
+  await page.click('[data-version=noBand]');
+  const noBandOff = await count();
+  await page.click('[data-version=twins]');
+  const twinsOff = await count();
+  await page.click('[data-version=noBand]');
+  await page.click('[data-version=twins]');
+  check('versions: all on by default; live count; without-band-name halves it', boxes.length === 3 && boxes.every(([, c]) => c) && noBandOff * 2 === all && twinsOff < noBandOff && (await count()) === all, JSON.stringify({ all, noBandOff, twinsOff, boxes }));
+
   await page.click('.show-dialog button[type=submit]');
   await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
   const r = await ev(() => {

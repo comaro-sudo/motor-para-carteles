@@ -2,15 +2,23 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actions } from '../lib/actions';
 import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
 import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
-import { isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
+import { bandInEventName, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
+import { DEFAULT_BATCH, firstBatch } from '../model/generator';
+import { resolveFontPairs } from '../model/fontPairs';
+import { emptyShow } from '../model/doc';
+
 import { looksLikeLogo } from '../model/photoMetrics';
-import type { Act, Asset, ShowInfo } from '../model/types';
+import type { Act, Asset, BatchOptions, ShowInfo } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId'>;
+/** Font pairs for counting only (fonts never change how many flyers a batch has). */
+const countPairs = resolveFontPairs([]);
+
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch'>;
 
 interface Form extends TextFields {
+  batch: BatchOptions;
   support: Act[];
   photos: Asset[];
   logos: Asset[];
@@ -147,10 +155,11 @@ export function ShowDialog() {
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, bandLogoId, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, batch, ...textFields } = show;
     setForm({
       ...textFields,
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
+      batch: { ...DEFAULT_BATCH, ...batch },
       support: support.length ? support : [{ name: '', origin: '' }],
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
@@ -230,6 +239,24 @@ export function ShowDialog() {
       setFolderBusy(false);
     }
   };
+  // Live size of the first batch (same planning as the generator; fonts don't change the count).
+  const canHideBand = bandInEventName(form);
+  const batchCount = form.photos.length
+    ? firstBatch(
+        {
+          ...emptyShow(),
+          ...form,
+          support: form.support.filter((a) => a.name.trim()),
+          photoIds: form.photos.map((p) => p.id),
+          logoIds: [],
+          bandLogoId: form.bandLogo?.id ?? null,
+          batch: form.batch,
+        },
+        Object.fromEntries([...form.photos, ...(form.bandLogo ? [form.bandLogo] : [])].map((a) => [a.id, a])),
+        countPairs,
+        1,
+      ).length
+    : null;
   const errors: Record<Required, boolean> = {
     photos: form.photos.length === 0,
     date: !form.date,
@@ -259,7 +286,7 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, v.trim()])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
@@ -267,6 +294,7 @@ export function ShowDialog() {
       photoIds: photos.map((p) => p.id),
       logoIds: logos.map((p) => p.id),
       bandLogoId: bandLogo?.id ?? null,
+      batch,
     };
     close();
     await actions.applyShow(show, [...photos, ...logos, ...(bandLogo ? [bandLogo] : [])], mode);
@@ -445,6 +473,32 @@ export function ShowDialog() {
               <Thumbs items={form.logos} contain onRemove={(i) => set({ logos: form.logos.filter((_, j) => j !== i) })} />
               <DropZone label="+ Add" testId="logos-input" onFiles={(as) => set({ logos: [...form.logos, ...as] })} />
             </div>
+          </div>
+        </fieldset>
+
+        <fieldset className="versions" data-testid="versions">
+          <legend>Versions</legend>
+          <div className="field">
+            <span className="field-label">
+              Every photo goes into every layout that fits. Each one can also come in these versions
+              {mode === 'edit' ? ' (used when the flyers are generated again)' : ''}:
+            </span>
+            <div className="version-row">
+              <label>
+                <input type="checkbox" checked={form.batch.twins} onChange={(e) => set({ batch: { ...form.batch, twins: e.target.checked } })} data-version="twins" /> Colour + B&amp;W twin
+              </label>
+              <label title="Light house and editorial flyers also with a dark background">
+                <input type="checkbox" checked={form.batch.dark} onChange={(e) => set({ batch: { ...form.batch, dark: e.target.checked } })} data-version="dark" /> Dark version (house, editorial)
+              </label>
+              {canHideBand && (
+                <label title="The event name already has the band's name">
+                  <input type="checkbox" checked={form.batch.noBand} onChange={(e) => set({ batch: { ...form.batch, noBand: e.target.checked } })} data-version="noBand" /> Also without the band name
+                </label>
+              )}
+            </div>
+            <span className="hint" data-testid="batch-count">
+              {batchCount === null ? 'Add photos to see how many flyers.' : `≈ ${batchCount} flyers`}
+            </span>
           </div>
         </fieldset>
 

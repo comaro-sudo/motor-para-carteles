@@ -5,7 +5,7 @@
 
 **Suggested order** (all planned 2026-11-21; none built yet)
 1. ~~Subtle black outline on white logos over light photos~~: done 2026-11-21 (done.md).
-2. **Batch size control**: version switches in the show dialog (BRAILLE is 588 flyers). Plan: `batch-plan.md` part A.
+2. ~~Batch size control~~: done 2026-11-21 (version switches in the show dialog).
 3. **Faster batches**: 34 s to build and render 588 flyers; import is only 3.4 s. Plan: `batch-plan.md` part B.
 4. **"Don't use this photo" / "Remove photo"** on gallery cards (the cluttered drummer shot). Plan: `photo-pool-plan.md` part A.
 5. **Low-resolution warning** for photos too small for print (Punkis, 720 px). Plan: `photo-pool-plan.md` part B.
@@ -20,7 +20,6 @@
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
 
 **2a. Generator core** ✅ done (see done.md). Follow-ups:
-- [ ] Batch size control: the colour/B&W twins double the batch, the dark twins add ~18% (BRAILLE 480 → 588). Options: twins only for photos that suit both looks, or a "colour + B&W twins" toggle in the show dialog (default on; user rules 2026-11-17 and 2026-11-19)
 - [ ] Consider Neon in random batches (changes existing seeds' results; announce first)
 - [ ] Gallery: format picker (generate for Story / Square / Print as well as 3:4), select several cards for export
 - [ ] Gallery: drag a card's photo onto another template; "lock" a style axis

@@ -6,7 +6,7 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { autoVariations, avoidCoveredFaces, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { autoVariations, avoidCoveredFaces, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf } from '../model/showLayout';
 import type { Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
@@ -180,10 +180,12 @@ export const actions = {
         // First batch: every photo in every layout that fits the show.
         // When the event name already has the band's name ("BRAILLE y amigos"), also make every flyer without the band name.
         // Every flyer also comes in the other look: B&W ones in colour, the others in B&W.
-        const withoutBand = bandInEventName(show);
-        const recipes = planRecipes({ show, assets: useProject.getState().assets, fontPairs: env.fontPairs, count: BATCH_SIZE, seed: newSeed(), existing: [], mode: 'every', alsoWithoutBandName: withoutBand, alsoBlackAndWhite: true, alsoDarkTwin: true });
+        // Which versions: the show dialog's "Versions" switches (all on by default).
+        const o = batchOptions(show);
+        const withoutBand = o.noBand && bandInEventName(show);
+        const recipes = firstBatch(show, useProject.getState().assets, env.fontPairs, newSeed());
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
-        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''} × colour/B&W + dark versions`;
+        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''}${o.twins ? ' × colour/B&W' : ''}${o.dark ? ' + dark versions' : ''}`;
         busy(`Rendering ${recipes.length} flyers (${how})…`);
         await addGenerated(recipes);
         notify(`Generated ${recipes.length} flyers: ${how}`);

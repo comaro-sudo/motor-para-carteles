@@ -419,3 +419,19 @@ describe('white logo over a light photo: subtle black outline (user 2026-11-21)'
     }
   });
 });
+
+describe('first batch versions (show dialog switches)', () => {
+  it('twins double, dark adds, no-band doubles; all on by default', async () => {
+    const { firstBatch } = await import('../generator');
+    const { assets, info } = fixture({ ...fullInfo(), eventName: 'Night Static y amigos' });
+    const n = (batch?: { twins: boolean; dark: boolean; noBand: boolean }) => firstBatch({ ...info, batch }, assets, pairs, 1);
+    const all = n();
+    const bare = n({ twins: false, dark: false, noBand: false });
+    expect(n({ twins: true, dark: false, noBand: false })).toHaveLength(bare.length * 2);
+    expect(n({ twins: false, dark: false, noBand: true })).toHaveLength(bare.length * 2);
+    const dark = n({ twins: false, dark: true, noBand: false });
+    expect(dark.filter((r) => r.style.darkTwin).length).toBe(dark.length - bare.length);
+    expect(all.length).toBe(n({ twins: true, dark: true, noBand: true }).length);
+    expect(all.some((r) => r.style.darkTwin) && all.some((r) => r.style.hideBandName) && all.some((r) => r.style.treatment === 'bw')).toBe(true);
+  });
+});
