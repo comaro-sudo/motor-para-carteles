@@ -10,7 +10,6 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 **Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
 
 **Remaining, suggested order**
-1. Rebuild the installers (`npm run release`): the ones in `release/` predate everything above.
 - Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
 - On hold, planned in `on-hold-plan.md` (2026-11-22): faster face detection (**close to triggered**: faces took 5.1–9.3 s of a 6–13.5 s BRAILLE import on 2026-11-22, likely contention with the mask workers; step 0 checks that), second face model (YuNet), CMYK PDF (LittleCMS, PDF/X-1a, the shop's profile), plastic-wrap overlay (samples first).
 
