@@ -250,3 +250,5 @@
 - [x] Grit review: user didn't like dither or halftone (colour and B&W) → not batch defaults (`grit-effects-plan.md`).
 - [x] **Halftone and dither removed** (user: didn't like them, colour or B&W; "remove"): menu, filter, code and tests; old saved values draw clean.
 - [x] **Grain version of every poster** in the first batch (user chose option C): each look (colour, B&W twins), "Grain version of posters" switch in Show details → Versions (on by default). Unit test + every e2e count; grain keeps the photo's brightness (e2e: mean difference < 4 of 255).
+- [x] **Unsaved changes on close**: the desktop window asks before closing with unsaved changes (Tauri `onCloseRequested`; `core:window:allow-destroy`/`allow-close`), the browser build uses `beforeunload`. Desktop e2e: No keeps the window, Yes closes the app.
+- [x] **Bug fix: confirmations on the desktop** — the dialog plugin makes `window.confirm` return a Promise (always "yes"), so "Remove photo and its flyers" and "Discard unsaved changes?" never asked. New `ask()` awaits the answer.

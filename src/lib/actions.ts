@@ -159,7 +159,16 @@ function syncEditor() {
   useDoc.setState({ dirty: false, past: [], future: [] });
 }
 
-const confirmDiscard = () => !useProject.getState().dirty && !useDoc.getState().dirty || window.confirm('Discard unsaved changes?');
+/**
+ * Asks yes/no. In the desktop app the dialog plugin makes `window.confirm` asynchronous (it returns a
+ * Promise, which is always "truthy"), so the answer must be awaited (found 2026-11-22: the close guard,
+ * "Remove photo" and "Discard unsaved changes?" never actually asked on the desktop).
+ */
+export async function ask(message: string): Promise<boolean> {
+  return !!(await Promise.resolve(window.confirm(message) as boolean | Promise<boolean>));
+}
+
+const confirmDiscard = async () => (!useProject.getState().dirty && !useDoc.getState().dirty) || (await ask('Discard unsaved changes?'));
 
 // --- Show details ------------------------------------------------------------------------------
 
@@ -336,13 +345,13 @@ export const actions = {
   },
 
   /** Removes a photo from the pool and rejects its untouched flyers; starred or edited ones stay. */
-  removePhoto: (photoId: string) => {
+  removePhoto: async (photoId: string) => {
     const { show, variants, assets } = useProject.getState();
     const mine = variants.filter((v) => v.recipe?.photoId === photoId);
     const kept = mine.filter((v) => v.starred || v.edited);
     const name = assets[photoId]?.name ?? 'this photo';
     const msg = `Remove “${name}” from the photos and reject its ${mine.length - kept.length} flyer(s)?` + (kept.length ? ` ${kept.length} starred or edited flyer(s) stay.` : '');
-    if (!window.confirm(msg)) return;
+    if (!(await ask(msg))) return;
     useProject.setState({
       show: { ...show, photoIds: show.photoIds.filter((id) => id !== photoId), unusedPhotoIds: (show.unusedPhotoIds ?? []).filter((id) => id !== photoId) },
       variants: variants.map((v) => (v.recipe?.photoId === photoId && !v.starred && !v.edited ? { ...v, rejected: true } : v)),
@@ -409,7 +418,7 @@ export const actions = {
 
   newFile: () =>
     run('New', async () => {
-      if (!confirmDiscard()) return;
+      if (!(await confirmDiscard())) return;
       await backend.newProject();
       clearAssets();
       useProject.setState(initialProject());
@@ -422,7 +431,7 @@ export const actions = {
 
   open: () =>
     run('Open', async () => {
-      if (!confirmDiscard()) return;
+      if (!(await confirmDiscard())) return;
       const res = await backend.openProject();
       if (!res) return;
       await openFromJson(res.name, res.json);

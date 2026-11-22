@@ -6,8 +6,8 @@
 **Done 2026-11-21/22** (details in done.md): logo outline, batch switches, faster batches, photo pool controls, low-res warning, ARM64 installer + bundle ID, image clean-up M1, grain finish (halftone/dither removed), subject masks on by default. Skipped by decision: clean-VM tests, code signing.
 
 **Suggested order** (proposed 2026-11-22; not planned in detail yet)
-1. **Formats**: generate for Instagram Story (9:16), Square (1:1) and Print (A5/A4) as well as 3:4; select several cards and export them together (§2a). The presets exist; the generator and gallery only use 3:4.
-2. **Don't lose work**: warn about unsaved changes when the window is closed (§Phase 1). Small.
+1. ~~Formats (Story/Square/Print, multi-export)~~: declined (user, 2026-11-22). Instead: an optional Instagram Reels format, off by default (plan: `reels-format-plan.md`).
+2. ~~Don't lose work~~: done 2026-11-22.
 3. **Show info**: venue presets in the dialog (data exists), language override, date style presets (§2d).
 4. **Editor basics**: zoom/pan, edit text on the canvas, snapping guides, multi-select (§Phase 1).
 5. **Poster polish**: minimum logo size in the side column (BRAILLE 011), a little more space after a 3-line lineup in the house layout (§2b).
@@ -88,7 +88,6 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [ ] Linked variant artboards (master → Story / Square / Print)
 
 ## Phase 1 — Follow-ups
-- [ ] Warn about unsaved changes when the window is closed (Tauri `onCloseRequested`)
 - [ ] Manual zoom/pan (Ctrl+wheel, space-drag). The view is fit-to-window only for now.
 - [ ] Edit text directly on the canvas (double-click → textarea overlay)
 - [ ] Snapping + alignment guides (center, safe-area edges, other elements)

@@ -99,7 +99,22 @@ export default async function () {
       await page.waitForFunction(() => window.__flyer?.useProject.getState().fileName === 'braille.flyer', { timeout: 120000 });
       const st = await page.evaluate(() => { const p = window.__flyer.useProject.getState(); return { n: p.variants.length, missing: p.missing.length, dialog: !!document.querySelector('.show-dialog') }; });
       check('started with a .flyer → opens it (file association)', st.n > 0 && st.missing === 0 && !st.dialog, JSON.stringify(st));
-      await browser.disconnect();
+      // Closing with unsaved changes asks first: No keeps the window, Yes closes the app. The desktop's confirm is a
+      // native async dialog CDP can't click, so the test answers through a stub that records the questions.
+      await page.evaluate(() => {
+        window.__flyer.useProject.setState({ dirty: true });
+        const answers = [false, true];
+        window.__asked = [];
+        window.confirm = (m) => (window.__asked.push(m), Promise.resolve(answers.shift()));
+      });
+      const exited = new Promise((r) => second.once('exit', () => r(true)));
+      await page.evaluate(() => window.__flyer.closeWindow()).catch(() => {});
+      await new Promise((r) => setTimeout(r, 1500));
+      const afterNo = await page.evaluate(() => ({ alive: true, asked: window.__asked.length })).catch(() => ({ alive: false, asked: -1 }));
+      await page.evaluate(() => void window.__flyer.closeWindow()).catch(() => {});
+      const closed = await Promise.race([exited, new Promise((r) => setTimeout(() => r(false), 10000))]);
+      check('closing with unsaved changes asks: No keeps the window, Yes closes the app', afterNo.alive && afterNo.asked === 1 && closed === true, JSON.stringify({ afterNo, closed }));
+      await browser.disconnect().catch(() => {});
     } finally {
       kill(second);
     }

@@ -6,9 +6,10 @@ import { Inspector } from './components/Inspector';
 import { LayerPanel } from './components/LayerPanel';
 import { ShowDialog } from './components/ShowDialog';
 import { Toolbar } from './components/Toolbar';
-import { actions, setNotifier } from './lib/actions';
+import { actions, ask, setNotifier } from './lib/actions';
 import { useFonts } from './lib/fonts';
-import { startupProject } from './lib/backend';
+import { inTauri, startupProject } from './lib/backend';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useUi } from './store/uiStore';
 import { useDoc } from './store/docStore';
 import { useProject } from './store/projectStore';
@@ -73,6 +74,32 @@ function useShortcuts() {
   }, []);
 }
 
+/** Unsaved changes (the project or the flyer open in the editor). */
+export const hasUnsavedChanges = () => useProject.getState().dirty || useDoc.getState().dirty;
+const CLOSE_MSG = 'You have unsaved changes. Close Flyer Engine without saving?';
+
+/** Ask before the window closes with unsaved changes (desktop: Tauri close request; browser: beforeunload). */
+function useCloseGuard() {
+  useEffect(() => {
+    if (inTauri) {
+      let unlisten: (() => void) | undefined;
+      void getCurrentWindow()
+        .onCloseRequested(async (e) => {
+          if (hasUnsavedChanges() && !(await ask(CLOSE_MSG))) e.preventDefault();
+        })
+        .then((u) => (unlisten = u));
+      return () => unlisten?.();
+    }
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges()) return;
+      e.preventDefault();
+      e.returnValue = CLOSE_MSG;
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, []);
+}
+
 export default function App() {
   const initFonts = useFonts((s) => s.init);
   const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'error' } | null>(null);
@@ -96,6 +123,7 @@ export default function App() {
   }, [toast]);
 
   useShortcuts();
+  useCloseGuard();
   const view = useProject((s) => s.view);
 
   return (

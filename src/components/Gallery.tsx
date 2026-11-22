@@ -96,7 +96,7 @@ function PhotoMenu({ photoId, unused, onClose }: { photoId: string; unused: bool
         className="danger"
         onClick={() => {
           onClose();
-          actions.removePhoto(photoId);
+          void actions.removePhoto(photoId);
         }}
         data-photo-action="remove"
       >
