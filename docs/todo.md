@@ -11,7 +11,7 @@
 3. **Show info**: venue presets in the dialog (data exists), language override, date style presets (§2d).
 4. **Editor basics**: zoom/pan, edit text on the canvas, snapping guides, multi-select (§Phase 1).
 5. ~~Poster polish~~: done 2026-11-22.
-6. **Faces**: a "mark face" tool in the editor for faces the detector misses (§P1–P4).
+6. ~~Faces: "mark face" tool~~: done 2026-11-22.
 7. **Image clean-up M2**: fill in the ♥/💬 counts left by the Instagram hover clean-up, repair from a duplicate (§Image clean-up).
 - **Waiting for the user**: grit M2 samples in `output/grit-samples-2026-11-22/` (xerox, riso, paper, folds). Nothing ships until the user picks.
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
@@ -74,7 +74,7 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Follow-ups from P1–P4 (see done.md)
 - [ ] P3: test "Add new photos from the folder" and the remembered-folder relink in the desktop e2e (needs a scripted folder dialog; the Rust sidecar has a unit test)
-- [ ] Faces: the detector can still miss faces (dim light, hands over the face, profiles). Consider a second model or a manual "mark face" tool in the editor.
+- [ ] Faces: the detector can still miss faces (dim light, hands over the face, profiles). Manual fix exists since 2026-11-22 (editor → Mark faces…); a second model is still an option
 
 ## Phase 2+ — Editor features the templates need
 - [ ] House templates / brand kits: save a layout + fonts + colours + footer and reuse it per show

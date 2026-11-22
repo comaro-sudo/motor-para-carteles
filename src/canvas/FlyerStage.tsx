@@ -1,11 +1,13 @@
 import type Konva from 'konva';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
+import { Group, Layer, Rect, Stage, Text, Transformer } from 'react-konva';
 import { useFonts } from '../lib/fonts';
 import { importImageFile, isImageFile } from '../lib/assets';
 import { useDoc } from '../store/docStore';
 import { useUi } from '../store/uiStore';
-import { facesOnFlyer } from '../model/faceLayout';
+import { boxToFace, faceBoxes, facesOnFlyer } from '../model/faceLayout';
+import { actions } from '../lib/actions';
+import { useProject } from '../store/projectStore';
 import { ElementNode } from './ElementNode';
 
 const PAD = 40;
@@ -35,6 +37,9 @@ export function FlyerStage() {
   const addImage = useDoc((s) => s.addImage);
   const fontsVersion = useFonts((s) => s.version);
   const showFaces = useUi((s) => s.showFaces);
+  const faceMode = useUi((s) => s.faceMode);
+  // Face-marking drag, in artboard px.
+  const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
   const [containerRef, size] = useElementSize<HTMLDivElement>();
   const groupRef = useRef<Konva.Group>(null);
@@ -126,9 +131,67 @@ export function FlyerStage() {
             </Group>
           </Layer>
 
+          {faceMode && (
+            // Mark faces: drag a box over a missed face; ✕ removes one (the photo's face list, all flyers follow).
+            <Layer>
+              <Group x={offX} y={offY} scaleX={zoom} scaleY={zoom}>
+                <Rect
+                  width={ab.width}
+                  height={ab.height}
+                  fill="rgba(0,0,0,0.01)"
+                  data-testid="face-canvas"
+                  onMouseDown={(e) => {
+                    const p = e.target.getStage()!.getPointerPosition()!;
+                    const x = (p.x - offX) / zoom;
+                    const y = (p.y - offY) / zoom;
+                    setDrag({ x0: x, y0: y, x1: x, y1: y });
+                  }}
+                  onMouseMove={(e) => {
+                    if (!drag) return;
+                    const p = e.target.getStage()!.getPointerPosition()!;
+                    setDrag({ ...drag, x1: (p.x - offX) / zoom, y1: (p.y - offY) / zoom });
+                  }}
+                  onMouseUp={() => {
+                    if (!drag) return;
+                    const box = { x: Math.min(drag.x0, drag.x1), y: Math.min(drag.y0, drag.y1), w: Math.abs(drag.x1 - drag.x0), h: Math.abs(drag.y1 - drag.y0) };
+                    setDrag(null);
+                    if (box.w < 12 || box.h < 12) return;
+                    const hit = boxToFace({ ...doc, assets: { ...useProject.getState().assets, ...doc.assets } }, box);
+                    if (!hit) return;
+                    const faces = useProject.getState().assets[hit.assetId]?.analysis?.faces ?? [];
+                    void actions.setFaces(hit.assetId, [...faces, hit.face]);
+                  }}
+                />
+                {drag && (
+                  <Rect x={Math.min(drag.x0, drag.x1)} y={Math.min(drag.y0, drag.y1)} width={Math.abs(drag.x1 - drag.x0)} height={Math.abs(drag.y1 - drag.y0)} stroke="#facc15" strokeWidth={2 / zoom} listening={false} />
+                )}
+                {faceBoxes({ ...doc, assets: { ...useProject.getState().assets, ...doc.assets } }).map((f) => (
+                  <Group key={`${f.assetId}:${f.index}`}>
+                    <Rect x={f.rect.x} y={f.rect.y} width={f.rect.w} height={f.rect.h} stroke="#a3e635" strokeWidth={2 / zoom} listening={false} />
+                    <Rect
+                      x={f.rect.x + f.rect.w - 22 / zoom}
+                      y={f.rect.y}
+                      width={22 / zoom}
+                      height={22 / zoom}
+                      fill="#dc2626"
+                      cornerRadius={4 / zoom}
+                      name="face-remove"
+                      onClick={() => {
+                        const faces = useProject.getState().assets[f.assetId]?.analysis?.faces ?? [];
+                        void actions.setFaces(f.assetId, faces.filter((_, i) => i !== f.index));
+                      }}
+                    />
+                    <Text x={f.rect.x + f.rect.w - 22 / zoom} y={f.rect.y + 3 / zoom} width={22 / zoom} align="center" text="✕" fontSize={15 / zoom} fill="#ffffff" listening={false} />
+                  </Group>
+                ))}
+              </Group>
+            </Layer>
+          )}
+
           <Layer listening={false}>
             <Group x={offX} y={offY} scaleX={zoom} scaleY={zoom}>
               {showFaces &&
+                !faceMode &&
                 facesOnFlyer(doc).map((r, i) => (
                   <Rect key={`face${i}`} x={r.x} y={r.y} width={r.w} height={r.h} stroke="#a3e635" strokeWidth={2 / zoom} dash={[8 / zoom, 5 / zoom]} cornerRadius={6 / zoom} />
                 ))}

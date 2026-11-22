@@ -284,6 +284,33 @@ export default async function () {
   check('finish filter: only grain flyers (the grain posters + the new one)', grainCards.length === grainNow && grainCards.every(Boolean), `${grainCards.length} of ${grainNow}`);
   await page.select('[data-facet=finish]', 'all');
 
+  // Mark faces by hand (editor): drag a box on the photo → the photo gets one more face (manual), flyers are laid out again;
+  // removing it puts the list back.
+  const posterId = await state(() => window.__flyer.useProject.getState().variants.find((v) => v.recipe?.templateId === 'poster' && !v.rejected && !v.edited).id);
+  await state((id) => window.__flyer.actions.openVariant(id), posterId);
+  await page.waitForSelector('.stage-wrap canvas');
+  await page.click('[data-testid=mark-faces]');
+  const photoOf = await state((id) => window.__flyer.useProject.getState().variants.find((v) => v.id === id).recipe.photoId, posterId);
+  const facesBefore = await state((p) => window.__flyer.useProject.getState().assets[p].analysis.faces?.length ?? 0, photoOf);
+  const box = await page.$eval('.stage-wrap', (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const ab = await state(() => window.__flyer.useDoc.getState().doc.artboard);
+  const z = Math.min((box.w - 80) / ab.width, (box.h - 80) / ab.height);
+  const ox = box.x + (box.w - ab.width * z) / 2;
+  const oy = box.y + (box.h - ab.height * z) / 2;
+  // A face-sized box in the lower-left part of the photo (away from the detected faces).
+  await page.mouse.move(ox + 120 * z, oy + 1100 * z);
+  await page.mouse.down();
+  await page.mouse.move(ox + 200 * z, oy + 1150 * z, { steps: 5 });
+  await page.mouse.move(ox + 240 * z, oy + 1220 * z, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForFunction((p, n) => (window.__flyer.useProject.getState().assets[p].analysis.faces?.length ?? 0) === n + 1 && !document.querySelector('.busy'), { timeout: 30000 }, photoOf, facesBefore);
+  const marked = await state((p) => { const a = window.__flyer.useProject.getState().assets[p]; return { n: a.analysis.faces.length, manual: a.analysis.facesManual }; }, photoOf);
+  await state((p) => { const a = window.__flyer.useProject.getState().assets[p]; return window.__flyer.actions.setFaces(p, a.analysis.faces.slice(0, -1)); }, photoOf);
+  const facesAfter = await state((p) => window.__flyer.useProject.getState().assets[p].analysis.faces.length, photoOf);
+  check('mark faces: a box dragged on the photo adds a manual face; removing it restores the list', marked.n === facesBefore + 1 && marked.manual === true && facesAfter === facesBefore, JSON.stringify({ facesBefore, marked, facesAfter }));
+  await page.click('[data-testid=mark-faces]');
+  await state(() => window.__flyer.actions.backToGallery());
+
   // Image clean-up on import (image-cleanup-plan.md M1): an Instagram grid tile under the mouse (darkened to 70%,
   // white ♥/💬 counts, white page strip below) and a smaller B&W copy of a photo already in the pool.
   const fx = (f) => fs.readFileSync(path.join(FIXTURES, f)).toString('base64');

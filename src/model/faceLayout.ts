@@ -5,7 +5,7 @@
  */
 import type { Measure } from './showLayout';
 import { wrapCount } from './wrap';
-import type { Asset, FlyerDoc, FlyerElement, ImageElement, TextElement } from './types';
+import type { Asset, Crop, FlyerDoc, FlyerElement, ImageElement, TextElement } from './types';
 
 export interface Rect {
   x: number;
@@ -155,4 +155,76 @@ export function blockOverlaps(doc: FlyerDoc, measure: Measure, tolerance = 0.08)
       if (small > 0 && intersection(a, b) / small > tolerance) out.push([boxes[i].el.id, boxes[j].el.id]);
     }
   return out;
+}
+
+/** One detected (or hand-marked) face as drawn on the flyer: the photo it belongs to, its index there, its box (px, no margin). */
+export interface FaceBox {
+  /** The photo whose face list holds it (for a `_mirrors` image: the original photo). */
+  assetId: string;
+  index: number;
+  rect: Rect;
+}
+
+/**
+ * Every face of every visible photo element, as boxes on the artboard (px), for the editor's
+ * "mark faces" tool. Faces of a `_mirrors` companion are reported against the original photo.
+ */
+export function faceBoxes(doc: FlyerDoc): FaceBox[] {
+  const { width: W, height: H } = doc.artboard;
+  const out: FaceBox[] = [];
+  for (const el of doc.elements) {
+    if (el.type !== 'image' || !el.visible || el.rotation) continue;
+    const a = doc.assets[el.assetId];
+    const original = a?.mirrorOf ? doc.assets[a.mirrorOf] : a;
+    const faces = original?.analysis?.faces;
+    if (!a || !original || !faces?.length) continue;
+    const crop = el.crop ?? { x: 0, y: 0, w: 1, h: 1 };
+    const fx = el.x * W;
+    const fy = el.y * H;
+    const fw = el.w * W;
+    const fh = fw * el.aspect;
+    faces.forEach((f0, index) => {
+      // In the mirrored image the original is the middle third.
+      const f = a.mirrorOf ? { x: f0.x, y: (f0.y + 1) / 3, w: f0.w, h: f0.h / 3 } : f0;
+      const rect = { x: fx + ((f.x - crop.x) / crop.w) * fw, y: fy + ((f.y - crop.y) / crop.h) * fh, w: (f.w / crop.w) * fw, h: (f.h / crop.h) * fh };
+      if (rect.x + rect.w < fx || rect.y + rect.h < fy || rect.x > fx + fw || rect.y > fy + fh) return;
+      out.push({ assetId: original.id, index, rect });
+    });
+  }
+  return out;
+}
+
+/**
+ * A box drawn on the artboard (px) → a face on the photo shown under it, as fractions of the ORIGINAL
+ * photo (undoing the crop, and the `_mirrors` layout when the companion is shown). Undefined when the
+ * box isn't over a photo with pixels analysed.
+ */
+export function boxToFace(doc: FlyerDoc, box: Rect): { assetId: string; face: Crop } | undefined {
+  const { width: W, height: H } = doc.artboard;
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  // Topmost photo element under the box centre (logos and other images with no faces analysis are skipped).
+  const els = doc.elements.filter((e): e is ImageElement => e.type === 'image' && e.visible && !e.rotation && !e.tint);
+  for (let k = els.length - 1; k >= 0; k--) {
+    const el = els[k];
+    const a = doc.assets[el.assetId];
+    const original = a?.mirrorOf ? doc.assets[a.mirrorOf] : a;
+    if (!a || !original) continue;
+    const fx = el.x * W;
+    const fy = el.y * H;
+    const fw = el.w * W;
+    const fh = fw * el.aspect;
+    if (cx < fx || cx > fx + fw || cy < fy || cy > fy + fh) continue;
+    const crop = el.crop ?? { x: 0, y: 0, w: 1, h: 1 };
+    let f: Crop = { x: crop.x + ((box.x - fx) / fw) * crop.w, y: crop.y + ((box.y - fy) / fh) * crop.h, w: (box.w / fw) * crop.w, h: (box.h / fh) * crop.h };
+    if (a.mirrorOf) f = { x: f.x, y: f.y * 3 - 1, w: f.w, h: f.h * 3 };
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    const x0 = clamp(f.x);
+    const y0 = clamp(f.y);
+    const x1 = clamp(f.x + f.w);
+    const y1 = clamp(f.y + f.h);
+    if (x1 - x0 < 0.005 || y1 - y0 < 0.005) return undefined;
+    return { assetId: original.id, face: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+  }
+  return undefined;
 }

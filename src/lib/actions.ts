@@ -9,7 +9,7 @@ import { resolveFontPairs, type FontPair } from '../model/fontPairs';
 import { autoVariations, avoidCoveredFaces, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf } from '../model/showLayout';
-import type { Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
+import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
@@ -332,6 +332,31 @@ export const actions = {
       const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId } });
       // The layout is what "like this" keeps: a flyer that can't clear a face takes another photo (plan P4).
       await addGenerated([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], id);
+    }),
+
+  /**
+   * Faces corrected by hand (editor "Mark faces"): the photo's face list is replaced and marked manual,
+   * its `_mirrors` companion follows, and every untouched flyer is laid out again (the open one too).
+   */
+  setFaces: (assetId: string, faces: Crop[]) =>
+    run('Faces', async () => {
+      syncEditor();
+      const { assets } = useProject.getState();
+      const a = assets[assetId];
+      if (!a?.analysis) return;
+      const sorted = [...faces].sort((p, q) => q.w * q.h - p.w * p.h);
+      const next = { ...assets, [assetId]: { ...a, analysis: { ...a.analysis, faces: sorted, facesManual: true } } };
+      const m = a.mirrorId ? next[a.mirrorId] : undefined;
+      if (m?.analysis) next[m.id] = { ...m, analysis: { ...m.analysis, faces: mirroredFaces(sorted) } };
+      useProject.setState({ assets: next, dirty: true });
+      busy('Updating flyers…');
+      await rebuildAll(await buildEnv());
+      const { view, editingId, variants } = useProject.getState();
+      if (view === 'editor' && editingId) {
+        const v = variants.find((x) => x.id === editingId);
+        if (v) useDoc.getState().loadDoc({ ...v.doc, assets: useProject.getState().assets }, null);
+      }
+      notify(`${sorted.length} face${sorted.length === 1 ? '' : 's'} on this photo; flyers updated`);
     }),
 
   /** Keep the photo in the pool but make no new flyers from it (or use it again). */

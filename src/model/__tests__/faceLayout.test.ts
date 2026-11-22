@@ -126,3 +126,36 @@ describe('random faces across every layout (plan P4 property test)', () => {
     expect(posterCovers / posters).toBeLessThan(0.2);
   });
 });
+
+describe('mark faces by hand (editor tool)', () => {
+  it('a box drawn on the flyer maps back to the photo (through the crop) and round-trips via faceBoxes', async () => {
+    const { boxToFace, faceBoxes } = await import('../faceLayout');
+    const photo = { ...makeAsset({ width: 1000, height: 1000, analysis: { avg: '#000000', palette: [], lumaTop: 0, lumaMid: 0, lumaBottom: 0, faces: [] } }), id: 'p' };
+    const el = { ...makeImage(photo, { bind: 'mainPhoto', x: 0, y: 0, w: 1, aspect: 1440 / 1080, crop: { x: 0.25, y: 0, w: 0.5, h: 1 } }), assetId: 'p' };
+    const doc = { ...newDoc(), assets: { p: photo }, elements: [el] };
+    // A 108 × 144 px box at the middle of the 1080 × 1440 flyer.
+    const hit = boxToFace(doc, { x: 486, y: 648, w: 108, h: 144 })!;
+    expect(hit.assetId).toBe('p');
+    expect(hit.face.x).toBeCloseTo(0.25 + 0.45 * 0.5);
+    expect(hit.face.w).toBeCloseTo(0.05);
+    expect(hit.face.h).toBeCloseTo(0.1);
+    const back = faceBoxes({ ...doc, assets: { p: { ...photo, analysis: { ...photo.analysis!, faces: [hit.face] } } } })[0];
+    expect(back.rect.x).toBeCloseTo(486);
+    expect(back.rect.w).toBeCloseTo(108);
+    expect(back.index).toBe(0);
+  });
+
+  it('a box drawn on a _mirrors image lands on the original photo', async () => {
+    const { boxToFace } = await import('../faceLayout');
+    const photo = { ...makeAsset({ width: 1000, height: 1000, analysis: { avg: '#000000', palette: [], lumaTop: 0, lumaMid: 0, lumaBottom: 0, faces: [] } }), id: 'p', mirrorId: 'm' };
+    const mirror = { ...makeAsset({ width: 1000, height: 3000 }), id: 'm', mirrorOf: 'p' };
+    // The flyer shows the whole mirrored image (3× tall) squeezed into the frame.
+    const el = { ...makeImage(mirror, { bind: 'mainPhoto', x: 0, y: 0, w: 1, aspect: 3, crop: { x: 0, y: 0, w: 1, h: 1 } }), assetId: 'm' };
+    const doc = { ...newDoc(), artboard: { ...newDoc().artboard, width: 1000, height: 3000 }, assets: { p: photo, m: mirror }, elements: [el] };
+    // A box in the middle third, at the top of the original.
+    const hit = boxToFace(doc, { x: 100, y: 1000, w: 100, h: 300 })!;
+    expect(hit.assetId).toBe('p');
+    expect(hit.face.y).toBeCloseTo(0);
+    expect(hit.face.h).toBeCloseTo(0.3);
+  });
+});

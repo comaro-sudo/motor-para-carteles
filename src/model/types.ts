@@ -135,6 +135,8 @@ export interface PhotoAnalysis {
   quality?: PhotoQuality;
   /** Detected faces, fractions of the image, biggest first. Crops aim for these. */
   faces?: Crop[];
+  /** The face list was corrected by hand in the editor ("Mark faces"); never replaced by detection. */
+  facesManual?: boolean;
   /** dHash (16 hex digits) for spotting near-duplicate photos. */
   hash?: string;
   /** Subject mask (24 × 32, row-major, 0–1): how much each cell is the band (u2netp at import). */

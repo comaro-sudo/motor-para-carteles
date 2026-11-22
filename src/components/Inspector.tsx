@@ -16,6 +16,8 @@ function ArtboardSection() {
   const updateArtboard = useDoc((s) => s.updateArtboard);
   const showFaces = useUi((s) => s.showFaces);
   const setShowFaces = useUi((s) => s.setShowFaces);
+  const faceMode = useUi((s) => s.faceMode);
+  const setFaceMode = useUi((s) => s.setFaceMode);
   return (
     <section>
       <h3>Artboard</h3>
@@ -42,6 +44,12 @@ function ArtboardSection() {
         <input type="checkbox" checked={showFaces} onChange={(e) => setShowFaces(e.target.checked)} data-testid="show-faces" />
         <span className="hint" style={{ marginLeft: 6 }}>outline faces (green)</span>
       </Row>
+      <Row label="">
+        <button className={faceMode ? 'active' : ''} onClick={() => setFaceMode(!faceMode)} data-testid="mark-faces" title="Drag a box over a face the detector missed; ✕ removes a wrong one (e.g. a face on a poster)">
+          {faceMode ? 'Done marking faces' : 'Mark faces…'}
+        </button>
+      </Row>
+      {faceMode && <p className="hint">Drag a box over a missed face. Click ✕ on a green box to remove it. Flyers you haven't edited are laid out again.</p>}
     </section>
   );
 }
