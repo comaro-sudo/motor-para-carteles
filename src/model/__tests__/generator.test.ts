@@ -452,12 +452,31 @@ describe('grit finish', () => {
     const { assets, info, photos } = fixture();
     const r = { templateId: 'poster', photoId: photos[0].id, seed: 4, style: style({ treatment: 'bw' }) };
     const clean = buildFlyer(r, info, assets, env());
-    const ht = buildFlyer({ ...r, style: { ...r.style, finish: 'halftone' } }, info, assets, env());
+    const ht = buildFlyer({ ...r, style: { ...r.style, finish: 'grain' } }, info, assets, env());
     const main = (d: FlyerDoc) => d.elements.find((e) => e.type === 'image' && e.bind === 'mainPhoto') as Extract<FlyerDoc['elements'][number], { type: 'image' }>;
     expect(main(clean).finish).toBeUndefined();
-    expect(main(ht).finish?.kind).toBe('halftone');
-    expect(main(ht).finish?.seed).toBe(main(buildFlyer({ ...r, style: { ...r.style, finish: 'halftone' } }, info, assets, env())).finish?.seed);
+    expect(main(ht).finish?.kind).toBe('grain');
+    // A removed finish saved in an older file: drawn clean.
+    const old = buildFlyer({ ...r, style: { ...r.style, finish: 'halftone' as never } }, info, assets, env());
+    expect(main(old).finish).toBeUndefined();
+    expect(main(ht).finish?.seed).toBe(main(buildFlyer({ ...r, style: { ...r.style, finish: 'grain' } }, info, assets, env())).finish?.seed);
     // Same layout: only the finish differs.
     expect(ht.elements.map((e) => [e.type, e.x, e.y, e.w])).toEqual(clean.elements.map((e) => [e.type, e.x, e.y, e.w]));
+  });
+});
+
+describe('grain versions of posters (user 2026-11-22, option C)', () => {
+  it('every poster, in every look, also with grain; nothing else; off with grain: false', async () => {
+    const { firstBatch } = await import('../generator');
+    const { assets, info } = fixture({ ...fullInfo(), eventName: 'Night Static y amigos' });
+    const on = firstBatch(info, assets, pairs, 1);
+    const off = firstBatch({ ...info, batch: { twins: true, dark: true, noBand: true, grain: false } }, assets, pairs, 1);
+    const grain = on.filter((r) => r.style.finish === 'grain');
+    const posters = off.filter((r) => r.templateId === 'poster');
+    expect(grain.length).toBe(posters.length);
+    expect(grain.every((r) => r.templateId === 'poster')).toBe(true);
+    expect(new Set(grain.map((r) => r.style.treatment === 'bw')).size).toBe(2); // colour and B&W
+    expect(on.length - off.length).toBe(posters.length);
+    expect(off.some((r) => r.style.finish === 'grain')).toBe(false);
   });
 });

@@ -38,8 +38,9 @@ export default async function () {
   await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
   const N0 = await cards();
   const dark0 = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.darkTwin).length);
+  const grain0 = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.finish === 'grain').length);
   // Every photo in the 4 layouts, each in colour and B&W (twins), plus dark twins of light house/editorial flyers.
-  check('every photo × layout × colour/B&W (+ dark twins), with thumbnails', N0 - dark0 === photos.length * 4 * 2 && dark0 > 0, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
+  check('every photo × layout × colour/B&W (+ dark twins), with thumbnails', N0 - dark0 - grain0 === photos.length * 4 * 2 && dark0 > 0 && grain0 === photos.length * 2, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
   const labels = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('every applicable template in the batch (4: no event name → no themed night)', new Set(labels).size === 4, JSON.stringify([...new Set(labels)]));
   const v = await state(() => window.__flyer.useProject.getState().variants);
@@ -241,36 +242,46 @@ export default async function () {
   }, { p: photoId, id: firstCard });
   check('remove photo: out of the pool, untouched flyers rejected, the starred one kept', !removed.inPool && removed.rejected > 0 && removed.starredKept, JSON.stringify({ ...removed, kept: removed.kept.length }));
 
-  // Grit finish (grit-effects-plan.md M1): ◐ → Finish: Dither → the photo really is dithered (2 levels per channel).
-  const src = await page.$eval('.card', (c) => c.dataset.variant);
+  // Grit finish (grit-effects-plan.md): ◐ → Finish: Grain → the photo gets film grain (same brightness).
+  // Halftone and dither were removed (user, 2026-11-22): the menu offers Clean and Grain only.
+  // A clean house flyer (posters already come with grain in the batch).
+  const src = await state(() => window.__flyer.useProject.getState().variants.find((v) => v.recipe?.templateId === 'house' && !v.recipe.style.finish && !v.rejected).id);
   const nBefore = await state(() => window.__flyer.useProject.getState().variants.length);
   await page.click(`.card[data-variant="${src}"] [title^="Variations"]`);
   await page.waitForSelector('[data-testid=variations-menu]');
-  await page.click('[data-testid=variations-menu] [data-finish="dither"]');
+  const finishes = await page.$$eval('[data-testid=variations-menu] [data-finish]', (b) => b.map((x) => x.dataset.finish));
+  await page.click('[data-testid=variations-menu] [data-finish="grain"]');
   await page.click('[data-testid=variations-menu] .var-create');
   await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length === k + 1, { timeout: 60000 }, nBefore);
-  const dithered = await state(async (srcId) => {
+  const grainy = await state(async (srcId) => {
     const { useProject, renderPng } = window.__flyer;
     const vs = useProject.getState().variants;
-    const v = vs[vs.findIndex((x) => x.id === srcId) + 1];
-    const el = v.doc.elements.find((e) => e.type === 'image' && e.bind === 'mainPhoto');
-    const bmp = await createImageBitmap(await renderPng(v.doc));
-    const c = new OffscreenCanvas(bmp.width, bmp.height);
-    const g = c.getContext('2d');
-    g.drawImage(bmp, 0, 0);
-    // Sample the middle of the photo frame (away from text): share of pixels with every channel 0 or 255.
-    const W = bmp.width;
-    const H = bmp.height;
-    const box = { x: Math.round((el.x + el.w * 0.3) * W), y: Math.round((el.y + el.w * el.aspect * 0.35 * (W / H)) * H), w: Math.round(el.w * W * 0.2), h: 40 };
-    const d = g.getImageData(box.x, box.y, box.w, box.h).data;
-    // Dithered = few distinct colours: 2 (B&W, or a duotone's two inks) up to 8 (colour, 2 levels per channel).
-    const colours = new Set();
-    for (let i = 0; i < d.length; i += 4) colours.add(((d[i] >> 2) << 12) | ((d[i + 1] >> 2) << 6) | (d[i + 2] >> 2));
-    return { finish: v.recipe.style.finish, el: el.finish?.kind, colours: colours.size, label: document.querySelector(`.card[data-variant="${v.id}"] .card-label`)?.textContent };
+    const srcV = vs.find((x) => x.id === srcId);
+    // The grain version of the same flyer: same layout, photo, seed and look, finish grain.
+    const grainV = vs.find((x) => x.id !== srcId && x.recipe?.seed === srcV.recipe.seed && x.recipe.templateId === srcV.recipe.templateId && x.recipe.photoId === srcV.recipe.photoId && x.recipe.style.treatment === srcV.recipe.style.treatment && x.recipe.style.finish === 'grain');
+    const sample = async (v) => {
+      const el = v.doc.elements.find((e) => e.type === 'image' && e.bind === 'mainPhoto');
+      const bmp = await createImageBitmap(await renderPng(v.doc));
+      const g = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+      g.drawImage(bmp, 0, 0);
+      // The whole photo frame: grain must keep its overall brightness.
+      const box = { x: Math.round(el.x * bmp.width), y: Math.round(el.y * bmp.height), w: Math.round(el.w * bmp.width), h: Math.round(el.w * el.aspect * bmp.width) };
+      const d = g.getImageData(box.x, box.y, Math.min(box.w, bmp.width - box.x), Math.min(box.h, bmp.height - box.y)).data;
+      let s = 0;
+      for (let k = 0; k < d.length; k += 4) s += d[k] + d[k + 1] + d[k + 2];
+      return { d, mean: s / (d.length / 4) / 3 };
+    };
+    const a = await sample(srcV);
+    const b = await sample(grainV);
+    let changed = 0;
+    for (let k = 0; k < a.d.length; k += 4) if (Math.abs(a.d[k] - b.d[k]) > 2) changed++;
+    return { finish: grainV.recipe.style.finish, changed: changed / (a.d.length / 4), meanDiff: Math.abs(a.mean - b.mean), label: document.querySelector(`.card[data-variant="${grainV.id}"] .card-label`)?.textContent };
   }, src);
-  check('finish variation: dithered photo (2 colours for B&W or duotone inks, ≤ 8 for colour), labelled', dithered.finish === 'dither' && dithered.el === 'dither' && dithered.colours <= (/duotone|b&w/i.test(dithered.label ?? '') ? 2 : 8) && /dither/i.test(dithered.label ?? ''), JSON.stringify(dithered));
-  await page.select('[data-facet=finish]', 'dither');
-  check('finish filter shows the dithered flyer', (await cards()) === 1);
+  check('finish variation: grain on the photo (most pixels change, brightness kept), labelled; only Clean/Grain offered', JSON.stringify(finishes) === '["clean","grain"]' && grainy.finish === 'grain' && grainy.changed > 0.5 && grainy.meanDiff < 4 && /grain/i.test(grainy.label ?? ''), JSON.stringify({ finishes, ...grainy }));
+  await page.select('[data-facet=finish]', 'grain');
+  const grainCards = await page.$$eval('.card-label', (l) => l.map((x) => /grain/i.test(x.textContent)));
+  const grainNow = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe?.style.finish === 'grain' && !v.rejected).length);
+  check('finish filter: only grain flyers (the grain posters + the new one)', grainCards.length === grainNow && grainCards.every(Boolean), `${grainCards.length} of ${grainNow}`);
   await page.select('[data-facet=finish]', 'all');
 
   // Image clean-up on import (image-cleanup-plan.md M1): an Instagram grid tile under the mouse (darkened to 70%,

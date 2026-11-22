@@ -64,11 +64,12 @@ export default async function () {
   const pt = await page.evaluate(() => ({ ...window.__flyer.prepTimings }));
   check('batch timing', bt.length > 0, `mirrors ${(pt.mirrors / 1000).toFixed(1)}s, fonts ${(pt.env / 1000).toFixed(1)}s; ` + bt.map((t) => `${t.flyers} flyers: build ${(t.build / 1000).toFixed(1)}s, thumbnails ${(t.thumbs / 1000).toFixed(1)}s`).join('; '));
   const dark = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.darkTwin).length);
+  const grainN = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.finish === 'grain').length);
   const layouts = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.map((v) => v.recipe.templateId)).size);
   // "Braille y amigos" contains BRAILLE → every flyer also comes without the band name (plan P3).
   const without = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.hideBandName).length);
   const base = photos.length * layouts * 2;
-  check('every photo in every layout, with and without the band name, × colour/B&W, + dark twins', without === n / 2 && n - dark === base * 2 && dark > 0, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) + ${dark} dark twins (light house/editorial)`);
+  check('every photo in every layout, with and without the band name, × colour/B&W, + dark twins + grain posters', without === n / 2 && n - dark - grainN === base * 2 && dark > 0 && grainN === photos.length * 2 * 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) + ${dark} dark twins (light house/editorial) + ${grainN} grain posters`);
   // User 2026-11-17: the logo by default (no typed band name), and a B&W twin of every flyer that isn't B&W.
   const rules = await page.evaluate(() => {
     const vs = window.__flyer.useProject.getState().variants.map((v) => v.recipe);
@@ -161,7 +162,7 @@ export default async function () {
   const json = await page.evaluate(async (n) => window.__blobs.slice(n).find(({ b }) => b.type === 'application/json').b.text(), before);
   fs.writeFileSync(path.join(out, 'braille.flyer'), json);
   check('saved editable project', JSON.parse(json).variants.length === n, path.join(out, 'braille.flyer'));
-  // Grit finishes review set (grit-effects-plan.md M1): two posters (colour, B&W) × clean/grain/halftone/dither,
+  // Grit finishes review set (grit-effects-plan.md M1): two posters (colour, B&W) × clean/grain (halftone/dither removed 2026-11-22),
   // in output/finishes-<date>/. Made after saving, so the regression set and braille.flyer are unchanged.
   if (!only && !process.env.FLYER_SEED) {
     const fdir = path.join(SHOW, 'output', 'finishes-2026-11-21');
@@ -172,7 +173,7 @@ export default async function () {
       const pick = [vs.find((v) => v.recipe.templateId === 'poster' && v.recipe.style.treatment === 'color' && v.recipe.style.useLogo), vs.find((v) => v.recipe.templateId === 'poster' && v.recipe.style.treatment === 'bw' && v.recipe.style.useLogo)].filter(Boolean);
       const out = [];
       for (const [k, v] of pick.entries())
-        for (const finish of ['clean', 'grain', 'halftone', 'dither']) {
+        for (const finish of ['clean', 'grain']) {
           const doc = { ...v.doc, elements: v.doc.elements.map((e) => (e.bind === 'mainPhoto' && finish !== 'clean' ? { ...e, finish: { kind: finish, seed: 1 } } : e)) };
           const buf = new Uint8Array(await (await renderPng(doc)).arrayBuffer());
           let s = '';
@@ -183,7 +184,7 @@ export default async function () {
     });
     for (const f of fs.readdirSync(fdir)) if (/^\d-(color|bw)-\w+\.png$/.test(f)) fs.rmSync(path.join(fdir, f));
     shots.forEach((x) => fs.writeFileSync(path.join(fdir, x.name), Buffer.from(x.data, 'base64')));
-    check('finishes review set', shots.length === 8, fdir);
+    check('finishes review set', shots.length === 4, fdir);
   }
   check('Spanish copy', (await page.$$eval('.card-label', () => 1)) === 1 && (await page.evaluate(() => navigator.language)).startsWith('es'));
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

@@ -6,7 +6,8 @@ Status: **M1 built 2026-11-21** (done.md): grain, halftone, dither as photo filt
 The 140 studied flyers (`flyer-research.md`) are rarely "clean digital". One-ink photocopy and duotone are the most common treatments, plus halftone dots, riso two-ink prints with misregistration, grain and paper or tape textures. The engine has colour, B&W, duotone and neon (Konva filters), but no grit.
 
 ## User verdict on the M1 review set (2026-11-22)
-Not liked: **dither** and **halftone**, in colour and in B&W (`output/finishes-2026-11-21/`). So neither becomes a batch default. They stay available in ◐ Variations for now. Grain was not rejected; whether it joins batches is still open.
+Not liked: **dither** and **halftone**, in colour and in B&W (`output/finishes-2026-11-21/`). **Removed** (user: "remove"): no menu entry, no filter, no code; a saved flyer naming them is drawn clean (`knownFinish`).
+**Grain in every batch** (user chose option C): every poster, in each look (colour and B&W twins), also comes with grain — the "Grain version of posters" switch in Show details → Versions, on by default (`batch.grain`). BRAILLE: +100 flyers (688 in all).
 
 ## What the user gets
 - A new style axis, **Finish**: `clean` (today) · `grain` · `xerox` · `halftone` · `dither` · `riso`, plus optional **texture** overlays (`paper`, `folds`, `tape`).

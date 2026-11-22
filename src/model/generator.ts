@@ -53,6 +53,8 @@ export interface PlanInput {
   alsoBlackAndWhite?: boolean;
   /** In 'every' mode: light house/editorial colour flyers also get a dark-palette twin (user, 2026-11-21). */
   alsoDarkTwin?: boolean;
+  /** In 'every' mode: every poster (each look) also with film grain (user, 2026-11-22). */
+  alsoGrainPosters?: boolean;
   templates?: Template[];
 }
 
@@ -198,6 +200,8 @@ export function planRecipes(input: PlanInput): Recipe[] {
           // Light house/editorial colour flyers also get a dark-palette twin (user, 2026-11-21), from whichever is in colour.
           const dark = input.alsoDarkTwin && darkTwin(v.style.treatment === 'color' || !twin ? v : twin, input.assets[photoId]);
           if (dark) every.push(dark);
+          // Posters also with grain, in every look (colour and B&W twins).
+          if (input.alsoGrainPosters && template.id === 'poster') for (const g of [v, ...(twin ? [twin] : [])]) every.push(deriveRecipe(g, { finish: 'grain' }));
         }
       }
     }
@@ -277,7 +281,7 @@ export function monoStyle(style: Style): Style {
   return { ...style, bg, fg, accent };
 }
 
-export const DEFAULT_BATCH: BatchOptions = { twins: true, dark: true, noBand: true };
+export const DEFAULT_BATCH: BatchOptions = { twins: true, dark: true, noBand: true, grain: true };
 export const batchOptions = (show: ShowInfo): BatchOptions => ({ ...DEFAULT_BATCH, ...show.batch });
 
 /**
@@ -297,6 +301,7 @@ export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPa
     alsoWithoutBandName: o.noBand && bandInEventName(show),
     alsoBlackAndWhite: o.twins,
     alsoDarkTwin: o.dark,
+    alsoGrainPosters: o.grain !== false,
   });
 }
 

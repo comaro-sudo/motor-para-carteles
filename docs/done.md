@@ -248,3 +248,5 @@
 ## 2026-11-22
 - [x] **Subject detection on by default, faster** (user: "on by default, do the 3 options together"): Web Worker pool (`lib/subjectWorker.ts`), WebGPU first with a CPU-worker fallback (same mask: difference 0), started as photos are added in Show details. ~160–175 ms per photo on WebGPU (was ~2 s), in Edge and in the desktop app. BRAILLE batch 14.6 s with masks. ONNX Runtime files now bundled by Vite (no duplicate `public/ort/` copy). e2e: from-folder (on by default, every photo masked, CPU parity), BRAILLE, desktop (WebGPU in WebView2, offline guard).
 - [x] Grit review: user didn't like dither or halftone (colour and B&W) → not batch defaults (`grit-effects-plan.md`).
+- [x] **Halftone and dither removed** (user: didn't like them, colour or B&W; "remove"): menu, filter, code and tests; old saved values draw clean.
+- [x] **Grain version of every poster** in the first batch (user chose option C): each look (colour, B&W twins), "Grain version of posters" switch in Show details → Versions (on by default). Unit test + every e2e count; grain keeps the photo's brightness (e2e: mean difference < 4 of 255).

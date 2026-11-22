@@ -7,7 +7,7 @@ import { contrast, luminance } from './color';
 import { facesOfPhoto, faceOverlaps, textBox, type Rect } from './faceLayout';
 import { leveledLuma, photoWeight, regionLuma, treatedLuma } from './photoMetrics';
 import type { Measure } from './showLayout';
-import type { Finish } from './effects/grit';
+import { knownFinish, type Finish } from './effects/grit';
 import type { Asset, ImageElement, Treatment, Variant } from './types';
 
 export type Look = Treatment | 'dark';
@@ -43,7 +43,7 @@ export function matchesFacets(v: Variant, f: GalleryFacets): boolean {
   if (f.layout !== 'all' && r?.templateId !== f.layout) return false;
   if (f.look !== 'all' && lookOf(v) !== f.look) return false;
   if (f.band !== 'all' && bandOf(v) !== f.band) return false;
-  if (f.finish !== 'all' && (r?.style.finish ?? 'clean') !== f.finish) return false;
+  if (f.finish !== 'all' && knownFinish(r?.style.finish) !== f.finish) return false;
   return true;
 }
 

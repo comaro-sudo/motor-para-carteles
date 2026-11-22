@@ -4,7 +4,7 @@
  */
 import Konva from 'konva';
 import { hexToRgb } from '../model/color';
-import { dither, grain, halftone, DITHER_CELL, GRAIN_CELL, GRAIN_STRENGTH, HALFTONE_PITCH } from '../model/effects/grit';
+import { grain, GRAIN_CELL, GRAIN_STRENGTH } from '../model/effects/grit';
 import type { Artboard, ImageElement, TextElement } from '../model/types';
 
 export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
@@ -186,22 +186,14 @@ export function Outline(this: Konva.Node, imageData: ImageData) {
 }
 
 /**
- * Grit finish (grit-effects-plan.md): grain, halftone or dither, sized in artboard px (node px),
- * converted to the cache's pixels so thumbnails and exports show the same pattern.
+ * Grit finish (grit-effects-plan.md): grain, sized in artboard px (node px), converted to the cache's
+ * pixels so thumbnails and exports show the same pattern. Removed finishes (halftone, dither) draw clean.
  */
 export function Grit(this: Konva.Node, imageData: ImageData) {
-  const kind = this.getAttr('finishKind');
-  if (!kind) return;
+  if (this.getAttr('finishKind') !== 'grain') return;
   const pad = this.getAttr('outlinePad') ?? 0;
   const scale = imageData.width / (this.width() + 2 * pad);
-  // A duotone photo is mapped by brightness afterwards: dither/halftone its brightness, so it prints in its two inks.
-  if (this.getAttr('duotoneDark') && kind !== 'grain') {
-    const d = imageData.data;
-    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-  }
-  if (kind === 'grain') grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, this.getAttr('finishSeed') ?? 0);
-  else if (kind === 'halftone') halftone(imageData, HALFTONE_PITCH * scale);
-  else if (kind === 'dither') dither(imageData, DITHER_CELL * scale, 'fs');
+  grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, this.getAttr('finishSeed') ?? 0);
 }
 
 export function imageFilters(el: ImageElement) {

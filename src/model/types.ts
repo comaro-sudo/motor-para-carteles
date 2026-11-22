@@ -209,6 +209,8 @@ export interface BatchOptions {
   dark: boolean;
   /** Every flyer also without the band name (only when the event name contains it). */
   noBand: boolean;
+  /** Every poster (colour and B&W) also with film grain (user, 2026-11-22: option C). */
+  grain?: boolean;
 }
 
 export interface ShowInfo {
@@ -296,7 +298,7 @@ export interface Style {
   hideBandName?: boolean;
   /** The dark-palette twin of a light house/editorial flyer (label only; the colours are in bg/fg/accent). */
   darkTwin?: boolean;
-  /** Grit finish on the photo (grit-effects-plan.md): clean (none), grain, halftone, dither. */
+  /** Grit finish on the photo (grit-effects-plan.md): clean (none) or grain. Older files may name removed ones (halftone, dither): drawn clean. */
   finish?: Finish;
 }
 

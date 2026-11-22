@@ -29,7 +29,7 @@ export default async function () {
   const twinsOff = await count();
   await page.click('[data-version=noBand]');
   await page.click('[data-version=twins]');
-  check('versions: all on by default; live count; without-band-name halves it', boxes.length === 3 && boxes.every(([, c]) => c) && noBandOff * 2 === all && twinsOff < noBandOff && (await count()) === all, JSON.stringify({ all, noBandOff, twinsOff, boxes }));
+  check('versions: all on by default; live count; without-band-name halves it', boxes.length === 4 && boxes.every(([, c]) => c) && noBandOff * 2 === all && twinsOff < noBandOff && (await count()) === all, JSON.stringify({ all, noBandOff, twinsOff, boxes }));
 
   // "Find the band's shape" (subject-detection-plan.md): off by default; on → every photo gets a mask while generating.
   check("find the band's shape: on by default", await page.$eval('[data-testid=find-subject]', (e) => e.checked));
@@ -38,10 +38,10 @@ export default async function () {
   await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
   const r = await ev(() => {
     const vs = window.__flyer.useProject.getState().variants;
-    return { n: vs.length, dark: vs.filter((v) => v.recipe.style.darkTwin).length, without: vs.filter((v) => v.recipe.style.hideBandName).length, bw: vs.filter((v) => v.recipe.style.treatment === 'bw').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size };
+    return { n: vs.length, dark: vs.filter((v) => v.recipe.style.darkTwin).length, grain: vs.filter((v) => v.recipe.style.finish === 'grain').length, without: vs.filter((v) => v.recipe.style.hideBandName).length, bw: vs.filter((v) => v.recipe.style.treatment === 'bw').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size };
   });
   // 4 photos × layouts × {with, without band name}, plus a B&W twin of each one that isn't B&W.
-  check('band in event name → every flyer also without the band name (× colour/B&W)', r.n - r.dark === 4 * r.layouts * 2 * 2 && r.without === r.n / 2, JSON.stringify(r));
+  check('band in event name → every flyer also without the band name (× colour/B&W)', r.n - r.dark - r.grain === 4 * r.layouts * 2 * 2 && r.grain === 4 * 2 * 2 && r.without === r.n / 2, JSON.stringify(r));
   const masks = await ev(() => {
     const { show, assets } = window.__flyer.useProject.getState();
     return { saved: !!show.findSubject, withMask: show.photoIds.filter((id) => assets[id].analysis?.subject?.length === 768).length, n: show.photoIds.length };

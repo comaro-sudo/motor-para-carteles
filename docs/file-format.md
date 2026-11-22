@@ -61,7 +61,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
 - Unused assets (not in the photo pool, logos or any element) are dropped on save.
 - 2026-11-21: `show.findSubject` (Show details option, off by default); `analysis.subject` (24 × 32 subject mask grid, 0–1, from u2netp).
-- 2026-11-21: `style.finish` (`clean` | `grain` | `halftone` | `dither`) in recipes; image `finish: { kind, seed }` (seed from the photo id).
+- 2026-11-21: `style.finish` in recipes; image `finish: { kind, seed }` (seed from the photo id). Since 2026-11-22 only `clean` and `grain`; older `halftone`/`dither` values are drawn clean. `show.batch.grain` (grain versions of posters; missing = on).
 - 2026-11-21: assets may have `derivedFrom` (the original of a cleaned copy; kept in the project for Revert) and `edits` (`{ crop?, undarken?, overlays?, key? }`); `analysis.hash` (dHash, 16 hex digits).
 - 2026-11-21: `show.unusedPhotoIds` (photos kept in the pool but not used for new flyers).
 - 2026-11-21: `show.batch` = `{ twins, dark, noBand }` (show dialog "Versions"; missing = all on).

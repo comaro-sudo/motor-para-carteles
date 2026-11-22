@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FINISHES, type Finish } from '../model/effects/grit';
+import { FINISHES, knownFinish, type Finish } from '../model/effects/grit';
 import { actions } from '../lib/actions';
 import { faceOverlaps } from '../model/faceLayout';
 import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type GalleryFacets } from '../model/gallery';
@@ -18,8 +18,8 @@ const TREATMENTS: { id: Treatment; label: string }[] = [
 ];
 
 const treatmentLabel = (t: Treatment) => TREATMENTS.find((x) => x.id === t)?.label ?? t;
-const FINISH_LABEL: Record<Finish, string> = { clean: 'Clean', grain: 'Grain', halftone: 'Halftone', dither: 'Dither' };
-const finishOf = (v: Variant): Finish => v.recipe?.style.finish ?? 'clean';
+const FINISH_LABEL: Record<Finish, string> = { clean: 'Clean', grain: 'Grain' };
+const finishOf = (v: Variant): Finish => knownFinish(v.recipe?.style.finish);
 const lookLabel = (v: Variant) =>
   (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom') + (finishOf(v) !== 'clean' ? ` ${FINISH_LABEL[finishOf(v)].toLowerCase()}` : '');
 
@@ -31,8 +31,8 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   const current: BandName = style.hideBandName && hasEvent ? 'none' : style.useLogo && hasLogo ? 'logo' : 'text';
   const [treatment, setTreatment] = useState<Treatment>(style.treatment);
   const [band, setBand] = useState<BandName>(current);
-  const [finish, setFinish] = useState<Finish>(style.finish ?? 'clean');
-  const unchanged = treatment === style.treatment && band === current && finish === (style.finish ?? 'clean');
+  const [finish, setFinish] = useState<Finish>(knownFinish(style.finish));
+  const unchanged = treatment === style.treatment && band === current && finish === knownFinish(style.finish);
   const options: { id: BandName; label: string; title: string }[] = [
     ...(hasLogo ? [{ id: 'logo' as const, label: 'Logo', title: 'Band logo' }] : []),
     { id: 'text', label: 'Text', title: 'Band name typed' },

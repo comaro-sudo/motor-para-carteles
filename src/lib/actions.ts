@@ -275,7 +275,7 @@ export const actions = {
         const withoutBand = o.noBand && bandInEventName(show);
         const recipes = firstBatch(show, useProject.getState().assets, env.fontPairs, newSeed());
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
-        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''}${o.twins ? ' × colour/B&W' : ''}${o.dark ? ' + dark versions' : ''}`;
+        const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''}${o.twins ? ' × colour/B&W' : ''}${o.dark ? ' + dark versions' : ''}${o.grain !== false ? ' + grain posters' : ''}`;
         busy(`Rendering ${recipes.length} flyers (${how})…`);
         await addGenerated(recipes);
         notify(`Generated ${recipes.length} flyers: ${how}`);
