@@ -11,7 +11,7 @@ import { emptyShow } from '../model/doc';
 import { formatShowDate, localeFor } from '../model/showLayout';
 
 import { looksLikeLogo } from '../model/photoMetrics';
-import type { Act, Asset, BatchOptions, DateStyle, FlyerLanguage, ShowInfo } from '../model/types';
+import type { Act, Asset, BatchOptions, DateStyle, FlyerLanguage, ShowInfo, TourDate } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { CleanPanel } from './CleanPanel';
@@ -19,13 +19,14 @@ import { CleanPanel } from './CleanPanel';
 /** Font pairs for counting only (fonts never change how many flyers a batch has). */
 const countPairs = resolveFontPairs([]);
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject' | 'language' | 'dateStyle' | 'freeWithRsvp'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject' | 'language' | 'dateStyle' | 'freeWithRsvp' | 'tourDates'>;
 
 interface Form extends TextFields {
   dateStyle: DateStyle;
   language: FlyerLanguage;
   findSubject: boolean;
   freeWithRsvp: boolean;
+  tourDates: TourDate[];
   /** Originals of cleaned copies (kept for Revert, and saved with the project). */
   originals: Asset[];
   batch: BatchOptions;
@@ -217,10 +218,11 @@ export function ShowDialog() {
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, language, dateStyle, freeWithRsvp, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, language, dateStyle, freeWithRsvp, tourDates, ...textFields } = show;
     setForm({
       ...textFields,
       freeWithRsvp: freeWithRsvp ?? false,
+      tourDates: tourDates ?? [],
       language: language ?? 'auto',
       dateStyle: dateStyle ?? { preset: 'template' },
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
@@ -410,17 +412,20 @@ export function ShowDialog() {
     );
   };
 
+  const setTour = (i: number, patch: Partial<TourDate>) =>
+    setForm((prev) => prev && { ...prev, tourDates: prev.tourDates.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   const setAct = (i: number, patch: Partial<Act>) =>
     set({ support: form.support.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
 
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, tourDates, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
       freeWithRsvp: !!freeWithRsvp,
+      tourDates: tourDates.map((t) => ({ date: t.date, venue: t.venue.trim(), city: t.city.trim() })).filter((t) => t.date && (t.venue || t.city)),
       support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim() })).filter((a) => a.name),
       photoIds: photos.map((p) => p.id),
       logoIds: logos.map((p) => p.id),
@@ -665,6 +670,22 @@ export function ShowDialog() {
             <Field label="Address">{input('address', 'e.g. 2410 N St Mary’s St')}</Field>
             <Field label="City">{input('city', 'e.g. Monterrey, San Antonio')}</Field>
             <Field label="State">{input('state', 'e.g. N.L., TX')}</Field>
+          </div>
+          <div className="field tour-dates" data-testid="tour-dates">
+            <span className="field-label">More dates (tour) — the date and venue above are the first stop</span>
+            {form.tourDates.map((t, i) => (
+              <div key={i} className="tour-row">
+                <input type="date" value={t.date} onChange={(e) => setTour(i, { date: e.target.value })} data-tour={`date-${i}`} />
+                <input placeholder="City" value={t.city} onChange={(e) => setTour(i, { city: e.target.value })} data-tour={`city-${i}`} />
+                <input placeholder="Venue" value={t.venue} onChange={(e) => setTour(i, { venue: e.target.value })} data-tour={`venue-${i}`} />
+                <button type="button" className="icon" title="Remove this date" onClick={() => setForm((prev) => prev && { ...prev, tourDates: prev.tourDates.filter((_, j) => j !== i) })}>
+                  ✕
+                </button>
+              </div>
+            ))}
+            <button type="button" onClick={() => setForm((prev) => prev && { ...prev, tourDates: [...prev.tourDates, { date: '', city: '', venue: '' }] })} data-testid="add-tour-date">
+              + Add a date
+            </button>
           </div>
         </fieldset>
 

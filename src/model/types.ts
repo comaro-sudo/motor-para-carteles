@@ -40,6 +40,7 @@ export type Binding =
   | 'venue' // venue + time
   | 'address' // address, city, state
   | 'tickets' // ticket platform + prices
+  | 'tour' // the other tour dates, one per line
   | `photo:${number}`
   | `logo:${number}`
   | `support:${number}` // one act per line
@@ -244,6 +245,13 @@ export interface DateStyle {
   case?: 'upper' | 'title';
 }
 
+/** One more stop of a tour: date, venue, city. */
+export interface TourDate {
+  date: string; // YYYY-MM-DD
+  venue: string;
+  city: string;
+}
+
 export interface ShowInfo {
   // Event
   eventName: string;
@@ -284,6 +292,8 @@ export interface ShowInfo {
   unusedPhotoIds?: string[];
   /** Find the band's shape in each photo (subject mask, ~2 s per photo) so poster text stays off bodies and instruments. Off by default. */
   findSubject?: boolean;
+  /** More dates of a tour (the main date/venue above is the first stop). */
+  tourDates?: TourDate[];
 }
 
 export interface Insets {

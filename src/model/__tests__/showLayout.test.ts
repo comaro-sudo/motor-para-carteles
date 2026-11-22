@@ -133,3 +133,14 @@ describe('applyShowToDoc', () => {
     expect(out.elements.some((e) => e.id === free.id)).toBe(true);
   });
 });
+
+describe('tour dates', () => {
+  it('lists every stop in date order, the show itself included; nothing without extra dates', async () => {
+    const { tourLines } = await import('../showLayout');
+    const base = { ...emptyShow(), date: '2026-11-13', venue: 'Paper Tiger', city: 'San Antonio' };
+    expect(tourLines(base, 'en-US')).toEqual([]);
+    const lines = tourLines({ ...base, tourDates: [{ date: '2026-11-15', venue: 'White Oak Music Hall', city: 'Houston' }, { date: '2026-11-12', venue: 'Come and Take It', city: 'Austin' }] }, 'en-US');
+    expect(lines).toEqual(['12 NOV · AUSTIN · COME AND TAKE IT', '13 NOV · SAN ANTONIO · PAPER TIGER', '15 NOV · HOUSTON · WHITE OAK MUSIC HALL']);
+    expect(tourLines({ ...base, tourDates: [{ date: '2026-11-15', venue: 'X', city: 'Y' }] }, 'es-MX')[1]).toBe('15 NOV · Y · X');
+  });
+});

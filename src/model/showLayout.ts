@@ -230,3 +230,21 @@ export function applyShowToDoc(doc: FlyerDoc, show: ShowInfo, generated: FlyerEl
   const rest = toAdd.filter((g) => g.bind !== 'mainPhoto');
   return { ...doc, show, elements: [...bottomLayer, ...elements, ...rest] };
 }
+
+/**
+ * Every stop of a tour, first the show's own date/venue/city, then `tourDates` sorted by date:
+ * "12 NOV · SAN ANTONIO · PAPER TIGER". Empty when the show has no extra dates.
+ */
+export function tourLines(show: ShowInfo, locale?: string): string[] {
+  const extra = (show.tourDates ?? []).filter((t) => t.date && (t.venue.trim() || t.city.trim()));
+  if (!extra.length) return [];
+  const stops = [{ date: show.date, venue: show.venue, city: show.city }, ...extra].sort((a, b) => a.date.localeCompare(b.date));
+  const short = (iso: string) => {
+    const d = new Date(`${iso}T12:00:00`);
+    if (Number.isNaN(d.getTime())) return iso;
+    const loc = locale ?? 'en-US';
+    const month = d.toLocaleDateString(loc, { month: 'short' }).replace('.', '').toUpperCase();
+    return `${d.getDate()} ${month}`;
+  };
+  return stops.map((t) => [short(t.date), t.city.trim().toUpperCase(), t.venue.trim().toUpperCase()].filter(Boolean).join(' · '));
+}
