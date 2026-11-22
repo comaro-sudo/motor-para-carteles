@@ -22,8 +22,14 @@ export default async function () {
   const [chooser] = await Promise.all([page.waitForFileChooser(), ev(() => void window.__flyer.actions.open())]);
   await chooser.accept([FILE]);
   await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length > 100, { timeout: 300000 });
-  const { out: res, masks } = await ev(async () => {
+  const { out: res, masks } = await ev(async (fresh) => {
     const { useProject, renderPng, buildFlyer, buildEnv, faceOverlaps, blockOverlaps, ensureCutouts } = window.__flyer;
+    if (fresh) {
+      // FRESH_MASKS=1: ignore the masks saved in the project (compare models / mask settings).
+      const a = { ...useProject.getState().assets };
+      for (const id of useProject.getState().show.photoIds) if (a[id]?.cutoutId) a[id] = { ...a[id], cutoutId: undefined };
+      useProject.setState({ assets: a });
+    }
     await ensureCutouts(); // projects saved before cut-outs: make the masks now
     const st = useProject.getState();
     // Sample show extras so every layout applies: a price, two tour stops, "for fans of".
@@ -55,7 +61,7 @@ export default async function () {
       }
     }
     return { out, masks };
-  });
+  }, !!process.env.FRESH_MASKS);
   fs.mkdirSync(DIR, { recursive: true });
   for (const s of res) fs.writeFileSync(path.join(DIR, s.file), Buffer.from(s.data, 'base64'));
   check('samples written', res.length === 24, `${res.length} images in ${DIR}`);

@@ -11,7 +11,6 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Remaining, suggested order**
 1. Rebuild the installers (`npm run release`): the ones in `release/` predate everything above.
-2. Sharper cut-outs (Phase 4): test `silueta` / MODNet / an edge refine on BRAILLE.
 3. Logo walls: needs a logo per support act (Show details) before a layout can use it.
 4. Image clean-up M3: optional AI pack (inpainting, text detector), shares the model setup with cut-outs.
 5. Small test gaps: folder add/relink in the desktop e2e (needs a scripted dialog).
@@ -99,7 +98,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Phase 4 — Print and AI
 - [x] Background removal + cut-out layout, in-process with the u2netp model we already ship (2026-11-22, done.md). No rembg sidecar (Python, ~150 MB, slower start).
-- [ ] Sharper cut-outs: u2netp's 320 × 320 mask is soft on hair and fingers. Options within the ~50 MB model budget: `silueta` (43 MB, u2net distilled) or MODNet (25 MB, people only), and/or a guided-filter edge refine on the full photo. Measure on BRAILLE before choosing.
+- [x] Sharper cut-outs: guided-filter edge refine built; silueta tested and not adopted (2026-11-22, done.md). MODNet ruled out (CC BY-NC weights).
+- [ ] Known gap: u2netp can drop a black shirt on a dark photo (the arms "float"); invisible on dark backgrounds, visible on light ones. A fix would check that each face has a body under it in the mask.
 - Subject detection is complete and **on by default** (u2netp, WebGPU/CPU workers). Remaining clutter rejection and wall-poster-face filtering are tracked in section 2b (`subject-detection-plan.md`).
 - [x] Print PDF with bleed and crop marks (2026-11-22, done.md)
 - [ ] CMYK: not built. A browser canvas is RGB only; a real CMYK PDF needs an ICC transform (e.g. FOGRA39/GRACoL via LittleCMS in Rust) and PDF/X-1a/X-4 output. Today the PDF is RGB and the export message tells the user to ask the print shop to convert (most shops' RIPs do). Build only if a shop rejects RGB.
