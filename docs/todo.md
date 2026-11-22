@@ -13,7 +13,7 @@
 5. ~~Poster polish~~: done 2026-11-22.
 6. **Faces**: a "mark face" tool in the editor for faces the detector misses (§P1–P4).
 7. **Image clean-up M2**: fill in the ♥/💬 counts left by the Instagram hover clean-up, repair from a duplicate (§Image clean-up).
-- Ask first: grit M2 (xerox, riso, paper/fold textures). The user rejected the first two pattern finishes.
+- **Waiting for the user**: grit M2 samples in `output/grit-samples-2026-11-22/` (xerox, riso, paper, folds). Nothing ships until the user picks.
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)

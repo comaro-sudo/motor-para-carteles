@@ -9,6 +9,12 @@ The 140 studied flyers (`flyer-research.md`) are rarely "clean digital". One-ink
 Not liked: **dither** and **halftone**, in colour and in B&W (`output/finishes-2026-11-21/`). **Removed** (user: "remove"): no menu entry, no filter, no code; a saved flyer naming them is drawn clean (`knownFinish`).
 **Grain in every batch** (user chose option C): every poster, in each look (colour and B&W twins), also comes with grain — the "Grain version of posters" switch in Show details → Versions, on by default (`batch.grain`). BRAILLE: +100 flyers (688 in all).
 
+## M2 samples for the user to judge (2026-11-22)
+`output/grit-samples-2026-11-22/`: four BRAILLE flyers (colour poster, B&W poster, house, editorial) × original / **xerox** / **riso** / **paper** / **folds** / **paper+folds** (24 PNGs; `npm`: `node tests/e2e/run.mjs grit-samples`). Whole-flyer effects in `src/model/effects/experimental.ts`, **not** in the app: nothing ships until the user picks.
+- xerox: one-ink photocopy, cut-off from the picture's median blended with the local average (dark stage photos keep some detail), toner specks, a faint drum streak, off-white paper.
+- riso: two inks (blue #0078bf for shadows/text, fluorescent pink #ff48b0 for colour/mid tones) multiplied on cream paper, grainy coverage, the pink 0.4% out of register.
+- paper: soft mottling and fibres (5–8%). folds: one horizontal and one vertical crease (highlight + shadow).
+
 ## What the user gets
 - A new style axis, **Finish**: `clean` (today) · `grain` · `xerox` · `halftone` · `dither` · `riso`, plus optional **texture** overlays (`paper`, `folds`, `tape`).
 - **Variations menu (◐):** a "Finish" row next to Colour/B&W/Duotone/Neon, to make the same flyer with any finish.
