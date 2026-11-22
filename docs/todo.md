@@ -3,18 +3,17 @@
 ## Next up (suggested order)
 **Decisions (user, 2026-11-21)**: logo outline subtler (0.6 trigger, 40%, white logos only); bundle ID `com.flyerengine.desktop`; no code signing for now (accept the SmartScreen warning); clean-VM tests skipped for now; subject-detection model up to ~50 MB; image clean-up safe fixes apply automatically with Revert; work through the list in a row, one commit per item.
 
-**Suggested order** (all planned 2026-11-21; none built yet)
-1. ~~Subtle black outline on white logos over light photos~~: done 2026-11-21 (done.md).
-2. ~~Batch size control~~: done 2026-11-21 (version switches in the show dialog).
-3. ~~Faster batches~~: done 2026-11-21 (first cards in 2.5 s, whole BRAILLE batch 9.7 s instead of 23.7 s).
-4. ~~"Don't use this photo" / "Remove photo"~~: done 2026-11-21.
-5. ~~Low-resolution warning~~: done 2026-11-21.
-6. ~~ARM64 installer + new bundle identifier~~: done 2026-11-21.
-7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
-8. ~~Image clean-up M1~~: core done 2026-11-21 (`image-cleanup-plan.md` "M1 as built"); the rest moved to M2.
-9. ~~Grit effects M1~~: done 2026-11-21. 2026-11-22: dither and halftone removed (not liked); grain versions of every poster in each batch (option C). M2 candidates: xerox, riso, paper/folds textures, whole-flyer grain (ask before building: the user rejected the first two pattern finishes).
-10. ~~Subject detection~~: done 2026-11-21 as an opt-in (u2netp; ~2 s per photo in the app, so off by default). Keeps poster text off the band. Not solved: clutter score, wall-poster faces (`subject-detection-plan.md` "Result").
-- ~~Subject detection on by default~~: done 2026-11-22 (WebGPU in a worker, CPU worker pool fallback, starts as photos are added).
+**Done 2026-11-21/22** (details in done.md): logo outline, batch switches, faster batches, photo pool controls, low-res warning, ARM64 installer + bundle ID, image clean-up M1, grain finish (halftone/dither removed), subject masks on by default. Skipped by decision: clean-VM tests, code signing.
+
+**Suggested order** (proposed 2026-11-22; not planned in detail yet)
+1. **Formats**: generate for Instagram Story (9:16), Square (1:1) and Print (A5/A4) as well as 3:4; select several cards and export them together (§2a). The presets exist; the generator and gallery only use 3:4.
+2. **Don't lose work**: warn about unsaved changes when the window is closed (§Phase 1). Small.
+3. **Show info**: venue presets in the dialog (data exists), language override, date style presets (§2d).
+4. **Editor basics**: zoom/pan, edit text on the canvas, snapping guides, multi-select (§Phase 1).
+5. **Poster polish**: minimum logo size in the side column (BRAILLE 011), a little more space after a 3-line lineup in the house layout (§2b).
+6. **Faces**: a "mark face" tool in the editor for faces the detector misses (§P1–P4).
+7. **Image clean-up M2**: fill in the ♥/💬 counts left by the Instagram hover clean-up, repair from a duplicate (§Image clean-up).
+- Ask first: grit M2 (xerox, riso, paper/fold textures). The user rejected the first two pattern finishes.
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
@@ -40,7 +39,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] `_mirrors` follow-ups: faces printed on wall posters count as members, so the drummer photo (BRAILLE 323/325) switches to the mirror for no good reason. `facesFit` already ignores faces under a quarter of the biggest, so these poster faces are big enough to pass; needs "different plane" or subject detection. (The reflection now fades darker; if 383-style flyers still look odd, cap the mirrored share.)
 
 **2c. More templates** (from `flyer-research.md` §2): ✅ lineup (C) and night (J) done
-- [ ] Lineup strip still often picks the one wide photo (BRAILLE: the cluttered drummer shot). Needs subject detection, or a per-photo "don't use" toggle
+- [ ] Lineup strip still often picks the one wide photo (BRAILLE: the cluttered drummer shot). Workaround since 2026-11-21: card menu ▣ → "Don't use this photo". Automatic: needs a clutter signal (subject masks didn't give one)
 - [ ] Face-aware rules for future full-bleed layouts (only the poster has text over the photo today)
 - [ ] J+ — "for fans of" artist lists / logo walls on themed nights
 - [ ] I — tour admat (finished artwork + date/venue block, tour date list)
@@ -66,8 +65,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 **Step 2 — Multi-threaded CPU detection** (on hold: detection is ~2 s per 26-photo import; revisit for much bigger photo sets). Plan: `face-threads-plan.md`. Recommended there: a pool of single-threaded workers (no COOP/COEP headers needed); the option below is the fallback. Threads are off today because the webview isn't cross-origin isolated. With isolation, detection could use 4 threads, roughly 2–3× faster on import (estimate, not measured).
 - [ ] Send `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp` from the app: Tauri v2 `app.security.headers` in `tauri.conf.json`. Do the same in `vite.config.ts` (`server.headers`, `preview.headers`) so dev and the e2e tests match the desktop app
-- [ ] Check that everything still loads under COEP: bundled fonts, `/ort/` wasm, the model, blob/data URLs of photos, project assets read through Rust. The offline guard e2e must stay green
-- [ ] Ship the threaded ORT build (`ort-wasm-simd-threaded.*` + its worker) in `public/ort/`. Set `ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency)` only when `self.crossOriginIsolated` is true, otherwise keep 1 (automatic fallback, same code path)
+- [ ] Check that everything still loads under COEP: bundled fonts, the bundled ORT wasm, the model, blob/data URLs of photos, project assets read through Rust. The offline guard e2e must stay green
+- [ ] The threaded ORT build is already bundled by Vite (no `public/ort/` since 2026-11-22). Set `ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency)` only when `self.crossOriginIsolated` is true, otherwise keep 1 (automatic fallback, same code path)
 - [ ] Tests: desktop e2e asserts `crossOriginIsolated === true`; the faces found with 1 and 4 threads match (same boxes within rounding); import-time benchmark before/after in the e2e log
 - [ ] Optionally detect several photos in parallel (2 sessions) if a folder import is still slow
 
@@ -99,9 +98,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Phase 3 — Shader and grit pipeline (plan: `grit-effects-plan.md`: a "Finish" style axis, CPU first, WebGL2 only if measured; procedural textures, no image files)
 - [ ] WebGL2 effect pipeline
-- [ ] Duotone / one-ink photocopy (the most common treatment in both sets), halftone, xerox, grain, RGB split
+- [ ] One-ink photocopy (xerox), RGB split. (Grain built 2026-11-21; halftone built and removed 2026-11-22: user didn't like it.)
 - [ ] Riso two-ink look with misregistration (as in De La Montaña)
-- [ ] Dithering algorithms (Floyd-Steinberg, Atkinson, Bayer)
 - [ ] Texture overlays + blend modes (paper, tape, plastic wrap)
 
 ## Phase 4 — Print and AI
