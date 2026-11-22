@@ -9,7 +9,7 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Suggested order for remaining work**
 Completed all immediate next tasks from 1. Immediate Next Tasks (Ready to Build). Remaining roadmap items:
-1. **Neon in random batches** — evaluate announcing before adding to random generator batches.
+1. ~~Neon in random batches~~: done 2026-11-22 (sampled batches only, ~1 in 10; first batch unchanged).
 2. **Gallery interactions** — drag a card's photo onto another template; "lock" a style axis.
 3. **Phase 2c / 3 / 4** — additional templates (tour admat, modular grid, etc.) and AI pack / cutouts.
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
@@ -18,7 +18,7 @@ Completed all immediate next tasks from 1. Immediate Next Tasks (Ready to Build)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
 
 **2a. Generator core** ✅ done (see done.md). Follow-ups:
-- [ ] Consider Neon in random batches (changes existing seeds' results; announce first)
+- [x] Neon in sampled batches ("Generate more", "More like this"), weight `NEON_WEIGHT` ≈ 1 in 10; the first batch never; saved flyers unchanged (recipes store the style). 2026-11-22
 - Optional 9:16 generation, gallery filtering/versions and export are built; broader Story/Square/Print generation and multi-export remain declined.
 - [ ] Gallery: drag a card's photo onto another template; "lock" a style axis
 - [x] Inspector controls for the new properties: duotone colours, crop/pan inside the frame, text stretch, shadow, re-fit font size, palette background swatches

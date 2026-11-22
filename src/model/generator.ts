@@ -105,11 +105,15 @@ function readableAccent(base: string, bg: string, fg: string): string {
 }
 
 /** Picks the visual style for one variant. */
-export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false): Style {
+/** Weight of Neon among a template's treatments in sampled batches (user, 2026-11-22): about 1 flyer in 10. */
+export const NEON_WEIGHT = 1;
+
+export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false, opts: { neon?: boolean } = {}): Style {
   // Very dark photos turn near-black in B&W or duotone (dark ink): keep their own colours.
   const dark = (photo?.analysis?.quality?.mean ?? 0.3) < 0.2;
-  // (Neon is offered through Variations only, so existing seeds keep producing the same flyers.)
-  const weights = dark ? { color: 1 } : template.treatments;
+  // Neon only in sampled batches ("Generate more", "More like this"); the first batch stays as it was.
+  // Saved flyers never change: their recipes store the style.
+  const weights = dark ? { color: 1 } : opts.neon ? { ...template.treatments, neon: NEON_WEIGHT } : template.treatments;
   const treatment = pickWeighted(rng, Object.values(weights).some((w) => w) ? weights : { color: 1 });
   const placement = pickOne(rng, template.placements);
   const colors = photoColors(photo);
@@ -251,7 +255,7 @@ export function planRecipes(input: PlanInput): Recipe[] {
     used.set(photoId, (used.get(photoId) ?? 0) + 1);
     const seed = Math.floor(rng() * 2 ** 31);
     const hasLogo = !!(input.show.bandLogoId && input.assets[input.show.bandLogoId]);
-    const style = pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo);
+    const style = pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { neon: true });
     const recipe: Recipe = { templateId: template.id, photoId, seed, style };
     i++;
     const key = recipeKey(recipe);

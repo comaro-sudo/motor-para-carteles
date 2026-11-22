@@ -275,3 +275,4 @@
 - [x] **Cleanup review & calibration**:
   - Tuned `detectTags` and `detectScreenshotUi` thresholds for reliable social post/story UI matching without false positives on clothing or stage lighting.
   - Added labelled screenshot fixture test cases in `src/model/__tests__/repair.test.ts`.
+- [x] **Neon in sampled batches** (user, 2026-11-22): "Generate more" and "More like this" pick Neon about 1 in 10 (`NEON_WEIGHT`); the first batch never does, and saved flyers don't change (each recipe stores its style). Unit test.

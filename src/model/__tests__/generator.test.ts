@@ -538,3 +538,15 @@ describe('house: air above the date after a long lineup', () => {
     expect(long).toBeGreaterThan(short + 5);
   });
 });
+
+describe('neon in sampled batches (user 2026-11-22)', () => {
+  it('"Generate more" sometimes picks neon; the first batch never does', async () => {
+    const { firstBatch } = await import('../generator');
+    const { assets, info } = fixture({}, 6);
+    const sampled = Array.from({ length: 12 }, (_, k) => planRecipes({ show: info, assets, fontPairs: pairs, count: 30, seed: 100 + k, existing: [] })).flat();
+    const neon = sampled.filter((r) => r.style.treatment === 'neon').length;
+    expect(neon).toBeGreaterThan(0);
+    expect(neon / sampled.length).toBeLessThan(0.2);
+    for (let k = 0; k < 5; k++) expect(firstBatch(info, assets, pairs, k).some((r) => r.style.treatment === 'neon')).toBe(false);
+  });
+});
