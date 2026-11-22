@@ -15,7 +15,7 @@ Status: **planned 2026-11-22, not started.** Each item has a trigger (when it be
 
 **Where things stand.** UltraFace-320 runs on the main thread, WASM, 1 thread (`src/lib/faces.ts`), once per photo at import. Details and the two options: `face-threads-plan.md`.
 
-**New measurement (2026-11-22, BRAILLE e2e):** 27 photos import in 13.5 s, of which **faces take 9.3 s** (slowest photo 2.9 s). On 2026-11-21 it was 2.3 s for 26 photos. The likely cause is contention: since subject masks went on by default, the mask workers start on the same photos at the same moment (`prefetchSubjects`) and compete for the CPU (WASM fallback workers) or the main thread (bitmap decoding). **Not yet verified.** Faces are now the largest part of import.
+**New measurements (2026-11-22, BRAILLE e2e, two runs):** 27 photos import in 13.5 s / 6.1 s, of which **faces take 9.3 s / 5.1 s** (slowest photo 2.9 s both times). On 2026-11-21 it was 2.3 s for 26 photos. The likely cause is contention: since subject masks went on by default, the mask workers start on the same photos at the same moment (`prefetchSubjects`) and compete for the CPU (WASM fallback workers) or the main thread (bitmap decoding). **Not yet verified.** Faces are now the largest part of import.
 
 **Step 0 — find the cause first (1–2 h).** Run the BRAILLE import with `NO_SUBJECT=1` and compare the `faces` time in the e2e log. If it falls back to ~2–3 s, contention is the cause and step 1 should also schedule the two jobs, not only move faces off the main thread.
 
