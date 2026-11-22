@@ -33,6 +33,7 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   const [band, setBand] = useState<BandName>(current);
   const [finish, setFinish] = useState<Finish>(knownFinish(style.finish));
   const [format, setFormat] = useState<NonNullable<Recipe['format']>>(v.recipe!.format ?? 'ig-3x4');
+  const locks = useProject((s) => s.locks);
   const unchanged = treatment === style.treatment && band === current && finish === knownFinish(style.finish) && format === (v.recipe!.format ?? 'ig-3x4');
   const options: { id: BandName; label: string; title: string }[] = [
     ...(hasLogo ? [{ id: 'logo' as const, label: 'Logo', title: 'Band logo' }] : []),
@@ -68,6 +69,18 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
             {o.label}
           </button>
         ))}
+      </div>
+      <div className="var-title">Lock for "Generate more"</div>
+      <div className="var-row three">
+        <button className={locks.treatment === style.treatment ? 'active' : ''} title="New flyers use this flyer's look" onClick={() => actions.toggleLock('treatment', locks.treatment === style.treatment ? undefined : v.id)} data-lock="treatment">
+          Look
+        </button>
+        <button className={locks.fontPairId === style.fontPairId ? 'active' : ''} title="New flyers use this flyer's fonts" onClick={() => actions.toggleLock('fontPairId', locks.fontPairId === style.fontPairId ? undefined : v.id)} data-lock="fontPairId">
+          Fonts
+        </button>
+        <button className={locks.colors?.bg === style.bg && locks.colors?.accent === style.accent ? 'active' : ''} title="New flyers use this flyer's colours" onClick={() => actions.toggleLock('colors', locks.colors?.bg === style.bg && locks.colors?.accent === style.accent ? undefined : v.id)} data-lock="colors">
+          Colours
+        </button>
       </div>
       <button
         className="primary var-create"
@@ -113,6 +126,7 @@ function PhotoMenu({ photoId, unused, onClose }: { photoId: string; unused: bool
 
 /** One card; with twins collapsed, small buttons switch between the flyer's looks (Colour / B&W / Dark). */
 function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string | null; setMenuFor: (id: string | null) => void }) {
+  const [dropHover, setDropHover] = useState(false);
   const busy = useProject((s) => s.busy);
   const show = useProject((s) => s.show);
   const [pick, setPick] = useState<string | null>(null);
@@ -126,7 +140,30 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
   const lowRes = !!res && res.scale < LOW_RES;
   const t = v.recipe ? getTemplate(v.recipe.templateId) : undefined;
   return (
-    <div className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}${photoUnused ? ' photo-unused' : ''}`} data-variant={v.id}>
+    <div
+      className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}${photoUnused ? ' photo-unused' : ''}${dropHover ? ' drop-target' : ''}`}
+      data-variant={v.id}
+      draggable={!!v.recipe}
+      onDragStart={(e) => {
+        e.dataTransfer.setData('application/x-flyer-variant', v.id);
+        e.dataTransfer.effectAllowed = 'copy';
+      }}
+      onDragOver={(e) => {
+        if (!v.recipe || !e.dataTransfer.types.includes('application/x-flyer-variant')) return;
+        e.preventDefault();
+        setDropHover(true);
+      }}
+      onDragLeave={() => setDropHover(false)}
+      onDrop={(e) => {
+        setDropHover(false);
+        const src = e.dataTransfer.getData('application/x-flyer-variant');
+        if (src && src !== v.id) {
+          e.preventDefault();
+          void actions.dropPhotoOn(src, v.id);
+        }
+      }}
+      title={v.recipe ? 'Drag onto another flyer to put this photo in that layout' : undefined}
+    >
       <button className="thumb-btn" onClick={() => actions.openVariant(v.id)} title="Open in editor">
         {thumb ? <img src={thumb} alt="" /> : <div className="thumb-loading">rendering…</div>}
       </button>
@@ -192,6 +229,29 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
 }
 
 /** Filters for big batches: photo, layout, look, band name; twins; group; sort. */
+/** Active locks for "Generate more" / "More like this", each with ✕. */
+function LockChips() {
+  const locks = useProject((s) => s.locks);
+  const chips = [
+    locks.treatment && { axis: 'treatment' as const, label: `Look: ${treatmentLabel(locks.treatment)}` },
+    locks.fontPairId && { axis: 'fontPairId' as const, label: `Fonts: ${locks.fontPairId}` },
+    locks.colors && { axis: 'colors' as const, label: 'Colours', swatch: [locks.colors.bg, locks.colors.fg, locks.colors.accent] },
+  ].filter(Boolean) as { axis: 'treatment' | 'fontPairId' | 'colors'; label: string; swatch?: string[] }[];
+  if (!chips.length) return null;
+  return (
+    <div className="lock-chips" data-testid="lock-chips">
+      <span className="gallery-meta">Generate more keeps:</span>
+      {chips.map((c) => (
+        <span key={c.axis} className="lock-chip" data-chip={c.axis}>
+          🔒 {c.label}
+          {c.swatch?.map((col, i) => <i key={i} style={{ background: col }} />)}
+          <button onClick={() => actions.toggleLock(c.axis)} title="Unlock">✕</button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function FacetBar({ variants }: { variants: Variant[] }) {
   const facets = useProject((s) => s.facets);
   const assets = useProject((s) => s.assets);
@@ -326,6 +386,7 @@ export function Gallery() {
       </div>
 
       {variants.length > 0 && <FacetBar variants={variants} />}
+      <LockChips />
       {busy && <div className="busy">{busy}</div>}
       {missing.length > 0 && !busy && (
         <div className="missing-banner" data-testid="missing-banner">

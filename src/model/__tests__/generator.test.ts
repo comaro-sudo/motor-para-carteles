@@ -550,3 +550,23 @@ describe('neon in sampled batches (user 2026-11-22)', () => {
     for (let k = 0; k < 5; k++) expect(firstBatch(info, assets, pairs, k).some((r) => r.style.treatment === 'neon')).toBe(false);
   });
 });
+
+describe('gallery interactions', () => {
+  it('locks keep the look, fonts or colours in new recipes', async () => {
+    const { applyLocks } = await import('../generator');
+    const { assets, info } = fixture({}, 3);
+    const rs = planRecipes({ show: info, assets, fontPairs: pairs, count: 12, seed: 7, existing: [] });
+    const locked = applyLocks(rs, { treatment: 'bw', fontPairId: pairs[0].id, colors: { bg: '#123456', fg: '#ffffff', accent: '#ff0000', duotone: ['#000000', '#ffffff'] } });
+    expect(locked.every((r) => r.style.treatment === 'bw' && r.style.fontPairId === pairs[0].id && r.style.bg === '#123456')).toBe(true);
+    expect(locked.map((r) => [r.templateId, r.photoId, r.seed])).toEqual(rs.map((r) => [r.templateId, r.photoId, r.seed]));
+    expect(applyLocks(rs, {})).toBe(rs);
+  });
+
+  it("dropping a card on another: the target's layout and style with the dragged card's photo", async () => {
+    const { photoOnLayout } = await import('../generator');
+    const a = { templateId: 'poster', photoId: 'p1', seed: 1, style: style() };
+    const b = { templateId: 'house', photoId: 'p2', seed: 9, style: style({ treatment: 'bw' }) };
+    expect(photoOnLayout(a, b)).toEqual({ ...b, photoId: 'p1' });
+    expect(photoOnLayout(a, { ...b, photoId: 'p1' })).toBeUndefined();
+  });
+});

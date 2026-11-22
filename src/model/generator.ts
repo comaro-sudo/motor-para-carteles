@@ -411,3 +411,33 @@ export function autoVariations(recipe: Recipe, show: ShowInfo, existing: Recipe[
     (a.style.finish ?? 'clean') === (b.style.finish ?? 'clean');
   return patches.map((p) => deriveRecipe(recipe, p)).filter((r) => !existing.some((e) => same(e, r)));
 }
+
+/** Style choices kept fixed in "Generate more" / "More like this" (gallery lock chips). */
+export interface StyleLocks {
+  /** Look: colour, B&W, duotone, neon. */
+  treatment?: Style['treatment'];
+  fontPairId?: string;
+  /** Colours: background, text, accent and duotone inks. */
+  colors?: Pick<Style, 'bg' | 'fg' | 'accent' | 'duotone'>;
+}
+
+/** Applies the locks to freshly planned recipes (layout, photo and seed stay as planned). */
+export function applyLocks(recipes: Recipe[], locks: StyleLocks | undefined): Recipe[] {
+  if (!locks || (!locks.treatment && !locks.fontPairId && !locks.colors)) return recipes;
+  return recipes.map((r) =>
+    deriveRecipe(r, {
+      ...(locks.treatment ? { treatment: locks.treatment } : {}),
+      ...(locks.fontPairId ? { fontPairId: locks.fontPairId } : {}),
+      ...(locks.colors ? { ...locks.colors, darkTwin: undefined } : {}),
+    }),
+  );
+}
+
+/**
+ * A card dropped on another (gallery drag): the target flyer's layout, seed and style with the
+ * dragged flyer's photo. Undefined when it would be the same flyer.
+ */
+export function photoOnLayout(source: Recipe, target: Recipe): Recipe | undefined {
+  if (source.photoId === target.photoId) return undefined;
+  return { ...target, photoId: source.photoId };
+}

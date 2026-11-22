@@ -6,7 +6,7 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { autoVariations, avoidCoveredFaces, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { applyLocks, autoVariations, avoidCoveredFaces, photoOnLayout, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf, localeFor } from '../model/showLayout';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
@@ -314,7 +314,9 @@ export const actions = {
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
       const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: newSeed(), existing });
       // A flyer that can't clear a face becomes another layout of the same photo (plan P4).
-      await addGenerated(avoidCoveredFaces(recipes, { show, assets, fontPairs: env.fontPairs, existing }, env, 'photo'));
+      // Lock chips keep the look / fonts / colours the user pinned.
+      const locked = applyLocks(recipes, useProject.getState().locks);
+      await addGenerated(avoidCoveredFaces(locked, { show, assets, fontPairs: env.fontPairs, existing }, env, 'photo'));
     }),
 
   /** Half keep template + photo (new style), half keep only the template. */
@@ -332,8 +334,36 @@ export const actions = {
       const a = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed, existing, lock: { templateId: src.recipe.templateId, photoId: src.recipe.photoId } });
       const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId } });
       // The layout is what "like this" keeps: a flyer that can't clear a face takes another photo (plan P4).
-      await addGenerated([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], id);
+      const { locks } = useProject.getState();
+      await addGenerated(applyLocks([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], locks), id);
     }),
+
+  /** Gallery drag: the target card's layout and style with the dragged card's photo, inserted next to the target. */
+  dropPhotoOn: (sourceId: string, targetId: string) =>
+    run('Photo on layout', async () => {
+      const { variants } = useProject.getState();
+      const src = variants.find((v) => v.id === sourceId)?.recipe;
+      const target = variants.find((v) => v.id === targetId)?.recipe;
+      if (!src || !target) return;
+      const r = photoOnLayout(src, target);
+      if (!r) return notify('That flyer already uses this photo');
+      busy('Putting the photo in this layout…');
+      await ensureMirrors();
+      await addGenerated([r], targetId);
+      notify('New flyer: this layout with the dragged photo (next to it)');
+    }),
+
+  /** Lock (or unlock) one style choice of a flyer for the next "Generate more" / "More like this". */
+  toggleLock: (axis: 'treatment' | 'fontPairId' | 'colors', id?: string) => {
+    const { locks, variants } = useProject.getState();
+    const st = id ? variants.find((v) => v.id === id)?.recipe?.style : undefined;
+    const next: StyleLocks = { ...locks };
+    if (!st) delete next[axis];
+    else if (axis === 'treatment') next.treatment = st.treatment;
+    else if (axis === 'fontPairId') next.fontPairId = st.fontPairId;
+    else next.colors = { bg: st.bg, fg: st.fg, accent: st.accent, duotone: st.duotone };
+    useProject.setState({ locks: next });
+  },
 
   /**
    * Faces corrected by hand (editor "Mark faces"): the photo's face list is replaced and marked manual,

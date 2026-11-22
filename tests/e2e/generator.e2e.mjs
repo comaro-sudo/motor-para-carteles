@@ -332,6 +332,40 @@ export default async function () {
   await page.click('[data-testid=mark-faces]');
   await state(() => window.__flyer.actions.backToGallery());
 
+  // Gallery interactions (2026-11-22): drag a card onto another → that layout with the dragged photo; lock chips.
+  const pair = await state(() => {
+    const vs = window.__flyer.useProject.getState().variants.filter((v) => v.recipe && !v.rejected);
+    const a = vs[0];
+    const b = vs.find((v) => v.recipe.photoId !== a.recipe.photoId && v.recipe.templateId !== a.recipe.templateId);
+    return { a: a.id, b: b.id, aPhoto: a.recipe.photoId, bTemplate: b.recipe.templateId, bTreatment: b.recipe.style.treatment };
+  });
+  const nDrag = await state(() => window.__flyer.useProject.getState().variants.length);
+  await page.setDragInterception(true);
+  const dragSrc = await page.$(`.card[data-variant="${pair.a}"]`);
+  const dragDst = await page.$(`.card[data-variant="${pair.b}"]`);
+  await dragSrc.dragAndDrop(dragDst);
+  await page.setDragInterception(false);
+  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length === k + 1, { timeout: 30000 }, nDrag).catch(() => {});
+  const dropped = await state((p) => {
+    const vs = window.__flyer.useProject.getState().variants;
+    const v = vs[vs.findIndex((x) => x.id === p.b) + 1];
+    return { template: v?.recipe?.templateId, photo: v?.recipe?.photoId, treatment: v?.recipe?.style.treatment };
+  }, pair);
+  check('drag a card onto another: that layout and look with the dragged photo, next to it', dropped.template === pair.bTemplate && dropped.photo === pair.aPhoto && dropped.treatment === pair.bTreatment, JSON.stringify({ pair, dropped }));
+
+  await page.click(`.card[data-variant="${pair.b}"] [title^="Variations"]`);
+  await page.waitForSelector('[data-testid=variations-menu]');
+  await page.click('[data-testid=variations-menu] [data-lock="treatment"]');
+  const chip = await page.$eval('[data-testid=lock-chips]', (e) => e.textContent).catch(() => '');
+  await page.mouse.move(5, 5);
+  const nLock = await state(() => window.__flyer.useProject.getState().variants.length);
+  await state(() => window.__flyer.actions.generateMore());
+  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length > k && !document.querySelector('.gallery .busy'), { timeout: 120000 }, nLock);
+  const lockedLooks = await state((k) => [...new Set(window.__flyer.useProject.getState().variants.slice(k).map((v) => v.recipe.style.treatment))], nLock);
+  await page.click('[data-testid=lock-chips] [data-chip="treatment"] button');
+  const chipsAfter = await page.$('[data-testid=lock-chips]');
+  check('lock the look: chip shown, "Generate more" keeps it, ✕ clears it', /Look/.test(chip) && JSON.stringify(lockedLooks) === JSON.stringify([pair.bTreatment]) && !chipsAfter, JSON.stringify({ chip, lockedLooks }));
+
   // Image clean-up on import (image-cleanup-plan.md M1): an Instagram grid tile under the mouse (darkened to 70%,
   // white ♥/💬 counts, white page strip below) and a smaller B&W copy of a photo already in the pool.
   const fx = (f) => fs.readFileSync(path.join(FIXTURES, f)).toString('base64');
