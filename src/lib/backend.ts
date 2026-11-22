@@ -48,7 +48,7 @@ const raw = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
 // --- Export ------------------------------------------------------------------------------
 
-/** Single PNG via a save dialog. Returns the saved file name, or null if cancelled. */
+/** Single PNG (or PDF, by the name's extension) via a save dialog. Returns the saved file name, or null if cancelled. */
 export async function exportPng(blob: Blob, suggestedName: string): Promise<string | null> {
   const name = safeFileName(suggestedName);
   if (!inTauri) {

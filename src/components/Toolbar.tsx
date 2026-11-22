@@ -96,9 +96,14 @@ export function Toolbar() {
         {dirty || editorDirty ? ' •' : ''}
       </span>
       {editing && (
-        <button className="primary" onClick={actions.exportPng} title="Export this flyer as PNG (Ctrl+E)">
-          Export PNG
-        </button>
+        <>
+          <button onClick={actions.exportPdf} title="PDF for print: 300 dpi, trim and bleed boxes, crop marks on print sizes" data-testid="export-pdf">
+            Export PDF
+          </button>
+          <button className="primary" onClick={actions.exportPng} title="Export this flyer as PNG (Ctrl+E)">
+            Export PNG
+          </button>
+        </>
       )}
       <button onClick={() => setAbout(true)} title="Version and licences" data-testid="about">
         About

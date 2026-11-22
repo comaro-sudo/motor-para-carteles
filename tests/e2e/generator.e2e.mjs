@@ -424,6 +424,37 @@ export default async function () {
   const jsQR = (await import('jsqr')).default;
   const qrText = qrPx && jsQR(new Uint8ClampedArray(Buffer.from(qrPx.data, 'base64')), qrPx.w, qrPx.w)?.data;
   check('+ QR: decodes from the exported flyer, bottom right', qrText === 'https://boletia.com/braille-nodriza' && qrPx.bottom && qrPx.right, JSON.stringify({ qrText, w: qrPx?.w }));
+
+  // Export PDF (A5 with bleed): the browser build "downloads" it through a link; catch that blob
+  // in the page, then check boxes, crop marks and the JPEG.
+  await state(() => {
+    window.__pdfOut = null;
+    const orig = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download?.endsWith('.pdf')) {
+        fetch(this.href).then((r) => r.arrayBuffer()).then((b) => {
+          const u = new Uint8Array(b);
+          let s = '';
+          for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+          window.__pdfOut = { name: this.download, data: btoa(s) };
+        });
+        HTMLAnchorElement.prototype.click = orig;
+        return;
+      }
+      return orig.call(this);
+    };
+    window.__flyer.useDoc.getState().setPreset('a5');
+  });
+  await page.click('[data-testid=export-pdf]');
+  const pdfOut = await page.waitForFunction(() => window.__pdfOut, { timeout: 30000 }).then((h) => h.jsonValue(), () => null);
+  const pdfFile = pdfOut?.name ?? '';
+  const pdfBytes = pdfOut ? Buffer.from(pdfOut.data, 'base64') : Buffer.alloc(0);
+  const pdfText = pdfBytes.toString('latin1');
+  const boxOf = (k) => (pdfText.match(new RegExp(String.raw`/${k} \[([^\]]+)\]`))?.[1] ?? '').split(' ').map(Number);
+  const trimBox = boxOf('TrimBox');
+  const trimMm = trimBox.length === 4 ? [((trimBox[2] - trimBox[0]) / 72) * 25.4, ((trimBox[3] - trimBox[1]) / 72) * 25.4].map((v) => Math.round(v)) : [];
+  check('Export PDF: A5 trim 148×210 mm, bleed box, crop marks, JPEG inside', pdfText.startsWith('%PDF-1.4') && JSON.stringify(trimMm) === '[148,210]' && /\/BleedBox/.test(pdfText) && /0\.25 w 0 0 0 RG/.test(pdfText) && /\/DCTDecode/.test(pdfText), JSON.stringify({ pdfFile, trimMm, size: pdfText.length }));
+  if (process.env.KEEP_PDF && pdfFile) fs.writeFileSync(process.env.KEEP_PDF, pdfBytes);
   await state(() => window.__flyer.actions.backToGallery());
 
   // Brand kit: ◐ → Save as brand kit → listed in Show details → choosing it fills the empty footer.

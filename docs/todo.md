@@ -94,5 +94,6 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 ## Phase 4 — Print and AI
 - [ ] Evaluate background removal: ONNX in-process vs rembg sidecar. Feeds the generator: cutout templates and "text behind the subject".
 - Subject detection is complete and **on by default** (u2netp, WebGPU/CPU workers). Remaining clutter rejection and wall-poster-face filtering are tracked in section 2b (`subject-detection-plan.md`).
-- [ ] CMYK export + ICC + bleed/crop marks + PDF/X validation
+- [x] Print PDF with bleed and crop marks (2026-11-22, done.md)
+- [ ] CMYK: not built. A browser canvas is RGB only; a real CMYK PDF needs an ICC transform (e.g. FOGRA39/GRACoL via LittleCMS in Rust) and PDF/X-1a/X-4 output. Today the PDF is RGB and the export message tells the user to ask the print shop to convert (most shops' RIPs do). Build only if a shop rejects RGB.
 - [x] QR code element (2026-11-22, done.md)

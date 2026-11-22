@@ -35,6 +35,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 ## Testing
 
 `npm run test:e2e:features` exercises date-style settings, optional 9:16 generation/export/filtering, canvas text editing, zoom/pan, group selection/nudging and cleanup preview/apply with Revert.
+`node tests/e2e/run.mjs template-samples` renders the sampled-batch layouts (grid, collage, promo, admat, centerpiece) on BRAILLE into `reference/test-shows/braille/output/new-layouts-2026-11-22/` for review (needs `output/braille.flyer`).
 
 Editor controls: Ctrl+wheel zooms around the pointer; space-drag or middle-button drag pans; Fit resets the view. Shift-click selects multiple layers, and dragging from empty space makes a marquee. Multiple layers move, resize, rotate, nudge or delete together; grouped geometry commits as one undo step. Double-click text to edit; Ctrl+Enter or blur commits, Escape cancels. Alt bypasses snapping while dragging a single layer.
 
@@ -49,7 +50,7 @@ Shared fixtures are in `__tests__/helpers.ts`, with a fake `measure` (0.55 em pe
 
 | Command | What |
 |---|---|
-| `npm run test:e2e` | Main workflow on the web build with the fixtures in `tests/e2e/fixtures/`: dialog, 24 flyers, band logo, star/reject, more like this, edit round trip, show edit, export, save, reopen |
+| `npm run test:e2e` | Main workflow on the web build with the fixtures in `tests/e2e/fixtures/`: dialog, 24 flyers, band logo, star/reject, more like this, edit round trip, show edit, export (PNG, print PDF), QR, save, reopen |
 | `npm run test:e2e:braille` | The real BRAILLE show from `reference/test-shows/braille/` (skipped if absent). Spanish (`--lang=es-MX`). Writes the 24 flyers to `…/output/` for visual review |
 | `npm run test:e2e:braille-open` | Opens `output/braille.flyer` and opens card 8 in the editor (the "edit it myself" path) |
 | `npm run test:e2e:desktop` | The release exe with real system fonts (build it first) |

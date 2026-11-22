@@ -18,6 +18,7 @@ import { mirroredFaces, mirrorUseful } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { subjectFor } from './subject';
 import { qrSvg } from '../model/qr';
+import { printPdf } from '../model/pdf';
 import { saveBrandKit } from './brandKits';
 import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
@@ -581,6 +582,22 @@ export const actions = {
       const res = photoResolution(doc);
       const soft = res && res.scale < LOW_RES ? ` · ⚠ the photo is enlarged ${(1 / res.scale).toFixed(1)}× and will look soft` : '';
       if (saved) notify(`Exported ${saved} (${doc.artboard.width}×${doc.artboard.height})${soft}`);
+    }),
+
+  /** Print PDF of the flyer open in the editor: 300 dpi JPEG, trim/bleed boxes, crop marks when it has a bleed. */
+  exportPdf: () =>
+    run('Export PDF', async () => {
+      syncEditor();
+      const doc = useDoc.getState().doc;
+      const ab = doc.artboard;
+      const bmp = await createImageBitmap(await renderPng(doc));
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      c.getContext('2d')!.drawImage(bmp, 0, 0);
+      const jpeg = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.95 })).arrayBuffer());
+      const pdf = printPdf({ jpeg, width: bmp.width, height: bmp.height, bleed: Math.round((ab.bleed * bmp.width) / ab.width), dpi: (300 * bmp.width) / ab.width, title: exportBase(doc) });
+      const saved = await backend.exportPng(new Blob([pdf], { type: 'application/pdf' }), `${exportBase(doc)}-${ab.presetId}.pdf`);
+      const marks = ab.bleed > 0 ? ', crop marks' : '';
+      if (saved) notify(`Exported ${saved} (RGB, 300 dpi${marks}). Ask the print shop to convert to CMYK.`);
     }),
 
   /** Exports starred flyers (or the given ids) into one folder. */

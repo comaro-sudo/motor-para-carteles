@@ -141,12 +141,14 @@ fn raw_body<'a>(request: &'a tauri::ipc::Request<'_>) -> Result<&'a Vec<u8>, Str
 
 // --- Single PNG export -----------------------------------------------------------
 
-/// Saves PNG bytes (raw request body) via a save dialog. Returns the file name, or None if cancelled.
+/// Saves PNG (or print PDF, by the suggested name's extension) bytes from the raw request body via a
+/// save dialog. Returns the file name, or None if cancelled.
 #[tauri::command]
 pub async fn export_png(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
     let bytes = raw_body(&request)?;
     let suggested = header_name(&request).unwrap_or_else(|_| "flyer.png".into());
-    let Some(path) = app.dialog().file().add_filter("PNG image", &["png"]).set_file_name(&suggested).blocking_save_file() else {
+    let (label, ext) = if suggested.to_lowercase().ends_with(".pdf") { ("PDF for print", "pdf") } else { ("PNG image", "png") };
+    let Some(path) = app.dialog().file().add_filter(label, &[ext]).set_file_name(&suggested).blocking_save_file() else {
         return Ok(None);
     };
     let path = path.into_path().map_err(|e| e.to_string())?;
