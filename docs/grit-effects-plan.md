@@ -73,3 +73,6 @@ All are deterministic (seeded by the recipe) and sized in **artboard units**, so
 ## Open questions
 - Which finishes, if any, should join the first batch by default? Decide after seeing M1 and M2 output.
 - Halftone dot size and riso misregistration strength: start subtle, then tune on BRAILLE contact sheets with you.
+
+## WebGL2: measured, not built (2026-11-22)
+Steady-state cost of the CPU finishes on four BRAILLE posters (browser build, this PC): full-size PNG export clean 235 ms → grain 366 ms → paper+folds 559 ms; thumbnails +28 ms / +115 ms. The PNG encode dominates exports. Not worth a second (GPU) renderer; revisit if a new finish costs > 1 s per export.

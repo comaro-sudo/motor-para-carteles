@@ -86,7 +86,7 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [x] Unit tests for the store (undo merge, reorder: built in `src/store/docStore.test.ts`)
 
 ## Phase 3 — Shader and grit pipeline (plan: `grit-effects-plan.md`: a "Finish" style axis, CPU first, WebGL2 only if measured; procedural textures, no image files)
-- [ ] WebGL2 effect pipeline
+- [x] ~~WebGL2 effect pipeline~~ measured, not built (2026-11-22). CPU finishes on BRAILLE posters, steady state: full 1080×1440 PNG export clean 235 ms, grain 366 ms, paper+folds 559 ms; thumbnails +28 ms (grain) / +115 ms (paper+folds). Grain in a first batch (100 posters) costs ≈ 3 s of a 33 s thumbnail pass. A GPU path would save seconds, not minutes, and adds a second renderer to keep identical. Revisit only if new finishes are much heavier.
 - [ ] One-ink photocopy (xerox), RGB split. (Grain built 2026-11-21; halftone built and removed 2026-11-22: user didn't like it.)
 - [ ] Riso two-ink look with misregistration (as in De La Montaña)
 - [x] Tape (2026-11-22, done.md); paper texture exists as the Paper + Folds finish
