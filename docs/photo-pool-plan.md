@@ -1,6 +1,6 @@
 # Plan: photo pool controls and the low-resolution warning
 
-Status: **part A built 2026-11-21** (done.md); part B planned. TODO "Next up" items 4 and 5.
+Status: **built 2026-11-21** (done.md), parts A and B. TODO "Next up" items 4 and 5.
 
 ## Part A — Remove a photo from the pool, or keep it but "don't use"
 **Why:** a photo that suits no flyer (the cluttered BRAILLE drummer shot) can only be removed today in Show details, and the lineup strip keeps picking it because it is the one wide photo.

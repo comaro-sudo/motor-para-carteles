@@ -87,6 +87,16 @@ export default async function () {
   const coverCount = Object.values(covering).reduce((s, x) => s + x, 0);
   check('flyers that still cover a face', true, `${coverCount} of ${n} ${JSON.stringify(covering)}`);
 
+  // Low-res warning (photo-pool-plan.md part B): which photos get "⚠ low-res" flyers. Punkis (720 px wide) must.
+  const lowRes = await page.evaluate(() => {
+    const { useProject, photoResolution } = window.__flyer;
+    const { variants, assets } = useProject.getState();
+    const by = {};
+    for (const v of variants) if ((photoResolution(v.doc)?.scale ?? 1) < 0.75) by[assets[v.recipe.photoId].name.slice(0, 40)] = (by[assets[v.recipe.photoId].name.slice(0, 40)] ?? 0) + 1;
+    return by;
+  });
+  const punkisLow = Object.entries(lowRes).some(([k]) => /punki/i.test(k));
+  check('low-res flyers flagged (Punkis among them when in the batch)', !photos.some((f) => /punkis/i.test(f)) || punkisLow, JSON.stringify(lowRes));
   const logosOk = (o) => o.at.length === Math.min(12, o.outlined);
   // User 2026-11-21: white logos over light photos get a very subtle black outline.
   const outlinedLogos = await page.evaluate(() => {

@@ -115,13 +115,21 @@ function DropZone({
   );
 }
 
+/** Short side below this (px): the photo is fine on Instagram but soft full-page or printed. */
+const SMALL_PHOTO = 900;
+
 function Thumbs({ items, onRemove, contain, unused, onToggleUse }: { items: Asset[]; onRemove: (i: number) => void; contain?: boolean; unused?: string[]; onToggleUse?: (id: string) => void }) {
   useAssetUrls((s) => s.urls); // re-render when pixels arrive
   return (
     <>
       {items.map((p, i) => (
         <div key={p.id} className={`thumb${contain ? ' contain' : ''}${unused?.includes(p.id) ? ' unused' : ''}`}>
-          <img src={assetUrl(p.id)} alt={p.name} />
+          <img src={assetUrl(p.id)} alt={p.name} title={`${p.name}: ${p.width} × ${p.height} px`} />
+          {!contain && Math.min(p.width, p.height) < SMALL_PHOTO && (
+            <span className="thumb-small" title={`${p.width} × ${p.height} px: fine for Instagram, soft when printed or used full-page`} data-testid="photo-small">
+              small
+            </span>
+          )}
           {onToggleUse && (
             <button type="button" className="thumb-use" title={unused?.includes(p.id) ? 'Not used for new flyers: click to use it' : 'Used for new flyers: click to stop'} onClick={() => onToggleUse(p.id)} data-testid="photo-use">
               {unused?.includes(p.id) ? 'not used' : 'used'}

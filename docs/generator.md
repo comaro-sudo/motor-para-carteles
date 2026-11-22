@@ -115,6 +115,7 @@ A photo flatter than the 3:4 poster frame (height/width < 1.3: square or landsca
 
 
 ## Big batches: gallery, ranking, sampled batches (2026-11-21)
+- **Low-res warning** (`photoResolution` in `photoMetrics.ts`): photo pixels shown across the frame ÷ the frame's width on the flyer; below 0.75 the card says "⚠ low-res" (tooltip with both widths), and PNG export notes it. Show details marks photos with a short side under 900 px as "small". Note: photos are stored at ≤ 2560 px, so very large print presets can flag photos that were bigger originally.
 - **Photo pool controls** (card menu ▣): "Don't use this photo" (`show.unusedPhotoIds`: `planRecipes` and `avoidCoveredFaces` skip it, its flyers are dimmed and rank × 0.5) and "Remove photo and its flyers" (out of `photoIds`, untouched flyers rejected, starred/edited kept, confirmed first). Show details has a used / not used toggle per photo.
 - **Versions switches** (show dialog, saved as `show.batch`, all on by default): colour/B&W twin, dark version (house/editorial), also without the band name (only when the event name contains it). `firstBatch()` in `generator.ts` plans the batch for both the app and the dialog's live "≈ N flyers" count (≈ because the number of dark versions depends on the seed).
 - **Gallery** (`model/gallery.ts`, pure): filters by photo, layout, look (colour, B&W, duotone, neon, dark) and band name; "One card per flyer" collapses a flyer with its twins (same layout, photo, seed and band name) into one card with Colour / B&W / Dark buttons; group by photo or layout.

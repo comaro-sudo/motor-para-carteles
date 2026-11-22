@@ -4,7 +4,7 @@
  * - a weight per photo and frame shape, for ranking photos
  */
 import { hexToHsl } from './color';
-import { GRID_H, GRID_W, type Asset, type Crop, type Levels, type PhotoAnalysis, type Style } from './types';
+import { GRID_H, GRID_W, type Asset, type Crop, type FlyerDoc, type ImageElement, type Levels, type PhotoAnalysis, type Style } from './types';
 
 /**
  * Average brightness of `region` (fractions of the frame) of a photo shown with `crop`.
@@ -118,4 +118,22 @@ export function looksLikeLogo(a: Asset): boolean {
   const sd = Math.sqrt(border.reduce((s, v) => s + (v - mean) ** 2, 0) / border.length);
   const c = an.content ?? { x: 0, y: 0, w: 1, h: 1 };
   return sd < 0.03 && (mean < 0.12 || mean > 0.88) && c.w * c.h < 0.7;
+}
+
+/** Below this many photo pixels per flyer pixel, the photo looks soft ("⚠ low-res"). */
+export const LOW_RES = 0.75;
+
+/**
+ * Photo pixels vs flyer pixels for the main photo (photo-pool-plan.md part B): `scale` < 1 means
+ * the photo is enlarged. `haveW` = photo pixels shown across the frame, `needW` = the frame's width
+ * on the flyer. The `_mirrors` companion has the same width as its photo, so it counts the same.
+ */
+export function photoResolution(doc: FlyerDoc): { scale: number; haveW: number; needW: number; photoW: number; photoH: number } | undefined {
+  const el = doc.elements.find((e): e is ImageElement => e.type === 'image' && e.bind === 'mainPhoto' && e.visible);
+  const a = el && doc.assets[el.assetId];
+  if (!el || !a?.width) return undefined;
+  const needW = el.w * doc.artboard.width;
+  const haveW = (el.crop?.w ?? 1) * a.width;
+  const original = a.mirrorOf ? doc.assets[a.mirrorOf] : a;
+  return { scale: haveW / needW, haveW: Math.round(haveW), needW: Math.round(needW), photoW: original?.width ?? a.width, photoH: original?.height ?? a.height };
 }

@@ -862,3 +862,16 @@ button.link {
 .thumb.unused .thumb-use {
   color: #f59e0b;
 }
+.card-label .low-res {
+  color: #fbbf24;
+}
+.thumb .thumb-small {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  font-size: 9px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(146, 64, 14, 0.85);
+  color: #fde68a;
+}

@@ -132,3 +132,22 @@ describe('logo fallback (no logo.* file)', () => {
     expect(looksLikeLogo(makeAsset({ width: 10, height: 10, analysis: { ...base, background: 'transparent', faces: [{ x: 0, y: 0, w: 0.5, h: 0.5 }] } }))).toBe(false);
   });
 });
+
+describe('low-resolution warning', () => {
+  it('a 720 px photo full-bleed on the 1080 px poster is low-res; the same photo in a smaller frame is not', async () => {
+    const { photoResolution, LOW_RES } = await import('../photoMetrics');
+    const punkis = { ...makeAsset({ width: 720, height: 1280 }), id: 'p' };
+    const doc = (w: number, crop = { x: 0, y: 0.1, w: 1, h: 0.75 }) => ({
+      ...newDoc(),
+      assets: { p: punkis },
+      elements: [{ ...makeImage(punkis, { bind: 'mainPhoto', x: 0, y: 0, w, aspect: 1.33, crop }), assetId: 'p' }],
+    });
+    const full = photoResolution(doc(1))!;
+    expect(full.needW).toBe(1080);
+    expect(full.haveW).toBe(720);
+    expect(full.scale).toBeLessThan(LOW_RES);
+    expect(photoResolution(doc(0.6))!.scale).toBeGreaterThan(LOW_RES); // 648 px frame
+    // A tight crop (half the width) enlarges it more.
+    expect(photoResolution(doc(0.6, { x: 0.25, y: 0, w: 0.5, h: 0.5 }))!.scale).toBeLessThan(LOW_RES);
+  });
+});

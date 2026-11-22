@@ -8,7 +8,7 @@
 2. ~~Batch size control~~: done 2026-11-21 (version switches in the show dialog).
 3. ~~Faster batches~~: done 2026-11-21 (first cards in 2.5 s, whole BRAILLE batch 9.7 s instead of 23.7 s).
 4. ~~"Don't use this photo" / "Remove photo"~~: done 2026-11-21.
-5. **Low-resolution warning** for photos too small for print (Punkis, 720 px). Plan: `photo-pool-plan.md` part B.
+5. ~~Low-resolution warning~~: done 2026-11-21.
 6. **ARM64 installer + new bundle identifier** (one rebuild/reinstall cycle; needs the identifier decision). Plan: `installer-plan.md` §10, §12.
 7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
 8. **Image clean-up M1**: screenshot UI removal, transparent logos, duplicates. Plan: `image-cleanup-plan.md` ("Update 2026-11-21").
@@ -53,7 +53,6 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - [ ] Date style presets (weekday/year on-off, separator, long/short month, ordinals, case)
 
 ## Installer (x64 built 2026-11-17, see done.md and `installer-plan.md`)
-- [ ] Source photos at low resolution (Punkis: 720 px wide) look soft in print presets: warn in the show dialog / on the card when a photo is too small for the chosen format
 - [ ] Clean-VM checks: W10 22H2 x64 without updates (WebView2 missing → the installer downloads it), W11 x64; install online, then network off → full workflow → uninstall. Only tested on this dev PC so far (ARM64, x64 emulation)
 - [ ] Code signing (SmartScreen warns "unknown publisher" until then): certificate or Azure Trusted Signing. Decision pending
 - [ ] Bundle identifier `com.flyerengine.app` ends in `.app` (Tauri warns; harmless on Windows). Plan: `installer-plan.md` §12 (only a WebView2 cache lives in the data folder today, so changing it now costs nothing; do it with milestone 2)

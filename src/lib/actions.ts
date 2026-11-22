@@ -15,6 +15,7 @@ import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
 import { mirroredFaces, mirrorUseful } from '../model/mirror';
+import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
@@ -469,7 +470,9 @@ export const actions = {
       const doc = useDoc.getState().doc;
       const blob = await renderPng(doc);
       const saved = await backend.exportPng(blob, `${exportBase(doc)}-${doc.artboard.presetId}.png`);
-      if (saved) notify(`Exported ${saved} (${doc.artboard.width}×${doc.artboard.height})`);
+      const res = photoResolution(doc);
+      const soft = res && res.scale < LOW_RES ? ` · ⚠ the photo is enlarged ${(1 / res.scale).toFixed(1)}× and will look soft` : '';
+      if (saved) notify(`Exported ${saved} (${doc.artboard.width}×${doc.artboard.height})${soft}`);
     }),
 
   /** Exports starred flyers (or the given ids) into one folder. */
@@ -488,7 +491,8 @@ export const actions = {
         busy(`Exporting ${i + 1}/${list.length}…`);
         await backend.writeExport(await renderPng(v.doc), `${exportBase(v.doc)}-${String(i + 1).padStart(2, '0')}-${v.recipe?.templateId ?? 'custom'}.png`);
       }
-      notify(`Exported ${list.length} flyer${list.length > 1 ? 's' : ''} to ${dir}`);
+      const soft = list.filter((v) => (photoResolution(v.doc)?.scale ?? 1) < LOW_RES).length;
+      notify(`Exported ${list.length} flyer${list.length > 1 ? 's' : ''} to ${dir}${soft ? ` · ⚠ ${soft} with a low-res photo (soft when printed)` : ''}`);
     }),
 
   /** Adds images to the flyer open in the editor. */

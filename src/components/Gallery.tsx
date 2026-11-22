@@ -4,6 +4,7 @@ import { faceOverlaps } from '../model/faceLayout';
 import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type GalleryFacets } from '../model/gallery';
 import type { Treatment, Variant } from '../model/types';
 import { measureText } from '../lib/measure';
+import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { getTemplate, TEMPLATES } from '../model/templates';
 import { useProject, visibleVariants, type GalleryFilter } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
@@ -103,6 +104,8 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
   // Only this card's thumbnail: a new thumbnail elsewhere doesn't re-render every card.
   const thumb = useProject((s) => s.thumbs[v.id]);
   const coversFace = useMemo(() => faceOverlaps(v.doc, measureText).length > 0, [v.doc]);
+  const res = useMemo(() => photoResolution(v.doc), [v.doc]);
+  const lowRes = !!res && res.scale < LOW_RES;
   const t = v.recipe ? getTemplate(v.recipe.templateId) : undefined;
   return (
     <div className={`card${v.starred ? ' starred' : ''}${v.rejected ? ' rejected' : ''}${photoUnused ? ' photo-unused' : ''}`} data-variant={v.id}>
@@ -128,6 +131,12 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
           {v.recipe && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
           {v.edited && <em className="edited"> · edited</em>}
           {photoUnused && <em className="unused" data-testid="photo-unused"> · photo not used</em>}
+          {lowRes && (
+            <em className="low-res" title={`The photo shows ${res!.haveW} px across a ${res!.needW} px wide frame: it will look soft, especially printed.`} data-testid="low-res">
+              {' '}
+              · ⚠ low-res
+            </em>
+          )}
           {coversFace && (
             <em className="covers-face" title="Text or the logo covers a face on this flyer" data-testid="covers-face">
               {' '}
