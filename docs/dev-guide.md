@@ -68,7 +68,7 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
 Start-Process src-tauri\target\debug\flyer-engine.exe
 # then puppeteer.connect({ browserURL: 'http://127.0.0.1:9222' })
 ```
-Native dialogs (save/open/export) block automation. Test the Rust side with `cargo test` (`files.rs` has tests for name validation, the assets folder and pruning) and check dialogs by hand.
+Native dialogs (save/open/export) block automation; the folder pickers are the exception: the desktop e2e sets `FLYER_E2E_PICK_DIR` in the app's environment and they use that folder instead of a dialog. Test the Rust side with `cargo test` (`files.rs` has tests for name validation, the assets folder and pruning) and check dialogs by hand.
 
 ## Troubleshooting
 

@@ -11,7 +11,6 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Remaining, suggested order**
 1. Rebuild the installers (`npm run release`): the ones in `release/` predate everything above.
-5. Small test gaps: folder add/relink in the desktop e2e (needs a scripted dialog).
 - Waiting on the user: OK to delete the stale `%LOCALAPPDATA%\com.flyerengine.app` folder.
 - On hold: faster face detection (`face-threads-plan.md`), only for 100+ photo imports or slow PCs. Second face model, only if missed faces keep coming up (Mark faces… is the manual fix).
 - Only if needed: CMYK PDF (if a print shop rejects RGB); plastic-wrap overlay (low value).
@@ -71,7 +70,7 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - Rendering already uses hardware acceleration where WebView2 supports it; no separate task here.
 
 ## Follow-ups from P1–P4 (see done.md)
-- [ ] P3: test "Add new photos from the folder" and the remembered-folder relink in the desktop e2e (needs a scripted folder dialog; the Rust sidecar has a unit test)
+- [x] P3: desktop e2e covers Start from a folder, Add new photos from the folder and remembered-folder Relink (2026-11-22, done.md)
 - [ ] Faces: the detector can still miss faces (dim light, hands over the face, profiles). Manual fix exists since 2026-11-22 (editor → Mark faces…); a second model is still an option
 
 ## Phase 2+ — Editor features the templates need

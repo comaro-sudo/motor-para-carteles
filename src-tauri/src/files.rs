@@ -296,13 +296,23 @@ pub async fn read_project_asset(state: tauri::State<'_, ProjectState>, name: Str
 
 // --- Relink missing photos -------------------------------------------------------------
 
+/// A folder picked by the user. Tests set `FLYER_E2E_PICK_DIR` (in the app's own environment, never
+/// sent from the webview) so the desktop e2e can drive "Start from a folder", "Add new photos" and
+/// Relink without a native dialog it can't click.
+fn pick_folder(app: &AppHandle, title: &str) -> Option<PathBuf> {
+    if let Ok(dir) = std::env::var("FLYER_E2E_PICK_DIR") {
+        let p = PathBuf::from(dir);
+        return p.is_dir().then_some(p);
+    }
+    app.dialog().file().set_title(title).blocking_pick_folder()?.into_path().ok()
+}
+
 /// Asks for a folder and lists its images. Returns None if cancelled.
 #[tauri::command]
 pub async fn pick_relink_dir(app: AppHandle, state: tauri::State<'_, ProjectState>) -> Result<Option<Vec<FolderImage>>, String> {
-    let Some(dir) = app.dialog().file().set_title("Folder with the project's photos").blocking_pick_folder() else {
+    let Some(dir) = pick_folder(&app, "Folder with the project's photos") else {
         return Ok(None);
     };
-    let dir = dir.into_path().map_err(|e| e.to_string())?;
     let files = list_images(&dir);
     let list = files
         .iter()
@@ -316,10 +326,9 @@ pub async fn pick_relink_dir(app: AppHandle, state: tauri::State<'_, ProjectStat
 /// New project from a folder: asks for it and lists its images and text files. None if cancelled.
 #[tauri::command]
 pub async fn pick_source_folder(app: AppHandle, state: tauri::State<'_, ProjectState>) -> Result<Option<FolderContents>, String> {
-    let Some(dir) = app.dialog().file().set_title("Folder with the band photos, logo and event info").blocking_pick_folder() else {
+    let Some(dir) = pick_folder(&app, "Folder with the band photos, logo and event info") else {
         return Ok(None);
     };
-    let dir = dir.into_path().map_err(|e| e.to_string())?;
     let describe = |files: &[PathBuf]| -> Vec<FolderImage> {
         files
             .iter()

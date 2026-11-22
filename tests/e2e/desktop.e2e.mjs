@@ -6,6 +6,7 @@
  */
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { attachDesktop, check, failed, fillShow, FIXTURES, ROOT } from './lib.mjs';
 
@@ -13,8 +14,8 @@ const EXE = process.env.DESKTOP_EXE || path.join(ROOT, 'src-tauri/target/release
 const LOCAL = /^(https?:\/\/tauri\.localhost|tauri:|ipc:|https?:\/\/ipc\.localhost|data:|blob:|about:)/;
 
 /** Starts the exe with remote debugging; returns the process. */
-const launch = (args = []) =>
-  spawn(EXE, args, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' }, stdio: 'ignore' });
+const launch = (args = [], env = {}) =>
+  spawn(EXE, args, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222', ...env }, stdio: 'ignore' });
 const kill = (app) => {
   try {
     execSync(`taskkill /pid ${app.pid} /T /F`, { stdio: 'ignore' });
@@ -129,6 +130,72 @@ export default async function () {
       await browser.disconnect().catch(() => {});
     } finally {
       kill(second);
+    }
+  }
+  // P3: start from a folder, add photos dropped into it later, relink from the remembered folder. The folder
+  // dialog is answered through FLYER_E2E_PICK_DIR (set here, in the app's environment).
+  {
+    await new Promise((r) => setTimeout(r, 1500));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-folder-'));
+    const src = path.join(FIXTURES, 'show-folder');
+    for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(dir, f));
+    const third = launch([], { FLYER_E2E_PICK_DIR: dir });
+    try {
+      await new Promise((r) => setTimeout(r, 4000));
+      const { browser, page, errors } = await attachDesktop();
+      await page.waitForSelector('[data-testid=from-folder]', { timeout: 30000 });
+      await page.click('[data-testid=from-folder]');
+      await page.waitForFunction(() => document.querySelectorAll('.photo-pool .thumb').length >= 4 && document.querySelector('input[name=headliner]').value, { timeout: 120000 });
+      const filled = await page.evaluate(() => ({ photos: document.querySelectorAll('.photo-pool .thumb').length, headliner: document.querySelector('input[name=headliner]').value, logo: !!document.querySelector('.band-logo img') }));
+      await page.click('.show-dialog button[type=submit]');
+      await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length > 0 && !document.querySelector('.show-dialog'), { timeout: 180000 });
+      check('desktop: Start from a folder fills photos, logo and event info', filled.photos >= 4 && !!filled.headliner && filled.logo, JSON.stringify(filled));
+      // A photo copied into the folder later shows up with "Add new photos from the folder".
+      fs.copyFileSync(path.join(FIXTURES, 'band5.jpg'), path.join(dir, 'band5.jpg'));
+      const before = await page.evaluate(() => window.__flyer.useProject.getState().show.photoIds.length);
+      await page.evaluate(() => [...document.querySelectorAll('.gallery-bar button')].find((b) => /Show details/.test(b.textContent))?.click());
+      await page.waitForSelector('[data-testid=add-from-folder]', { timeout: 10000 });
+      await page.click('[data-testid=add-from-folder]');
+      await page.waitForFunction((n) => document.querySelectorAll('.photo-pool .thumb').length > n, { timeout: 60000 }, before).catch(() => {});
+      const inDialog = await page.evaluate(() => document.querySelectorAll('.photo-pool .thumb').length);
+      await page.click('.show-dialog button[type=submit]');
+      await page.waitForFunction(() => !document.querySelector('.show-dialog'), { timeout: 180000 });
+      const after = await page.evaluate(() => window.__flyer.useProject.getState().show.photoIds.length);
+      check('desktop: Add new photos from the folder picks up a photo added later', inDialog === before + 1 && after === before + 1, JSON.stringify({ before, inDialog, after }));
+      // Relink: a photo marked missing is found again in the remembered source folder.
+      const rel = await page.evaluate(async () => {
+        const { useProject, actions } = window.__flyer;
+        const id = useProject.getState().show.photoIds[0];
+        useProject.setState({ missing: [id] });
+        await actions.relink();
+        return { missing: useProject.getState().missing.length };
+      });
+      check('desktop: Relink finds a missing photo in the remembered folder', rel.missing === 0, JSON.stringify(rel));
+      // Clean-up AI pack inside WebView2 (models load from the app, WASM): finds drawn text, fills it.
+      const ai = await page.evaluate(async () => {
+        const c = new OffscreenCanvas(640, 400);
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.fillStyle = '#7d9bbb'; g.fillRect(0, 0, 640, 400);
+        g.fillStyle = '#ffffff'; g.font = 'bold 56px sans-serif'; g.fillText('NOCTURNA', 160, 220);
+        try {
+          const boxes = await window.__flyer.ai.findText(await c.convertToBlob());
+          const img = g.getImageData(0, 0, 640, 400);
+          const mask = new Uint8Array(640 * 400).fill(255);
+          for (const b of boxes) for (let y = Math.max(0, Math.floor(b.y * 400) - 4); y < Math.min(400, Math.ceil((b.y + b.h) * 400) + 4); y++) for (let x = Math.max(0, Math.floor(b.x * 640) - 4); x < Math.min(640, Math.ceil((b.x + b.w) * 640) + 4); x++) mask[y * 640 + x] = 0;
+          const out = await window.__flyer.ai.inpaint(img, mask);
+          let white = 0;
+          for (let i = 0; i < out.length; i += 4) if (out[i] > 235 && out[i + 1] > 235 && out[i + 2] > 235) white++;
+          return { boxes: boxes.length, white };
+        } catch (e) {
+          return { error: String(e) };
+        }
+      });
+      check('desktop: clean-up AI pack (find text + AI fill) runs in WebView2', ai.boxes >= 1 && ai.white < 50, JSON.stringify(ai));
+      check('desktop folder flow: no page errors', errors.length === 0, errors.join(' | '));
+      await browser.disconnect();
+    } finally {
+      kill(third);
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   }
   return failed();
