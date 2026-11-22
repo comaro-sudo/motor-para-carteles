@@ -6,6 +6,8 @@ import Konva from 'konva';
 import { hexToRgb } from '../model/color';
 import { folds, grain, GRAIN_CELL, GRAIN_STRENGTH, paper } from '../model/effects/grit';
 import type { Artboard, ImageElement, TextElement } from '../model/types';
+import { arcPath, labelBox, starburst } from '../model/label';
+import { measureText } from '../lib/measure';
 
 export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
   const fontPx = el.fontSize * ab.width;
@@ -36,6 +38,55 @@ export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
     shadowOpacity: 0.7,
     shadowBlur: fontPx * 0.25,
     shadowOffset: { x: 0, y: fontPx * 0.04 },
+  };
+}
+
+/** The shape behind a labelled text (box, pill, starburst), positioned and rotated with the text. */
+export function labelAttrs(el: TextElement, ab: Artboard): Konva.ShapeConfig | null {
+  if (!el.label) return null;
+  const box = labelBox(el, ab.width, ab.height, measureText);
+  const shape = el.label.shape;
+  const pts = shape === 'starburst' ? starburst(box) : null;
+  const r = shape === 'pill' ? box.h / 2 : shape === 'box' ? Math.min(box.h, box.w) * 0.06 : 0;
+  return {
+    id: `${el.id}-label`,
+    x: el.x * ab.width,
+    y: el.y * ab.height,
+    rotation: el.rotation,
+    opacity: el.opacity,
+    visible: el.visible,
+    listening: false,
+    fill: el.label.fill,
+    sceneFunc: (ctx, node) => {
+      ctx.beginPath();
+      if (pts) {
+        ctx.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+        ctx.closePath();
+      } else {
+        const { x, y, w, h } = box;
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+      ctx.fillStrokeShape(node);
+    },
+  };
+}
+
+/** Konva TextPath attributes for text on an arc (same font settings as textAttrs). */
+export function textPathAttrs(el: TextElement, ab: Artboard): Konva.TextPathConfig {
+  const base = textAttrs(el, ab);
+  const width = el.w * ab.width;
+  return {
+    ...(base as Konva.TextPathConfig),
+    data: arcPath(width, el.fontSize * ab.width, el.arc ?? 0),
+    align: el.align === 'left' ? 'left' : el.align === 'right' ? 'right' : 'center',
+    width: undefined,
+    scaleX: 1,
   };
 }
 

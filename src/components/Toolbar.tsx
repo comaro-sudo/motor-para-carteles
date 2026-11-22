@@ -39,6 +39,15 @@ export function Toolbar() {
           </div>
           <div className="tb-group">
             <button onClick={() => addText()} title="Add text (T)">+ Text</button>
+            <button
+              onClick={() =>
+                addText({ text: 'FREE', fontSize: 0.05, fill: '#111111', align: 'center', x: 0.68, y: 0.06, w: 0.22, rotation: -12, name: 'Badge', label: { shape: 'starburst', fill: '#facc15', padding: 0.45 } })
+              }
+              title="Add a starburst badge (FREE, 18+, 2x1…)"
+              data-testid="add-badge"
+            >
+              + Badge
+            </button>
             <button onClick={() => fileInput.current?.click()} title="Add image (or drop files on the canvas)">+ Image</button>
             <input
               ref={fileInput}

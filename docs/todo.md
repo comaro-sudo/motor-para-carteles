@@ -75,9 +75,9 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Phase 2+ — Editor features the templates need
 - [ ] House templates / brand kits: save a layout + fonts + colours + footer and reuse it per show
-- [ ] Text background labels (fill + padding behind text) for sticker/box styles
-- [ ] Text on a path (Konva `TextPath`)
-- [ ] Starburst badges (FREE W/ RSVP, 18+, 2x1, countdown)
+- [x] Text background labels: box / pill / starburst behind a text layer (`TextElement.label`), Inspector "Background" row (2026-11-22)
+- [x] Text on a path: arc bend −1…1 (`TextElement.arc`, Konva `TextPath`), Inspector "Arc" slider (2026-11-22)
+- [x] Starburst badges: toolbar "+ Badge" (starburst label, rotated) (2026-11-22)
 - [x] Re-fit the headliner font size when the name changes (built: updates `fontSize` and `stretch` on name change)
 - [ ] Multiple dates/venues on one flyer (tour list)
 - Deferred: linked Story/Square/Print artboards are outside the currently approved format scope. Optional 9:16 output is built.

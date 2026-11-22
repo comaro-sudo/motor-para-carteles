@@ -89,7 +89,9 @@ export function textBox(el: TextElement, W: number, H: number, measure: Measure)
   }
   const x0 = el.x * W;
   const x = el.align === 'center' ? x0 + (boxW - widest) / 2 : el.align === 'right' ? x0 + boxW - widest : x0;
-  return { x, y: el.y * H, w: widest, h: fontPx * el.lineHeight * lines };
+  // Text on an arc takes more height (the curve's rise or dip).
+  const arcExtra = el.arc ? Math.abs(el.arc) * boxW * 0.25 : 0;
+  return { x, y: el.y * H, w: widest, h: fontPx * el.lineHeight * lines + arcExtra };
 }
 
 /** Blocks that must not cover faces: every visible text, and every image that isn't a face-carrying photo. */

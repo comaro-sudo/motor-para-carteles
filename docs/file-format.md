@@ -61,6 +61,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - Every variant stores its elements even if it could be rebuilt from the recipe. That keeps files faithful across app versions, even if a template changes.
 - Unused assets (not in the photo pool, logos or any element) are dropped on save.
 - 2026-11-22: `show.room?: string` (room/stage e.g. "Side Room", formatted alongside the venue name), `show.releaseNote?: string` (e.g. album release or special note), `show.extras?: string` (e.g. "+ VIP meet & greet", "costume contest"), `show.freeWithRsvp?: boolean` (formats price as "FREE W/ RSVP" or "ENTRADA LIBRE C/ RSVP", with optional door cover).
+- 2026-11-22: text `label` (`{ shape: 'box'|'pill'|'starburst', fill, padding }`) and `arc` (−1…1).
 - 2026-11-22: `analysis.facesManual` (face list corrected by hand in the editor).
 - 2026-11-22: `show.dateStyle?: { preset: 'template'|'dots'|'plain'|'long'|'numeric', weekday?, year?, month?: 'short'|'long', separator?, ordinals?, case?: 'upper'|'title' }`. Missing preserves each template's existing style; explicit options are saved per project.
 - 2026-11-22: `show.batch.portrait916` (missing/false = off) adds a 9:16 copy of every first-batch recipe. `recipe.format?: 'ig-3x4'|'portrait-9x16'` overrides the project preset. The 9:16 preset is 1080×1920, with text safe in x=54…950, y=240…1480; exports use `-9x16`.

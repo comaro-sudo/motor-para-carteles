@@ -366,6 +366,32 @@ export default async function () {
   const chipsAfter = await page.$('[data-testid=lock-chips]');
   check('lock the look: chip shown, "Generate more" keeps it, ✕ clears it', /Look/.test(chip) && JSON.stringify(lockedLooks) === JSON.stringify([pair.bTreatment]) && !chipsAfter, JSON.stringify({ chip, lockedLooks }));
 
+  // Editor extras (2026-11-22): + Badge adds a starburst label; text on an arc renders.
+  const anyId = await state(() => window.__flyer.useProject.getState().variants.find((v) => v.recipe && !v.rejected).id);
+  await state((id) => window.__flyer.actions.openVariant(id), anyId);
+  await page.waitForSelector('[data-testid=add-badge]');
+  await page.click('[data-testid=add-badge]');
+  const badge = await state(async () => {
+    const { useDoc, renderPng } = window.__flyer;
+    const s = useDoc.getState();
+    const b = s.doc.elements.find((e) => e.name === 'Badge');
+    // Bend another text layer along an arc.
+    const other = s.doc.elements.find((e) => e.type === 'text' && e.id !== b.id);
+    s.updateElement(other.id, { arc: 0.4 });
+    const doc = useDoc.getState().doc;
+    const bmp = await createImageBitmap(await renderPng(doc));
+    const g = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+    g.drawImage(bmp, 0, 0);
+    const W = bmp.width;
+    const H = bmp.height;
+    const d = g.getImageData(Math.round(b.x * W), Math.round(b.y * H) - 20, Math.round(b.w * W), Math.round(0.12 * H)).data;
+    let yellow = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 220 && d[i + 1] > 180 && d[i + 2] < 80) yellow++;
+    return { shape: b.label?.shape, yellow: yellow / (d.length / 4), arc: useDoc.getState().doc.elements.find((e) => e.id === other.id).arc };
+  });
+  check('+ Badge: starburst label drawn behind the text; arc text renders', badge.shape === 'starburst' && badge.yellow > 0.15 && badge.arc === 0.4, JSON.stringify(badge));
+  await state(() => window.__flyer.actions.backToGallery());
+
   // Image clean-up on import (image-cleanup-plan.md M1): an Instagram grid tile under the mouse (darkened to 70%,
   // white ♥/💬 counts, white page strip below) and a smaller B&W copy of a photo already in the pool.
   const fx = (f) => fs.readFileSync(path.join(FIXTURES, f)).toString('base64');

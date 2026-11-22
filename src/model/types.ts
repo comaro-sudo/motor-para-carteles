@@ -76,6 +76,17 @@ export interface TextElement extends BaseElement {
   stretch?: number;
   /** Soft dark drop shadow for legibility over photos. */
   shadow?: boolean;
+  /** A shape behind the text: sticker/box label, pill, or starburst badge (FREE, 18+, 2x1). */
+  label?: TextLabel;
+  /** Text along an arc: −1…1 (negative bends down, like a smile; 0 or missing = straight). */
+  arc?: number;
+}
+
+export interface TextLabel {
+  shape: 'box' | 'pill' | 'starburst';
+  fill: string;
+  /** Space around the text, as a fraction of the font size. */
+  padding: number;
 }
 
 /** Fractions (0–1) of the source image. */

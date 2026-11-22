@@ -226,6 +226,31 @@ function TextSection({ el }: { el: TextElement }) {
             onChange={(e) => set('shadow', { shadow: e.target.checked })}
           />
         </Row>
+        <Row label="Background">
+          <select
+            value={el.label?.shape ?? 'none'}
+            onChange={(e) =>
+              set('label', {
+                label: e.target.value === 'none' ? undefined : { fill: el.label?.fill ?? '#facc15', padding: el.label?.padding ?? 0.3, shape: e.target.value as NonNullable<TextElement['label']>['shape'] },
+              })
+            }
+            data-testid="text-label"
+          >
+            <option value="none">None</option>
+            <option value="box">Box</option>
+            <option value="pill">Pill</option>
+            <option value="starburst">Starburst</option>
+          </select>
+          {el.label && (
+            <>
+              <ColorField value={el.label.fill} onChange={(v) => set('labelFill', { label: { ...el.label!, fill: v } })} />
+              <input type="range" min={0} max={1} step={0.05} value={el.label.padding} title="Padding" onChange={(e) => set('labelPad', { label: { ...el.label!, padding: parseFloat(e.target.value) } })} />
+            </>
+          )}
+        </Row>
+        <Row label="Arc">
+          <input type="range" min={-1} max={1} step={0.05} value={el.arc ?? 0} onChange={(e) => set('arc', { arc: parseFloat(e.target.value) || undefined })} data-testid="text-arc" title="Bend the text along a curve (0 = straight)" />
+        </Row>
       </div>
       <Row label="">
         <button

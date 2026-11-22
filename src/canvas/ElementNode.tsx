@@ -1,13 +1,13 @@
 import type Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
-import { Image as KImage, Text } from 'react-konva';
+import { Image as KImage, Text, Shape, TextPath } from 'react-konva';
 import { getImage, useAssetUrls } from '../lib/assets';
 import { ensureFamily, useFonts } from '../lib/fonts';
 import type { Artboard, FlyerElement, ImageElement, TextElement } from '../model/types';
 import { useDoc } from '../store/docStore';
 import { useUi } from '../store/uiStore';
 import { snap, snapTargets } from '../model/snap';
-import { imageAttrs, isFiltered, outlinePad, textAttrs } from './attrs';
+import { imageAttrs, isFiltered, outlinePad, textAttrs, labelAttrs, textPathAttrs } from './attrs';
 
 type KEvt = Konva.KonvaEventObject<Event>;
 
@@ -93,7 +93,17 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
     void ensureFamily(el.fontFamily);
   }, [el.fontFamily]);
 
+  const label = labelAttrs(el, ab);
+  if (el.arc)
+    return (
+      <>
+        {label && <Shape {...label} />}
+        <TextPath key={version} {...textPathAttrs(el, ab)} {...handlers} name="element" />
+      </>
+    );
   return (
+    <>
+    {label && <Shape {...label} />}
     <Text
       // Remount when fonts finish loading so Konva re-measures the glyphs.
       key={version}
@@ -126,6 +136,7 @@ function TextNode({ el, ab }: { el: TextElement; ab: Artboard }) {
         updateElement(el.id, patch);
       }}
     />
+    </>
   );
 }
 
