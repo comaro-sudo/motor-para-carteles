@@ -10,7 +10,10 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 **Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
 
 **Remaining, suggested order**
-- `on-hold-plan.md` (2026-11-22): faster face detection done (worker pool; 25-photo upload 4.8 → 3.0 s); second face model evaluated, not adopted (YuNet found no useful extra face on BRAILLE), CMYK PDF built (LittleCMS, PDF/X-1a, the shop's profile or Windows' SWOP), plastic wrap rejected by the user after seeing samples (like xerox/riso).
+1. Cut-out: check that each face has a body under it in the mask (u2netp can drop a black shirt on a dark photo; shows only on light backgrounds).
+2. Image clean-up M3 leftover: logos on textured/photo backgrounds (needs a test set first).
+- Waiting on others: one Acrobat Preflight (PDF/X-1a) check of a CMYK PDF by a print shop.
+- Done or decided 2026-11-22 (`on-hold-plan.md`): faster face detection (worker pool), second face model (not adopted), CMYK PDF (built), plastic wrap (rejected).
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
@@ -56,11 +59,11 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 **Step 1 — Measure first.** ✅ Done (above); the import timing is printed by every BRAILLE e2e run.
 
 **Step 2 — Multi-threaded CPU detection** (on hold: detection is ~2 s per 26-photo import; revisit for much bigger photo sets). Plan: `face-threads-plan.md`. Recommended there: a pool of single-threaded workers (no COOP/COEP headers needed); the option below is the fallback. Threads are off today because the webview isn't cross-origin isolated. With isolation, detection could use 4 threads, roughly 2–3× faster on import (estimate, not measured).
-- [ ] Send `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp` from the app: Tauri v2 `app.security.headers` in `tauri.conf.json`. Do the same in `vite.config.ts` (`server.headers`, `preview.headers`) so dev and the e2e tests match the desktop app
-- [ ] Check that everything still loads under COEP: bundled fonts, the bundled ORT wasm, the model, blob/data URLs of photos, project assets read through Rust. The offline guard e2e must stay green
-- [ ] The threaded ORT build is already bundled by Vite (no `public/ort/` since 2026-11-22). Set `ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency)` only when `self.crossOriginIsolated` is true, otherwise keep 1 (automatic fallback, same code path)
-- [ ] Tests: desktop e2e asserts `crossOriginIsolated === true`; the faces found with 1 and 4 threads match (same boxes within rounding); import-time benchmark before/after in the e2e log
-- [ ] Optionally detect several photos in parallel (2 sessions) if a folder import is still slow
+- [x] ~~ Send `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp` from the app: Tauri v2 `app.security.headers` in `tauri.conf.json`. Do the same in `vite.config.ts` (`server.headers`, `preview.headers`) so dev and the e2e tests match the desktop app~~ not needed: the worker pool (option A) shipped 2026-11-22
+- [x] ~~ Check that everything still loads under COEP: bundled fonts, the bundled ORT wasm, the model, blob/data URLs of photos, project assets read through Rust. The offline guard e2e must stay green~~ not needed: the worker pool (option A) shipped 2026-11-22
+- [x] ~~ The threaded ORT build is already bundled by Vite (no `public/ort/` since 2026-11-22). Set `ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency)` only when `self.crossOriginIsolated` is true, otherwise keep 1 (automatic fallback, same code path)~~ not needed: the worker pool (option A) shipped 2026-11-22
+- [x] ~~ Tests: desktop e2e asserts `crossOriginIsolated === true`; the faces found with 1 and 4 threads match (same boxes within rounding); import-time benchmark before/after in the e2e log~~ not needed: the worker pool (option A) shipped 2026-11-22
+- [x] ~~ Optionally detect several photos in parallel (2 sessions) if a folder import is still slow~~ not needed: the worker pool (option A) shipped 2026-11-22
 
 **Step 3 — GPU (WebGPU): not for face detection.** For a model this small, GPU setup and copies cost more than the work. It also needs drivers, which can be missing or buggy on a fresh W10, a VM, old Intel graphics or ARM emulation. Supporting the GPU would mean writing a CPU fallback anyway, so it adds a second code path to test.
 - Subject masks already use WebGPU first, with a single-threaded CPU worker pool as fallback and parity coverage. Reuse that approach for future cutout/inpainting models; verify offline behavior and CPU fallback for each new model.
@@ -68,7 +71,7 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 ## Follow-ups from P1–P4 (see done.md)
 - [x] P3: desktop e2e covers Start from a folder, Add new photos from the folder and remembered-folder Relink (2026-11-22, done.md)
-- [ ] Faces: the detector can still miss faces (dim light, hands over the face, profiles). Manual fix exists since 2026-11-22 (editor → Mark faces…); a second model is still an option
+- [x] Faces: second model (YuNet) evaluated 2026-11-22, no gain on BRAILLE; Mark faces… stays the manual fix. Rerun `output/face-models-2026-11-22/yunet_eval.py` on a show where faces are missed
 
 ## Phase 2+ — Editor features the templates need
 - [x] Brand kits: ◐ → Save as brand kit (fonts, colours, layout, footer; kept on this PC); Show details → Brand kit (copy saved in the project; "Only its layout" option) (2026-11-22)
