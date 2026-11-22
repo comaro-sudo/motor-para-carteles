@@ -12,9 +12,9 @@
 6. ~~ARM64 installer + new bundle identifier~~: done 2026-11-21.
 7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
 8. ~~Image clean-up M1~~: core done 2026-11-21 (`image-cleanup-plan.md` "M1 as built"); the rest moved to M2.
-9. ~~Grit effects M1~~: done 2026-11-21 (review set `output/finishes-2026-11-21/`); M2: xerox, riso, paper/folds textures, whole-flyer grain.
+9. ~~Grit effects M1~~: done 2026-11-21. User verdict 2026-11-22: dither and halftone not liked (colour and B&W) → never batch defaults. Open: grain in batches? M2: xerox, riso, paper/folds textures, whole-flyer grain.
 10. ~~Subject detection~~: done 2026-11-21 as an opt-in (u2netp; ~2 s per photo in the app, so off by default). Keeps poster text off the band. Not solved: clutter score, wall-poster faces (`subject-detection-plan.md` "Result").
-- **Decide**: subject detection on by default? Only after making it faster (worker pool / threads / WebGPU for this model).
+- ~~Subject detection on by default~~: done 2026-11-22 (WebGPU in a worker, CPU worker pool fallback, starts as photos are added).
 - On hold: faster face detection (`face-threads-plan.md`): only for 100+ photo imports or slow PCs.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)

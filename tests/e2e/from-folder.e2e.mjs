@@ -32,8 +32,7 @@ export default async function () {
   check('versions: all on by default; live count; without-band-name halves it', boxes.length === 3 && boxes.every(([, c]) => c) && noBandOff * 2 === all && twinsOff < noBandOff && (await count()) === all, JSON.stringify({ all, noBandOff, twinsOff, boxes }));
 
   // "Find the band's shape" (subject-detection-plan.md): off by default; on → every photo gets a mask while generating.
-  check("find the band's shape: off by default", !(await page.$eval('[data-testid=find-subject]', (e) => e.checked)));
-  await page.click('[data-testid=find-subject]');
+  check("find the band's shape: on by default", await page.$eval('[data-testid=find-subject]', (e) => e.checked));
   const tSub = Date.now();
   await page.click('.show-dialog button[type=submit]');
   await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
@@ -47,7 +46,11 @@ export default async function () {
     const { show, assets } = window.__flyer.useProject.getState();
     return { saved: !!show.findSubject, withMask: show.photoIds.filter((id) => assets[id].analysis?.subject?.length === 768).length, n: show.photoIds.length };
   });
-  check('subject masks for every photo when asked', masks.saved && masks.withMask === masks.n, `${JSON.stringify(masks)} in ${((Date.now() - tSub) / 1000).toFixed(1)}s incl. generating`);
+  const sstats = await ev(async () => ({ ep: await window.__flyer.subjectBackend(), ms: window.__flyer.subjectStats.ms.map(Math.round) }));
+  check('subject masks for every photo (on by default; started while the details were checked)', masks.saved && masks.withMask === masks.n && sstats.ep !== 'none', `${sstats.ep} ${JSON.stringify(sstats.ms)} ms each · ` + `${JSON.stringify(masks)} in ${((Date.now() - tSub) / 1000).toFixed(1)}s incl. generating`);
+  // CPU fallback works and agrees with the pool (GPU when the machine has one).
+  const parity = await ev(() => window.__flyer.compareBackends(window.__flyer.useProject.getState().show.photoIds[0]));
+  check('subject mask: CPU fallback works and matches the GPU (mean difference < 0.05)', parity.cpu === 'wasm' && parity.diff !== null && parity.diff < 0.05, JSON.stringify(parity));
   check('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();
   return failed();

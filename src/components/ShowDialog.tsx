@@ -3,6 +3,7 @@ import { actions } from '../lib/actions';
 import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
 import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
 import { cleanLogo, cleanPhoto, describeEdits, dupes } from '../lib/clean';
+import { prefetchSubjects } from '../lib/subject';
 import { bandInEventName, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo } from '../model/eventInfo';
 import { DEFAULT_BATCH, firstBatch } from '../model/generator';
 import { resolveFontPairs } from '../model/fontPairs';
@@ -214,7 +215,7 @@ export function ShowDialog() {
       batch: { ...DEFAULT_BATCH, ...batch },
       originals: Object.values(assets).filter((a) => Object.values(assets).some((b) => b.derivedFrom === a.id)),
       unusedPhotoIds: unusedPhotoIds ?? [],
-      findSubject: !!findSubject,
+      findSubject: findSubject !== false, // on by default (user, 2026-11-21)
       support: support.length ? support : [{ name: '', origin: '' }],
       photos: photoIds.map((id) => assets[id]).filter(Boolean),
       logos: logoIds.map((id) => assets[id]).filter(Boolean),
@@ -248,6 +249,7 @@ export function ShowDialog() {
   };
   const addPhotos = async (as: Asset[]) => {
     const { photos, originals } = await cleanAll(as);
+    if (form.findSubject) prefetchSubjects(photos.map((p) => p.id));
     setForm((prev) => prev && withDupes({ ...prev, photos: [...prev.photos, ...photos], originals: [...prev.originals, ...originals] }));
   };
   const setBandLogo = async (a: Asset | null) => {
@@ -293,6 +295,8 @@ export function ShowDialog() {
       }
       const cleaned = await cleanAll([...imported, ...screenshots]);
       const photos = cleaned.photos;
+      // Start finding the band in the background while the details are checked.
+      if (form?.findSubject !== false) prefetchSubjects(photos.map((p) => p.id));
       const rawLogo = logoFile ? await importImageFile(await toFile(logoFile)) : null;
       const keyed = rawLogo ? await cleanLogo(rawLogo).catch(() => null) : null;
       const bandLogo = keyed ?? rawLogo;
@@ -620,7 +624,16 @@ export function ShowDialog() {
               )}
             </div>
             <label className="find-subject" title="Uses a small AI model on this PC (offline). Poster text then avoids the band's bodies and instruments, not only faces.">
-              <input type="checkbox" checked={form.findSubject} onChange={(e) => set({ findSubject: e.target.checked })} data-testid="find-subject" /> Find the band's shape in each photo (keeps poster text off bodies and instruments; about 2 s per photo, once)
+              <input
+                type="checkbox"
+                checked={form.findSubject}
+                onChange={(e) => {
+                  set({ findSubject: e.target.checked });
+                  if (e.target.checked) prefetchSubjects(form.photos.map((p) => p.id));
+                }}
+                data-testid="find-subject"
+              />{' '}
+              Find the band's shape in each photo (keeps poster text off bodies and instruments; starts in the background as photos are added)
             </label>
             <span className="hint" data-testid="batch-count">
               {batchCount === null ? 'Add photos to see how many flyers.' : `≈ ${batchCount} flyers`}

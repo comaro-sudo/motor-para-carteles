@@ -2,6 +2,13 @@
 
 Status: **planned 2026-11-21, not built.** User decision 2026-11-21: the installer may grow by **up to ~50 MB**, so prefer a model that finds people and instruments and can be reused for background removal. Still run the comparison spike first. TODO "Next up" item 6 (Phase 4).
 
+## On by default, faster (2026-11-22, user: "on by default, do the 3 options together")
+- **Web Workers** (`lib/subjectWorker.ts`, pool in `lib/subject.ts`): the first worker tries **WebGPU**; if it works it does every photo, otherwise 2–4 CPU workers (WASM, 1 thread each) share them. No COOP/COEP headers needed.
+- **Starts early:** masks start in the background as soon as photos are added in Show details (folder or drop); Generate waits only for unfinished ones, so flyers stay deterministic.
+- **Measured:** WebGPU ~160–175 ms per photo after a ~0.7 s warm-up, in headless Edge and in the desktop app (WebView2) on this PC (was ~2 s per photo on one CPU thread). BRAILLE (27 photos): whole batch 14.6 s (10.2 s without masks), first cards 7.6 s. The CPU fallback gives the same mask as the GPU (mean difference 0 on the test photo).
+- The WebGPU-capable runtime (`ort-wasm-simd-threaded.asyncify.wasm`, 28.7 MB, ~7 MB compressed) is bundled by Vite next to the worker; the old `public/ort/` copy is gone (it shipped the faces runtime twice).
+- Show details: "Find the band's shape" is ticked by default (`show.findSubject !== false`); `NO_SUBJECT=1` turns it off in the BRAILLE e2e.
+
 ## Result (2026-11-21)
 **Spike** (Python, 27 BRAILLE photos): u2netp 4.6 MB, ~100 ms/photo; silueta 44 MB, ~240 ms, not better (lost the drummer); MODNet 26 MB, ~200 ms, people only (no instruments) and it also picks the faces on wall posters. **Chosen: u2netp** (Apache-2.0): people + instruments, smallest, fastest. No model separates wall posters from the band (they are salient too), so problem 2 is **not** solved by the mask.
 

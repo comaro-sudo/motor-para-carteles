@@ -45,8 +45,8 @@ export default async function () {
     // Lineup as in source/event info.txt (order updated by the user 2026-11-18).
     acts: [['Punkis'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
   });
-  // FIND_SUBJECT=1: also find the band's shape (subject masks; slower).
-  if (process.env.FIND_SUBJECT) await page.click('[data-testid=find-subject]');
+  // NO_SUBJECT=1: don't find the band's shape (subject masks are on by default).
+  if (process.env.NO_SUBJECT) await page.click('[data-testid=find-subject]');
   const tSubmit = Date.now();
   await page.click('.show-dialog button[type=submit]');
   // First screen: the first 24 cards with their thumbnails (the rest stream in).
@@ -116,7 +116,9 @@ export default async function () {
     const ps = show.photoIds.map((id) => assets[id]);
     return { withMask: ps.filter((a) => a.analysis?.subject?.length === 768).length, n: ps.length, clutter: ps.map((a) => [a.name.slice(0, 22), Math.round((window.__flyer.clutterOf(a.analysis) ?? -1) * 100) / 100]).sort((p, q) => q[1] - p[1]) };
   });
-  check('subject masks only when asked (FIND_SUBJECT=1)', process.env.FIND_SUBJECT ? subj.withMask === subj.n : subj.withMask === 0, `${subj.withMask} of ${subj.n}`);
+  const sstats = await page.evaluate(async () => ({ ep: await window.__flyer.subjectBackend(), ms: window.__flyer.subjectStats.ms }));
+  const avg = sstats.ms.length ? sstats.ms.reduce((s, x) => s + x, 0) / sstats.ms.length : 0;
+  check('subject masks (on by default; NO_SUBJECT=1 turns them off)', process.env.NO_SUBJECT ? subj.withMask === 0 : subj.withMask === subj.n, `${subj.withMask} of ${subj.n} · ${sstats.ep}, ${Math.round(avg)} ms per photo in a worker`);
   const logosOk = (o) => o.at.length === Math.min(12, o.outlined);
   // User 2026-11-21: white logos over light photos get a very subtle black outline.
   const outlinedLogos = await page.evaluate(() => {

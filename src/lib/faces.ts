@@ -1,7 +1,7 @@
 /**
  * Face detection at photo import, so crops can aim for faces.
  * Model: Ultra-Light-Fast face detector (RFB-320, 1.2 MB, MIT), run locally with
- * ONNX Runtime Web (WASM, CPU). Files: public/models/, public/ort/ (see public/models/README.md).
+ * ONNX Runtime Web (WASM, CPU). Model in public/models/; the runtime is bundled by Vite (see public/models/README.md).
  */
 import type { InferenceSession } from 'onnxruntime-web';
 import type { Crop } from '../model/types';
@@ -19,7 +19,7 @@ async function getSession(): Promise<InferenceSession | null> {
   session ??= (async () => {
     try {
       const ort = await import('onnxruntime-web/wasm');
-      ort.env.wasm.wasmPaths = '/ort/';
+      // The runtime files are bundled by Vite (same origin, offline); no separate /ort/ copy.
       ort.env.wasm.numThreads = 1; // no cross-origin isolation in the webview
       ort.env.logLevel = 'error'; // the model's harmless "initializer in graph inputs" warnings
       ortModule = ort;

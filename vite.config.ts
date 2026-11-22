@@ -15,6 +15,8 @@ export default defineConfig(() => ({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
 
   build: { chunkSizeWarningLimit: 1500 },
+  // The subject-mask worker imports ONNX Runtime dynamically: ES-module workers.
+  worker: { format: "es" as const },
 
   // Unit tests live next to the code; never scan reference/ (thousands of third-party tests).
   test: {

@@ -54,7 +54,7 @@ Tauri's NSIS installer has a `webviewInstallMode` setting. Options:
 
 ## 5. Face detection offline
 
-- `ort.env.wasm.wasmPaths = '/ort/'` already points to bundled files. Check `onnxruntime-web` never falls back to jsDelivr when a file is missing (it can for some builds). Bundle exactly the files it requests, and add a test that fails if any request leaves `tauri://`/`http://tauri.localhost`.
+- (2026-11-22: the ONNX Runtime files are now bundled by Vite next to the code that loads them; no `/ort/` folder.) Earlier: `ort.env.wasm.wasmPaths = '/ort/'` pointed to bundled files. Check `onnxruntime-web` never falls back to jsDelivr when a file is missing (it can for some builds). Bundle exactly the files it requests, and add a test that fails if any request leaves `tauri://`/`http://tauri.localhost`.
 - The CSP (`connect-src 'self' ipc: …`) already blocks remote fetches, so a fallback would fail. That's safe, but faces would then silently stop working. The test catches it.
 - ARM64 WebView2 runs the same WASM, with no native ONNX build needed.
 

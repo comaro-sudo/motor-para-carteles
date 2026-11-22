@@ -62,6 +62,13 @@ export default async function () {
       }, fs.readFileSync(group).toString('base64'));
       check('face detection works in the desktop app', faces >= 2, `${faces} faces in the band photo`);
     }
+    // Subject masks inside WebView2: the pool (GPU when the PC has one, else CPU workers) gave every photo a mask.
+    const subj = await page.evaluate(async () => {
+      const { useProject, subjectBackend, subjectStats } = window.__flyer;
+      const { show, assets } = useProject.getState();
+      return { ep: await subjectBackend(), masks: show.photoIds.filter((id) => assets[id].analysis?.subject?.length === 768).length, n: show.photoIds.length, ms: subjectStats.ms.map(Math.round) };
+    });
+    check('subject masks work in the desktop app', subj.ep !== 'none' && subj.masks === subj.n, JSON.stringify(subj));
     // P1: a .flyer with embedded photos (saved by the web build / tests) must open WITH its photos in the desktop app.
     const embedded = path.join(ROOT, 'reference/test-shows/braille/output/braille.flyer');
     if (fs.existsSync(embedded)) {
