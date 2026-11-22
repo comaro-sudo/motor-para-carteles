@@ -9,7 +9,7 @@
 3. ~~Faster batches~~: done 2026-11-21 (first cards in 2.5 s, whole BRAILLE batch 9.7 s instead of 23.7 s).
 4. ~~"Don't use this photo" / "Remove photo"~~: done 2026-11-21.
 5. ~~Low-resolution warning~~: done 2026-11-21.
-6. **ARM64 installer + new bundle identifier** (one rebuild/reinstall cycle; needs the identifier decision). Plan: `installer-plan.md` §10, §12.
+6. ~~ARM64 installer + new bundle identifier~~: done 2026-11-21.
 7. ~~Installer on clean W10/W11 VMs, code signing~~: skipped for now (user, 2026-11-21).
 8. **Image clean-up M1**: screenshot UI removal, transparent logos, duplicates. Plan: `image-cleanup-plan.md` ("Update 2026-11-21").
 9. **Grit effects M1**: grain, halftone, dither as a "Finish" variation. Plan: `grit-effects-plan.md`.
@@ -55,8 +55,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 ## Installer (x64 built 2026-11-17, see done.md and `installer-plan.md`)
 - [ ] Clean-VM checks: W10 22H2 x64 without updates (WebView2 missing → the installer downloads it), W11 x64; install online, then network off → full workflow → uninstall. Only tested on this dev PC so far (ARM64, x64 emulation)
 - [ ] Code signing (SmartScreen warns "unknown publisher" until then): certificate or Azure Trusted Signing. Decision pending
-- [ ] Bundle identifier `com.flyerengine.app` ends in `.app` (Tauri warns; harmless on Windows). Plan: `installer-plan.md` §12 (only a WebView2 cache lives in the data folder today, so changing it now costs nothing; do it with milestone 2)
-- [ ] Milestone 2: ARM64 installer. Plan: `installer-plan.md` §10 (the native ARM64 exe already builds and passes the desktop e2e on this PC; missing: release-script target, install checks). Meanwhile ARM PCs run the x64 one under emulation (verified on this PC)
+- [ ] Ask the user before deleting the stale `%LOCALAPPDATA%\com.flyerengine.app` folder (only an old WebView2 cache, left over from the identifier change)
 
 ## Performance (planned 2026-11-21; measured the same day)
 **Measured** (BRAILLE e2e, this dev PC, ARM64 running x64 Edge): importing 26 photos takes 3.4 s, of which face detection is 2.3 s (≈ 90 ms per photo, slowest 0.7 s; decode 0.6 s, resize 0.3 s, analysis 0.1 s). Building + rendering the 588-flyer batch takes **34 s**. Decision: **no CPU threads for now** (would save ~1.5 s per import, with COOP/COEP risk); the batch render is the real cost.
