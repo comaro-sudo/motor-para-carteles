@@ -3,11 +3,11 @@
  * live here as Blobs with object URLs, so 30+ band photos don't bloat the
  * state, the undo history or the JSON.
  */
+import { detectFaces, FACE_WORKERS, mapLimit } from './faces';
 import { create } from 'zustand';
 import { rgbToHex, rgbToHsl, hslToRgb } from '../model/color';
 import { makeAsset } from '../model/doc';
 import { dHash } from '../model/imaging/clean';
-import { detectFaces } from './faces';
 import { GRID_H, GRID_W, type Asset, type PhotoAnalysis } from '../model/types';
 
 /** Imported photos are downscaled to this long side (plenty for 1080-wide social formats and A5 print). */
@@ -266,9 +266,8 @@ export function hashOf(src: CanvasImageSource, w: number, h: number): string {
 }
 
 export async function importImageFiles(files: FileList | File[]): Promise<Asset[]> {
-  const out: Asset[] = [];
-  for (const f of [...files].filter(isImageFile)) out.push(await importImageFile(f));
-  return out;
+  // A few at once: face detection runs in a worker pool, decoding and analysis overlap with it.
+  return mapLimit([...files].filter(isImageFile), FACE_WORKERS + 1, (f) => importImageFile(f));
 }
 
 // --- Analysis -------------------------------------------------------------------------

@@ -1,149 +1,82 @@
 /**
- * Face detection at photo import, so crops can aim for faces.
- * Model: Ultra-Light-Fast face detector (RFB-320, 1.2 MB, MIT), run locally with
- * ONNX Runtime Web (WASM, CPU). Model in public/models/; the runtime is bundled by Vite (see public/models/README.md).
+ * Face detection at photo import, so crops can aim for faces. Model: Ultra-Light-Fast face detector
+ * (RFB-320, 1.2 MB, MIT) on ONNX Runtime Web (WASM, CPU); the detector is in faceDetect.ts.
+ *
+ * Since 2026-11-22 it runs in a small pool of workers (on-hold-plan.md §1): measured on BRAILLE, one
+ * 60 ms photo took 2.7 s on the main thread because it waited behind other work there. Imports run a
+ * few photos at once (`mapLimit`), one per worker. Falls back to the main thread if workers can't start.
  */
-import type { InferenceSession } from 'onnxruntime-web';
 import type { Crop } from '../model/types';
+import { detectFacesHere } from './faceDetect';
 
-const W = 320;
-const H = 240;
-const MIN_SCORE = 0.75;
-const RETRY_SCORE = 0.8;
-const NMS_IOU = 0.3;
+interface Slot {
+  worker: Worker;
+  busy: boolean;
+}
+let slots: Slot[] | null = null;
+let broken = false;
+let nextId = 1;
+const waiting = new Map<number, (faces: Crop[]) => void>();
+const queue: { id: number; bitmap: ImageBitmap }[] = [];
 
-let session: Promise<InferenceSession | null> | null = null;
-let ortModule: typeof import('onnxruntime-web/wasm') | null = null;
+/** Workers in the pool: one per spare core, 1–3 (each holds its own 1.2 MB model). */
+export const FACE_WORKERS = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency || 2) - 1));
 
-async function getSession(): Promise<InferenceSession | null> {
-  session ??= (async () => {
-    try {
-      const ort = await import('onnxruntime-web/wasm');
-      // The runtime files are bundled by Vite (same origin, offline); no separate /ort/ copy.
-      ort.env.wasm.numThreads = 1; // no cross-origin isolation in the webview
-      ort.env.logLevel = 'error'; // the model's harmless "initializer in graph inputs" warnings
-      ortModule = ort;
-      return await ort.InferenceSession.create('/models/ultraface-RFB-320.onnx', { executionProviders: ['wasm'], logSeverityLevel: 3 });
-    } catch (e) {
-      console.warn('Face detection unavailable:', e);
-      return null;
-    }
-  })();
-  return session;
+function pool(): Slot[] | null {
+  if (slots || broken) return slots;
+  try {
+    slots = Array.from({ length: FACE_WORKERS }, () => {
+      const worker = new Worker(new URL('./faceWorker.ts', import.meta.url), { type: 'module' });
+      const slot = { worker, busy: false };
+      worker.onmessage = (e: MessageEvent) => {
+        slot.busy = false;
+        waiting.get(e.data.id)?.(e.data.faces);
+        waiting.delete(e.data.id);
+        pump();
+      };
+      return slot;
+    });
+  } catch {
+    broken = true;
+  }
+  return slots;
 }
 
-const iou = (a: Crop, b: Crop) => {
-  const x0 = Math.max(a.x, b.x);
-  const y0 = Math.max(a.y, b.y);
-  const x1 = Math.min(a.x + a.w, b.x + b.w);
-  const y1 = Math.min(a.y + a.h, b.y + b.h);
-  const inter = Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
-  return inter / (a.w * a.h + b.w * b.h - inter || 1);
-};
+function pump() {
+  for (const s of slots ?? []) {
+    if (s.busy || !queue.length) continue;
+    const job = queue.shift()!;
+    s.busy = true;
+    s.worker.postMessage(job, [job.bitmap]);
+  }
+}
 
 /**
  * Faces in an image, as boxes in fractions (0–1) of the image, biggest first.
  * Returns [] when nothing is found or the detector can't load (crops then fall back to the old rule).
  */
 export async function detectFaces(src: CanvasImageSource, w: number, h: number): Promise<Crop[]> {
-  // Two downscales see different faces (the direct one keeps small sharp faces, the stepped one
-  // dim ones), so both run and their faces are merged.
-  let found = [...(await detectPass(src, w, h, { stepped: false, stretch: false, minScore: MIN_SCORE })), ...(await detectPass(src, w, h, { stepped: true, stretch: false, minScore: MIN_SCORE }))];
-  // Nothing found: try again on a grayscale, contrast-stretched copy (dark stage photos with
-  // coloured light, e.g. BRAILLE's magenta-lit singer). Stricter score, since it is a retry.
-  if (!found.length) found = await detectPass(src, w, h, { stepped: true, stretch: true, minScore: RETRY_SCORE });
-  // Non-maximum suppression.
-  found.sort((a, b) => b.score - a.score);
-  const keep: Crop[] = [];
-  for (const f of found) if (keep.every((k) => iou(k, f.box) < NMS_IOU)) keep.push(f.box);
-  const r = (v: number) => Math.round(v * 1000) / 1000;
-  return keep
-    .sort((a, b) => b.w * b.h - a.w * a.h)
-    .slice(0, 12)
-    .map((b) => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) }));
+  if (!pool()) return detectFacesHere(src, w, h);
+  // A copy for the worker (the caller keeps using its own bitmap).
+  const bitmap = await createImageBitmap(src as ImageBitmapSource);
+  const id = nextId++;
+  return new Promise<Crop[]>((resolve) => {
+    waiting.set(id, resolve);
+    queue.push({ id, bitmap });
+    pump();
+  });
 }
 
-interface Pass {
-  /** Halve the image step by step before the final draw (a CPU canvas aliases big downscales and hides dim faces). */
-  stepped: boolean;
-  /** Grayscale + contrast stretch (see stretchLevels). */
-  stretch: boolean;
-  minScore: number;
-}
-
-/** Grayscale, stretched to the 1st–99.5th percentile, gamma 0.7 (lifts dark faces). In place. */
-function stretchLevels(px: Uint8ClampedArray) {
-  const n = px.length / 4;
-  const hist = new Uint32Array(256);
-  const g = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    g[i] = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]);
-    hist[g[i]]++;
-  }
-  const pct = (p: number) => {
-    let acc = 0;
-    for (let v = 0; v < 256; v++) if ((acc += hist[v]) >= n * p) return v;
-    return 255;
+/** Runs `fn` over `items`, at most `limit` at a time; results in the items' order. */
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const run = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
+    }
   };
-  const lo = pct(0.01);
-  const span = Math.max(1, pct(0.995) - lo);
-  for (let i = 0; i < n; i++) {
-    const v = Math.round(Math.pow(Math.min(1, Math.max(0, (g[i] - lo) / span)), 0.7) * 255);
-    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
-  }
-}
-
-async function detectPass(src: CanvasImageSource, w: number, h: number, pass: Pass): Promise<{ box: Crop; score: number }[]> {
-  const s = await getSession();
-  if (!s || !ortModule) return [];
-  // Letterbox into 320×240 so faces keep their shape.
-  const scale = Math.min(W / w, H / h);
-  const dw = w * scale;
-  const dh = h * scale;
-  const ox = (W - dw) / 2;
-  const oy = (H - dh) / 2;
-  const c = new OffscreenCanvas(W, H);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  let img: CanvasImageSource = src;
-  let iw = w;
-  let ih = h;
-  while (pass.stepped && iw > dw * 2) {
-    const nw = Math.round(iw / 2);
-    const nh = Math.round(ih / 2);
-    const step = new OffscreenCanvas(nw, nh);
-    const sc = step.getContext('2d')!;
-    sc.imageSmoothingQuality = 'high';
-    sc.drawImage(img, 0, 0, iw, ih, 0, 0, nw, nh);
-    img = step;
-    iw = nw;
-    ih = nh;
-  }
-  if (pass.stepped) ctx.imageSmoothingQuality = 'high';
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(img, 0, 0, iw, ih, ox, oy, dw, dh);
-  const px = ctx.getImageData(0, 0, W, H).data;
-  if (pass.stretch) stretchLevels(px);
-  const input = new Float32Array(3 * W * H);
-  for (let i = 0; i < W * H; i++) {
-    input[i] = (px[i * 4] - 127) / 128;
-    input[W * H + i] = (px[i * 4 + 1] - 127) / 128;
-    input[2 * W * H + i] = (px[i * 4 + 2] - 127) / 128;
-  }
-  const out = await s.run({ [s.inputNames[0]]: new ortModule.Tensor('float32', input, [1, 3, H, W]) });
-  const scores = out.scores.data as Float32Array; // [1, N, 2]
-  const boxes = out.boxes.data as Float32Array; // [1, N, 4] x1,y1,x2,y2 in 0–1 of the 320×240 input
-  const found: { box: Crop; score: number }[] = [];
-  for (let i = 0; i < scores.length / 2; i++) {
-    const score = scores[i * 2 + 1];
-    if (score < pass.minScore) continue;
-    // Undo the letterbox → fractions of the original image.
-    const x1 = (boxes[i * 4] * W - ox) / dw;
-    const y1 = (boxes[i * 4 + 1] * H - oy) / dh;
-    const x2 = (boxes[i * 4 + 2] * W - ox) / dw;
-    const y2 = (boxes[i * 4 + 3] * H - oy) / dh;
-    const box = { x: Math.max(0, x1), y: Math.max(0, y1), w: Math.min(1, x2) - Math.max(0, x1), h: Math.min(1, y2) - Math.max(0, y1) };
-    if (box.w > 0.005 && box.h > 0.005) found.push({ box, score });
-  }
-  return found;
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, run));
+  return out;
 }

@@ -75,9 +75,12 @@ export async function clickButton(page, scope, text) {
  */
 export async function fillShow(page, { photos = [], logos = [], bandLogo, acts = [], actLogos = [], ...fields }) {
   await page.waitForSelector('[data-testid=photos-input]', { timeout: 30000 });
+  let photosMs = 0;
   if (photos.length) {
+    const t0 = Date.now();
     await (await page.$('[data-testid=photos-input]')).uploadFile(...photos);
     await page.waitForFunction((n) => document.querySelectorAll('.photo-pool .thumb').length >= n, { timeout: 60000 }, photos.length);
+    photosMs = Date.now() - t0; // wall clock: upload → every thumbnail shown
   }
   if (bandLogo) {
     await (await page.$('[data-testid=band-logo-input]')).uploadFile(bandLogo);
@@ -98,6 +101,7 @@ export async function fillShow(page, { photos = [], logos = [], bandLogo, acts =
     await (await page.$(`[data-testid=act-logo-${i}]`)).uploadFile(file);
     await page.waitForFunction((k) => document.querySelectorAll('.support-row')[k]?.querySelector('.act-logo img'), { timeout: 30000 }, i);
   }
+  return { photosMs };
 }
 
 /** Renders every variant at full size inside the page and returns [{name, png: Buffer}]. */

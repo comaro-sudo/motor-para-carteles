@@ -11,7 +11,8 @@ Status: **planned 2026-11-22, not started.** Each item has a trigger (when it be
 
 ---
 
-## 1. Faster face detection
+## 1. Faster face detection — **done 2026-11-22**
+**Result.** Step 0 showed the masks were *not* the cause: faces took 4.7–5.2 s with masks off too. The detector itself takes ~60 ms per photo (measured alone, warm); the 2.7 s "slowest photo" was the BRAILLE logo (`481227572…`), uploaded right after the photos and waiting behind the dialog's work on the main thread. Fix: the detector (unchanged, `faceDetect.ts`) runs in a pool of 1–3 workers (`faces.ts`, `faceWorker.ts`), and imports run `FACE_WORKERS + 1` photos at once (`mapLimit`, order kept). **Wall clock for the 25-photo upload: 4.9 s / 4.7 s → 3.0 s.** A separate pool instead of the subject pool: faces must run even when masks are off. The plan below is kept for the record.
 
 **Where things stand.** UltraFace-320 runs on the main thread, WASM, 1 thread (`src/lib/faces.ts`), once per photo at import. Details and the two options: `face-threads-plan.md`.
 

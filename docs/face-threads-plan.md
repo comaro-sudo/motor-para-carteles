@@ -1,6 +1,6 @@
 # Plan: faster face detection on the CPU
 
-Status: **planned 2026-11-21, on hold.** Detection is not the bottleneck today.
+Status: **done 2026-11-22 (option A, worker pool)**; see `on-hold-plan.md` §1 for the measurements. The text below is the original plan.
 
 ## Where things stand
 - Face detection: UltraFace-320 (~1 MB) on onnxruntime-web, WASM, **1 thread**, on the main thread (`src/lib/faces.ts`). It runs once per photo at import (three passes: direct, stepped downscale, and a contrast-stretch retry only if both find nothing). Results are saved in the project.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FACE_WORKERS, mapLimit } from '../lib/faces';
 import { actions } from '../lib/actions';
 import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
 import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
@@ -303,8 +304,7 @@ export function ShowDialog() {
         const blob = await f.read();
         return new File([blob], f.name, { type: blob.type });
       };
-      const imported: Asset[] = [];
-      for (const f of photoFiles) imported.push(await importImageFile(await toFile(f)));
+      const imported: Asset[] = await mapLimit(photoFiles, FACE_WORKERS + 1, async (f) => importImageFile(await toFile(f)));
       // Screenshots: kept only when the app UI can be cleaned off (else skipped, as before).
       const screenshots: Asset[] = [];
       let skippedShots = 0;

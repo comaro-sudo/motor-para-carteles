@@ -31,7 +31,7 @@ export default async function () {
   // FLYER_SEED=<n> makes a NEW batch in output/batch-<n>/ instead (the regression set is left alone).
   const seed = Number(process.env.FLYER_SEED) || 20270116;
   await page.evaluate((s) => (window.__flyerSeed = s), seed);
-  await fillShow(page, {
+  const filled = await fillShow(page, {
     photos,
     bandLogo: logo && path.join(src, logo),
     headliner: 'BRAILLE',
@@ -59,7 +59,10 @@ export default async function () {
   const it = await page.evaluate(() => window.__flyer.importTimings.map((t) => ({ ...t })));
   const sum = (k) => it.reduce((s, t) => s + t[k], 0) / 1000;
   const total = sum('decode') + sum('resize') + sum('analyze') + sum('faces') + sum('subject');
-  check('import timing', it.length > 0, `${it.length} photos: ${total.toFixed(1)}s (decode ${sum('decode').toFixed(1)}, resize ${sum('resize').toFixed(1)}, analyse ${sum('analyze').toFixed(1)}, faces ${sum('faces').toFixed(1)}, subject ${sum('subject').toFixed(1)}; slowest faces ${Math.max(...it.map((t) => t.faces)).toFixed(0)} ms); batch of ${n} flyers ${tBatch.toFixed(1)}s, first 24 cards ${tFirst.toFixed(1)}s`);
+  const slow = it.map((t, i) => ({ i, name: t.name.slice(0, 28), ms: Math.round(t.faces) })).sort((a, b) => b.ms - a.ms).slice(0, 3);
+  console.log('slowest face detection incl. queue (import order i; 481227572 = the BRAILLE logo, imported last):', JSON.stringify(slow));
+  console.log(`photo import wall clock: ${photos.length} photos in ${(filled.photosMs / 1000).toFixed(1)}s (upload → all thumbnails)`);
+  check('import timing', it.length > 0, `${it.length} photos: ${total.toFixed(1)}s (decode ${sum('decode').toFixed(1)}, resize ${sum('resize').toFixed(1)}, analyse ${sum('analyze').toFixed(1)}, faces incl. queue ${sum('faces').toFixed(1)} (photos overlap since 2026-11-22: not wall clock), subject ${sum('subject').toFixed(1)}; slowest faces ${Math.max(...it.map((t) => t.faces)).toFixed(0)} ms); batch of ${n} flyers ${tBatch.toFixed(1)}s, first 24 cards ${tFirst.toFixed(1)}s`);
   const bt = await page.evaluate(() => window.__flyer.batchTimings.map((t) => ({ ...t })));
   const pt = await page.evaluate(() => ({ ...window.__flyer.prepTimings }));
   check('batch timing', bt.length > 0, `mirrors ${(pt.mirrors / 1000).toFixed(1)}s, fonts ${(pt.env / 1000).toFixed(1)}s; ` + bt.map((t) => `${t.flyers} flyers: build ${(t.build / 1000).toFixed(1)}s, thumbnails ${(t.thumbs / 1000).toFixed(1)}s`).join('; '));
