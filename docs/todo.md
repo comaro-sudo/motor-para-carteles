@@ -10,7 +10,7 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 **Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
 
 **Remaining, suggested order**
-- `on-hold-plan.md` (2026-11-22): faster face detection done (worker pool; 25-photo upload 4.8 → 3.0 s); second face model evaluated, not adopted (YuNet found no useful extra face on BRAILLE), CMYK PDF built (LittleCMS, PDF/X-1a, the shop's profile or Windows' SWOP), plastic-wrap samples ready for the user's decision (`output/wrap-samples-2026-11-22/`).
+- `on-hold-plan.md` (2026-11-22): faster face detection done (worker pool; 25-photo upload 4.8 → 3.0 s); second face model evaluated, not adopted (YuNet found no useful extra face on BRAILLE), CMYK PDF built (LittleCMS, PDF/X-1a, the shop's profile or Windows' SWOP), plastic wrap rejected by the user after seeing samples (like xerox/riso).
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
@@ -89,7 +89,7 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [x] ~~One-ink photocopy (xerox), RGB split~~: rejected by the user after seeing samples (2026-11-22). Grain built 2026-11-21; halftone built and removed 2026-11-22.
 - [x] ~~Riso two-ink look~~: rejected by the user after seeing samples (2026-11-22).
 - [x] Tape (2026-11-22, done.md); paper texture exists as the Paper + Folds finish
-- [ ] Plastic-wrap overlay (not started; low value)
+- [x] ~~Plastic-wrap overlay~~: rejected by the user after seeing samples (2026-11-22).
 
 ## Phase 4 — Print and AI
 - [x] Background removal + cut-out layout, in-process with the u2netp model we already ship (2026-11-22, done.md). No rembg sidecar (Python, ~150 MB, slower start).

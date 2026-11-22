@@ -79,7 +79,7 @@ Merge with non-maximum suppression (IoU 0.4); keep `memberFaces` filtering (wall
 
 ---
 
-## 4. Plastic-wrap texture — **samples ready 2026-11-22, waiting for the user's decision**
+## 4. Plastic-wrap texture — **rejected by the user 2026-11-22** ("didn't like any wrap", all three strengths); the effect code was removed, the samples stay in the output folder
 Samples: `reference/test-shows/braille/output/wrap-samples-2026-11-22/` (4 flyers × original / light / medium / strong; `WRAP=1 node tests/e2e/run.mjs grit-samples`). Effect: `wrap()` in `model/effects/experimental.ts` (not in the app). First try (blobby wrinkles + refraction) was dropped before showing: the refraction tore letter edges. The kept version: long thin creases along a seeded diagonal, bright edge / soft shadow per crease, one broad sheen band, no refraction. If wanted: steps 3 below.
 
 **What.** The shiny, wrinkled cellophane look over a flyer, as on some punk and hardcore posters. Low value until the user wants it, so: **samples first**, like the grit finishes (the user picks or rejects).
