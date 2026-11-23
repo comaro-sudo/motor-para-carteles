@@ -10,10 +10,9 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 **Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
 
 **Remaining, suggested order**
-1. Cut-out: check that each face has a body under it in the mask (u2netp can drop a black shirt on a dark photo; shows only on light backgrounds).
-2. Image clean-up M3 leftover: logos on textured/photo backgrounds (needs a test set first).
+1. Image clean-up M3 leftover: logos on textured/photo backgrounds (needs a test set first).
 - Waiting on others: one Acrobat Preflight (PDF/X-1a) check of a CMYK PDF by a print shop.
-- Done or decided 2026-11-22 (`on-hold-plan.md`): faster face detection (worker pool), second face model (not adopted), CMYK PDF (built), plastic wrap (rejected).
+- Done or decided 2026-11-22 (`on-hold-plan.md`): faster face detection (worker pool), second face model (not adopted), CMYK PDF (built), plastic wrap (rejected), cut-out body check (built).
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).

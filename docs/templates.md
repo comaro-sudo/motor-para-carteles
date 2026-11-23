@@ -130,7 +130,7 @@ BRAILLE          ← name (or logo) huge at the top, drawn FIRST
 ┌ band, no background ┐
 details below
 ```
-The photo's mask (`asset.cutoutId`) becomes its alpha. Tries photo tops from 0.45 to 1.05 × the name's height, and faces at 0.4 or 0.55 of the frame, until the band hides at most a third of the name *and* the cut is clean (`cleanCutout`: no grid cell along the crop's top edge above 0.55, at least half the band cells confident). No clean cut → the plain photo below the name. Text under the photo doesn't count as covering its faces (stacking order).
+The photo's mask (`asset.cutoutId`) becomes its alpha. Tries photo tops from 0.45 to 1.05 × the name's height, and faces at 0.4 or 0.55 of the frame, until the band hides at most a third of the name *and* the cut is clean (`cleanCutout`: no grid cell along the crop's top edge above 0.55, at least half the band cells confident, and every main face has a body under it via `bodiesUnderFaces` so dropped dark shirts don't leave floating arms/heads). No clean cut → the plain photo below the name. Text under the photo doesn't count as covering its faces (stacking order).
 
 ## For fans of
 `show.fansOf` (Show details → Event → "For fans of"; commas between names) prints as **FOR FANS OF A · B · C** / **PARA FANS DE …** (bind `fansOf`, accent colour) in `night`, `grid`, `collage`, `promo` and `centerpiece`. Minimal density drops it.

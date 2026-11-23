@@ -389,7 +389,35 @@ export function cleanCutout(photo: Asset, crop: { x: number; y: number; w: numbe
     if (v > 0.25) some++;
     if (v > 0.75) sure++;
   }
-  return some > 0 && sure / some >= 0.5;
+  return some > 0 && sure / some >= 0.5 && bodiesUnderFaces(photo, grid, crop);
+}
+
+/**
+ * Every main face has a body under it in the mask. u2netp can drop a black shirt on a dark photo; the
+ * cut-out then shows a head and arms floating (invisible on a dark flyer, obvious on a light one).
+ * Main faces: band (face mostly in the mask, so not wall posters) and at least a quarter the size of
+ * the biggest. Body: from just under the chin down two face heights, 1.6 face widths wide, mean ≥ 0.4,
+ * checked only when most of that area is inside the crop. Measured on BRAILLE: the singer 0.28, group
+ * shots 0.55–1.0.
+ */
+export function bodiesUnderFaces(photo: Asset, grid: number[], crop: { x: number; y: number; w: number; h: number }): boolean {
+  const faces = photo.analysis?.faces ?? [];
+  if (!faces.length) return true;
+  const biggest = Math.max(...faces.map((f) => f.w * f.h));
+  for (const f of faces) {
+    if (f.w * f.h < biggest * 0.25) continue;
+    if ((subjectIn(grid, f) ?? 0) < 0.5) continue;
+    const cx = f.x + f.w / 2;
+    const body = { x: cx - f.w * 0.8, y: f.y + f.h * 1.1, w: f.w * 1.6, h: f.h * 2 };
+    // Visible part of the body area (inside the photo and the crop).
+    const x0 = Math.max(body.x, crop.x, 0);
+    const y0 = Math.max(body.y, crop.y, 0);
+    const x1 = Math.min(body.x + body.w, crop.x + crop.w, 1);
+    const y1 = Math.min(body.y + body.h, crop.y + crop.h, 1);
+    if ((x1 - x0) * (y1 - y0) < body.w * body.h * 0.5) continue; // mostly cropped away: nothing to float
+    if ((subjectIn(grid, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }) ?? 0) < 0.4) return false;
+  }
+  return true;
 }
 
 export const cutoutTemplate: Template = {

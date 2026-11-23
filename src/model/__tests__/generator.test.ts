@@ -5,7 +5,7 @@ import { TEMPLATES } from '../templates';
 import type { Asset, FlyerDoc, Recipe, Style, TextElement } from '../types';
 import { makeAsset, usedAssetIds } from '../doc';
 import { blockOverlaps } from '../faceLayout';
-import { cleanCutout } from '../templates/extra';
+import { bodiesUnderFaces, cleanCutout } from '../templates/extra';
 import { act, fixture, fullInfo, measure, pairs } from './helpers';
 
 const env = (locale = 'en-US'): BuildEnv => ({ presetId: 'ig-3x4', fontPairs: pairs, measure, locale });
@@ -706,5 +706,31 @@ describe('logo wall', () => {
 
   it('act logos are kept when saving', () => {
     expect([...usedAssetIds(show, [], all)]).toEqual(expect.arrayContaining(['L0', 'L1']));
+  });
+});
+
+describe('cut-out: every main face needs a body under it', () => {
+  const { photos } = fixture({}, 1);
+  // Band: a column x 8–16; face at the top of it.
+  const col = (body: number) => Array.from({ length: 24 * 32 }, (_, i) => {
+    const r = Math.floor(i / 24);
+    const c = i % 24;
+    if (c < 8 || c >= 16) return 0.02;
+    return r >= 6 && r < 11 ? 0.95 : r >= 11 ? body : 0.02;
+  });
+  const face = { x: 0.4, y: 0.2, w: 0.15, h: 0.15 };
+  const photo = (grid: number[], faces = [face]) => ({ ...photos[0], analysis: { ...photos[0].analysis!, subject: grid, faces } });
+  const all = { x: 0, y: 0, w: 1, h: 1 };
+
+  it('a face whose shirt was dropped (no body in the mask) fails; a whole body passes', () => {
+    expect(bodiesUnderFaces(photo(col(0.1)), col(0.1), all)).toBe(false);
+    expect(bodiesUnderFaces(photo(col(0.9)), col(0.9), all)).toBe(true);
+  });
+
+  it('ignores wall-poster faces, small faces, and bodies cropped away', () => {
+    const poster = { x: 0.05, y: 0.05, w: 0.1, h: 0.1 }; // outside the band column
+    const small = { x: 0.42, y: 0.75, w: 0.05, h: 0.05 };
+    expect(bodiesUnderFaces(photo(col(0.9), [face, poster, small]), col(0.9), all)).toBe(true);
+    expect(bodiesUnderFaces(photo(col(0.1)), col(0.1), { x: 0, y: 0, w: 1, h: 0.4 })).toBe(true);
   });
 });

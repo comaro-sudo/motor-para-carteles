@@ -21,7 +21,7 @@ export default async function () {
   const logo = files.find((f) => f.startsWith('481227572')); // white-on-black logo
   // The user's original photos (the hand-cleaned screenshots in clean/ are superseded by the originals added on 2026-11-16).
   // FLYER_PHOTOS=<text>: only photos whose file name contains it (e.g. "WhatsApp" = the photos added 2026-11-18),
-  // written to output/<FLYER_OUT or "photos-<text>">/ so the main set is left alone.
+  // written to output/<FLYER_OUT or "photos-<text>">/ so the main set is left alone. FLYER_OUT alone also redirects a full run.
   const only = process.env.FLYER_PHOTOS;
   const photos = files.filter((f) => f !== logo && !f.startsWith('Screenshot') && !/_mirrors\./i.test(f) && (!only || f.includes(only))).map((f) => path.join(src, f));
   if (!photos.length) throw new Error(`no photos match FLYER_PHOTOS=${only}`);
@@ -148,8 +148,11 @@ export default async function () {
   );
   check('no overlapping text blocks', overlapping.length === 0, overlapping.slice(0, 12).join(' | '));
 
-  const out = only
-    ? path.join(SHOW, 'output', process.env.FLYER_OUT || `photos-${only}`)
+  // FLYER_OUT=<name> always writes to output/<name>/ (e.g. timing runs with NO_SUBJECT=1), so the main set is left alone.
+  const out = process.env.FLYER_OUT
+    ? path.join(SHOW, 'output', process.env.FLYER_OUT)
+    : only
+    ? path.join(SHOW, 'output', `photos-${only}`)
     : process.env.FLYER_SEED
       ? path.join(SHOW, 'output', `batch-${seed}`)
       : path.join(SHOW, 'output');
@@ -170,7 +173,7 @@ export default async function () {
   check('saved editable project', JSON.parse(json).variants.length === n, path.join(out, 'braille.flyer'));
   // Grit finishes review set (grit-effects-plan.md M1): two posters (colour, B&W) × clean/grain (halftone/dither removed 2026-11-22),
   // in output/finishes-<date>/. Made after saving, so the regression set and braille.flyer are unchanged.
-  if (!only && !process.env.FLYER_SEED) {
+  if (!only && !process.env.FLYER_SEED && !process.env.FLYER_OUT) {
     const fdir = path.join(SHOW, 'output', 'finishes-2026-11-21');
     fs.mkdirSync(fdir, { recursive: true });
     const shots = await page.evaluate(async () => {
