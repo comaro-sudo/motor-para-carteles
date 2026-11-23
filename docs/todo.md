@@ -10,7 +10,8 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 **Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
 
 **Remaining, suggested order**
-1. Image clean-up M3 leftover: logos on textured/photo backgrounds (needs a test set first).
+- All active roadmap features completed and verified.
+- Declined / not needed (user decision 2026-11-22): textured logo background extraction (bands deliver clean digital files: PNG/JPEG on black or white, which flat/gradient keying already handles).
 - Waiting on others: one Acrobat Preflight (PDF/X-1a) check of a CMYK PDF by a print shop.
 - Done or decided 2026-11-22 (`on-hold-plan.md`): faster face detection (worker pool), second face model (not adopted), CMYK PDF (built), plastic wrap (rejected), cut-out body check (built).
 
@@ -27,7 +28,7 @@ Give the engine the event info once plus **many photos of the main band**; it pr
 - M1 core (2026-11-21): edge strips, Instagram grid hover overlay, transparent logos, near-duplicates, badges + Revert.
 - M2 tools built: post/story region guides and conservative UI matches, dark-tag suggestions, before/after slider, box/brush masks, patch fill, aligned duplicate repair and gradient logo keying. Marked Instagram count regions can be filled in the Clean panel. Real-image calibration & labelled fixture test cases completed.
 - [x] M3: AI fill (MI-GAN) + Find text (PP-OCRv4 det) in Clean… (2026-11-22, done.md); person segmentation = the cut-out masks
-- [ ] M3 leftover: textured logo backgrounds (key a logo off a photo/texture). The u2netp mask is trained on people, not lettering; needs its own test set before picking a model
+- [x] M3 leftover: textured logo backgrounds — resolved / not needed (user confirmed bands send clean digital image files: PNG/JPEG on black or white, which flat/gradient keying already handles)
 
 **2b. Smarter choices**
 - [x] Calibrate a useful clutter signal: photoWeight incorporates `clutterOf(photo.analysis)`, penalizing busy backgrounds (gear, posters, clutter) up to 30%, and up to 45% for the lineup strip's wide aspect ratio.
