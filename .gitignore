@@ -1,6 +1,4 @@
 # --- Dependencies & build output -------------------------------------------
-# e2e scratch output (tests write here when asked)
-tests/e2e/output/
 node_modules/
 dist/
 dist-ssr/
@@ -8,6 +6,12 @@ coverage/
 *.tsbuildinfo
 src-tauri/target/
 src-tauri/gen/schemas/
+/release/
+# Legacy ONNX Runtime Web copy (Vite bundles ORT; scripts/copy-ort.mjs removes this)
+public/ort/
+# e2e and scratch output
+tests/e2e/output/
+/output/
 
 # --- Reference material (not part of the app) -------------------------------
 # Third-party repos: restore with scripts/clone-reference-repos.ps1
@@ -20,13 +24,24 @@ reference/test-shows/
 # --- User projects, exports, local shortcuts ---------------------------------
 *.flyer
 *.assets/
+.source-folder
 exports/
 *.lnk
 
-# --- Environment / secrets --------------------------------------------------
+# --- Environment, secrets & signing keys ------------------------------------
 .env
 .env.*
 *.local
+*.keystore
+*.jks
+*.pfx
+*.p12
+
+# --- Python helper scripts / spikes -----------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
 
 # --- Logs -------------------------------------------------------------------
 logs/
@@ -36,10 +51,12 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# --- Editors & OS -----------------------------------------------------------
+# --- Editors, tools & OS ----------------------------------------------------
 .vscode/*
 !.vscode/extensions.json
 .idea/
+.claude/
+CLAUDE.md
 *.suo
 *.ntvs*
 *.njsproj
@@ -48,7 +65,3 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# ONNX Runtime Web files copied from node_modules (scripts/copy-ort.mjs)
-public/ort/
-/release/
