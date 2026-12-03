@@ -510,19 +510,26 @@ describe('grit finish', () => {
   });
 });
 
-describe('grain versions of posters (user 2026-11-22, option C)', () => {
-  it('every poster, in every look, also with grain; nothing else; off with grain: false', async () => {
-    const { firstBatch } = await import('../generator');
+describe('grain on posters by default (user 2026-12-03, option B)', () => {
+  it('posters come with grain in every look (no duplicate clean copies); other layouts stay clean; grain: false gives clean posters', async () => {
+    const { firstBatch, planRecipes } = await import('../generator');
     const { assets, info } = fixture({ ...fullInfo(), eventName: 'Night Static y amigos' });
     const on = firstBatch(info, assets, pairs, 1);
     const off = firstBatch({ ...info, batch: { twins: true, dark: true, noBand: true, grain: false } }, assets, pairs, 1);
     const grain = on.filter((r) => r.style.finish === 'grain');
-    const posters = off.filter((r) => r.templateId === 'poster');
-    expect(grain.length).toBe(posters.length);
+    const postersOn = on.filter((r) => r.templateId === 'poster');
+    const postersOff = off.filter((r) => r.templateId === 'poster');
+    expect(on.length).toBe(off.length);
+    expect(grain.length).toBe(postersOn.length);
+    expect(postersOn.length).toBe(postersOff.length);
     expect(grain.every((r) => r.templateId === 'poster')).toBe(true);
     expect(new Set(grain.map((r) => r.style.treatment === 'bw')).size).toBe(2); // colour and B&W
-    expect(on.length - off.length).toBe(posters.length);
     expect(off.some((r) => r.style.finish === 'grain')).toBe(false);
+    // Sampled batches ("Generate more") also default posters to grain unless grain: false.
+    const sampledOn = planRecipes({ show: info, assets, fontPairs: pairs, count: 12, seed: 3, existing: [], lock: { templateId: 'poster' } });
+    const sampledOff = planRecipes({ show: { ...info, batch: { twins: true, dark: true, noBand: true, grain: false } }, assets, fontPairs: pairs, count: 12, seed: 3, existing: [], lock: { templateId: 'poster' } });
+    expect(sampledOn.every((r) => r.style.finish === 'grain')).toBe(true);
+    expect(sampledOff.every((r) => !r.style.finish)).toBe(true);
   });
 });
 

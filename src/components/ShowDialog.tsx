@@ -800,8 +800,8 @@ export function ShowDialog() {
               <label title="Light house and editorial flyers also with a dark background">
                 <input type="checkbox" checked={form.batch.dark} onChange={(e) => set({ batch: { ...form.batch, dark: e.target.checked } })} data-version="dark" /> Dark version (house, editorial)
               </label>
-              <label title="Every poster also with film grain">
-                <input type="checkbox" checked={form.batch.grain !== false} onChange={(e) => set({ batch: { ...form.batch, grain: e.target.checked } })} data-version="grain" /> Grain version of posters
+              <label title="Posters come with film grain by default (uncheck for clean, no-grain posters)">
+                <input type="checkbox" checked={form.batch.grain !== false} onChange={(e) => set({ batch: { ...form.batch, grain: e.target.checked } })} data-version="grain" /> Film grain on posters
               </label>
               {canHideBand && (
                 <label title="The event name already has the band's name">

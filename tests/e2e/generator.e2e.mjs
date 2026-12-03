@@ -54,8 +54,8 @@ export default async function () {
   const N0 = await cards();
   const dark0 = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.darkTwin).length);
   const grain0 = await state(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.finish === 'grain').length);
-  // Every photo in the 4 layouts, each in colour and B&W (twins), plus dark twins of light house/editorial flyers.
-  check('every photo × layout × colour/B&W (+ dark twins), with thumbnails', N0 - dark0 - grain0 === photos.length * 4 * 2 && dark0 > 0 && grain0 === photos.length * 2, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
+  // Every photo in the 4 layouts, each in colour and B&W (twins), plus dark twins of light house/editorial flyers; posters default to grain.
+  check('every photo × layout × colour/B&W (+ dark twins), with thumbnails', N0 - dark0 === photos.length * 4 * 2 && dark0 > 0 && grain0 === photos.length * 2, `${N0} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s incl. import`);
   const labels = await page.$$eval('.card-label', (l) => l.map((x) => x.textContent.split(' · ')[0]));
   check('every applicable template in the batch (4: no event name → no themed night)', new Set(labels).size === 4, JSON.stringify([...new Set(labels)]));
   const v = await state(() => window.__flyer.useProject.getState().variants);
@@ -353,7 +353,7 @@ export default async function () {
   const dragDst = await page.$(`.card[data-variant="${pair.b}"]`);
   await dragSrc.dragAndDrop(dragDst);
   await page.setDragInterception(false);
-  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length === k + 1, { timeout: 30000 }, nDrag).catch(() => {});
+  await page.waitForFunction((k) => window.__flyer.useProject.getState().variants.length === k + 1 && !window.__flyer.useProject.getState().busy, { timeout: 30000 }, nDrag).catch(() => {});
   const dropped = await state((p) => {
     const vs = window.__flyer.useProject.getState().variants;
     const v = vs[vs.findIndex((x) => x.id === p.b) + 1];
@@ -361,7 +361,7 @@ export default async function () {
   }, pair);
   check('drag a card onto another: that layout and look with the dragged photo, next to it', dropped.template === pair.bTemplate && dropped.photo === pair.aPhoto && dropped.treatment === pair.bTreatment, JSON.stringify({ pair, dropped }));
 
-  await page.click(`.card[data-variant="${pair.b}"] [title^="Variations"]`);
+  await page.$eval(`.card[data-variant="${pair.b}"] [title^="Variations"]`, (e) => e.click());
   await page.waitForSelector('[data-testid=variations-menu]');
   // Clicked in the page: thumbnails still updating re-render the menu between lookup and a mouse click.
   await page.$eval('[data-testid=variations-menu] [data-lock="treatment"]', (e) => e.click());

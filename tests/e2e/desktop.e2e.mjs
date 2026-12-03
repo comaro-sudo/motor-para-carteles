@@ -57,7 +57,7 @@ export default async function () {
     await page.waitForFunction(() => { const n = document.querySelectorAll('.card').length; return n > 0 && document.querySelectorAll('.card img').length === n && !document.querySelector('.gallery .busy'); }, { timeout: 180000 });
     // Every photo × layout, plus a B&W twin of each flyer that isn't B&W.
     const counts = await page.evaluate(() => { const vs = window.__flyer.useProject.getState().variants; return { n: vs.length, dark: vs.filter((v) => v.recipe.style.darkTwin).length, grain: vs.filter((v) => v.recipe.style.finish === 'grain').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size }; });
-    check('every photo × layout × colour/B&W in the desktop app', counts.n - counts.dark - counts.grain === photos.length * counts.layouts * 2 && counts.dark > 0 && counts.grain === photos.length * 2, `${counts.n} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    check('every photo × layout × colour/B&W in the desktop app', counts.n - counts.dark === photos.length * counts.layouts * 2 && counts.dark > 0 && counts.grain === photos.length * 2, `${counts.n} flyers in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     const used = await page.evaluate(() => [...new Set(window.__flyer.useProject.getState().variants.flatMap((v) => v.doc.elements.filter((e) => e.type === 'text').map((e) => e.fontFamily)))]);
     check('several installed font families used', used.length >= 3, JSON.stringify(used));
     check('fonts shipped with the app are used', ['Bebas Neue', 'Archivo Black', 'Zilla Slab'].some((f) => used.includes(f)), JSON.stringify(used));

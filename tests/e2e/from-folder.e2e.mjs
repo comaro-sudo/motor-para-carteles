@@ -41,8 +41,8 @@ export default async function () {
     const vs = window.__flyer.useProject.getState().variants;
     return { n: vs.length, dark: vs.filter((v) => v.recipe.style.darkTwin).length, grain: vs.filter((v) => v.recipe.style.finish === 'grain').length, without: vs.filter((v) => v.recipe.style.hideBandName).length, bw: vs.filter((v) => v.recipe.style.treatment === 'bw').length, layouts: new Set(vs.map((v) => v.recipe.templateId)).size };
   });
-  // 4 photos × layouts × {with, without band name}, plus a B&W twin of each one that isn't B&W.
-  check('band in event name → every flyer also without the band name (× colour/B&W)', r.n - r.dark - r.grain === 4 * r.layouts * 2 * 2 && r.grain === 4 * 2 * 2 && r.without === r.n / 2, JSON.stringify(r));
+  // 4 photos × layouts × {with, without band name}, plus a B&W twin of each one that isn't B&W; posters default to grain.
+  check('band in event name → every flyer also without the band name (× colour/B&W)', r.n - r.dark === 4 * r.layouts * 2 * 2 && r.grain === 4 * 2 * 2 && r.without === r.n / 2, JSON.stringify(r));
   const masks = await ev(() => {
     const { show, assets } = window.__flyer.useProject.getState();
     return { saved: !!show.findSubject, withMask: show.photoIds.filter((id) => assets[id].analysis?.subject?.length === 768).length, n: show.photoIds.length };

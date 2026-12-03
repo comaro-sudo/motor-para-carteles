@@ -54,8 +54,8 @@ export interface PlanInput {
   alsoBlackAndWhite?: boolean;
   /** In 'every' mode: light house/editorial colour flyers also get a dark-palette twin (user, 2026-11-21). */
   alsoDarkTwin?: boolean;
-  /** In 'every' mode: every poster (each look) also with film grain (user, 2026-11-22). */
-  alsoGrainPosters?: boolean;
+  /** Posters use film grain by default (user, 2026-12-03); false gives clean posters. */
+  grainPosters?: boolean;
   templates?: Template[];
 }
 
@@ -110,7 +110,7 @@ function readableAccent(base: string, bg: string, fg: string): string {
 /** Weight of Neon among a template's treatments in sampled batches (user, 2026-11-22): about 1 flyer in 10. */
 export const NEON_WEIGHT = 1;
 
-export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false, opts: { neon?: boolean } = {}): Style {
+export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false, opts: { neon?: boolean; finish?: Style['finish'] } = {}): Style {
   // Very dark photos turn near-black in B&W or duotone (dark ink): keep their own colours.
   const dark = (photo?.analysis?.quality?.mean ?? 0.3) < 0.2;
   // Neon only in sampled batches ("Generate more", "More like this"); the first batch stays as it was.
@@ -158,7 +158,8 @@ export function pickStyle(template: Template, photo: Asset | undefined, pairs: F
   const density: Style['density'] = rng() < 0.5 ? 'minimal' : 'full';
   // With a band logo, flyers show it instead of the typed name (user, 2026-11-17); the typed name is a variation.
   const useLogo = hasLogo;
-  return { treatment, placement, bg, fg, accent, duotone, fontPairId, align, density, useLogo };
+  const finish = opts.finish && opts.finish !== 'clean' ? opts.finish : undefined;
+  return { treatment, placement, bg, fg, accent, duotone, fontPairId, align, density, useLogo, ...(finish ? { finish } : {}) };
 }
 
 /** Photos are left out of a template's picks when they score below this share of its best photo (pools of 6+). */
@@ -192,6 +193,7 @@ export function planRecipes(input: PlanInput): Recipe[] {
       return [t.id, ws.map((w) => (pool.length >= 6 && w < best * WEAK_PHOTO ? 0 : w))];
     }),
   );
+  const posterFinish = (input.grainPosters ?? input.show.batch?.grain !== false) ? ('grain' as const) : undefined;
   if (input.mode === 'every') {
     // Photo by photo (in the order given), each through every fitting layout of the first batch
     // (newer layouts come in sampled batches only; filtered before drawing seeds, so old flyers don't change).
@@ -201,7 +203,8 @@ export function planRecipes(input: PlanInput): Recipe[] {
     for (const photoId of photos) {
       for (const template of firstTemplates) {
         const seed = Math.floor(rng() * 2 ** 31);
-        const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo) };
+        const finish = template.id === 'poster' ? posterFinish : undefined;
+        const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { finish }) };
         const versions = [r];
         if (input.alsoWithoutBandName) versions.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
         for (const v of versions) {
@@ -211,8 +214,6 @@ export function planRecipes(input: PlanInput): Recipe[] {
           // Light house/editorial colour flyers also get a dark-palette twin (user, 2026-11-21), from whichever is in colour.
           const dark = input.alsoDarkTwin && darkTwin(v.style.treatment === 'color' || !twin ? v : twin, input.assets[photoId]);
           if (dark) every.push(dark);
-          // Posters also with grain, in every look (colour and B&W twins).
-          if (input.alsoGrainPosters && template.id === 'poster') for (const g of [v, ...(twin ? [twin] : [])]) every.push(deriveRecipe(g, { finish: 'grain' }));
         }
       }
     }
@@ -259,7 +260,8 @@ export function planRecipes(input: PlanInput): Recipe[] {
     used.set(photoId, (used.get(photoId) ?? 0) + 1);
     const seed = Math.floor(rng() * 2 ** 31);
     const hasLogo = !!(input.show.bandLogoId && input.assets[input.show.bandLogoId]);
-    const style = pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { neon: true });
+    const finish = template.id === 'poster' ? posterFinish : undefined;
+    const style = pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { neon: true, finish });
     const recipe: Recipe = { templateId: template.id, photoId, seed, style };
     i++;
     const key = recipeKey(recipe);
@@ -314,7 +316,7 @@ export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPa
     alsoBlackAndWhite: o.twins,
     // A brand kit brings its own colours: no dark-palette twins.
     alsoDarkTwin: o.dark && !kit,
-    alsoGrainPosters: o.grain !== false,
+    grainPosters: o.grain !== false,
     ...(kit?.onlyLayout ? { templates: TEMPLATES.filter((t) => t.id === kit.templateId) } : {}),
   });
   const recipes = applyLocks(planned, kitLocks(kit));

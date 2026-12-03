@@ -240,7 +240,7 @@ export interface BatchOptions {
   dark: boolean;
   /** Every flyer also without the band name (only when the event name contains it). */
   noBand: boolean;
-  /** Every poster (colour and B&W) also with film grain (user, 2026-11-22: option C). */
+  /** Posters use film grain by default (user, 2026-12-03); uncheck for clean (no-grain) posters. */
   grain?: boolean;
   portrait916?: boolean;
 }
