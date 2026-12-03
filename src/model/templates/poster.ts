@@ -27,12 +27,13 @@ import {
   formatShowDate,
   headlineOf,
   STACK_MAX,
+  SUPPORT_SEPARATOR,
   supportText,
   ticketsText,
   venueText,
 } from '../showLayout';
 import { GRID_H, GRID_W, type FlyerElement, type ImageElement, type TextElement } from '../types';
-import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, behindSlices, logoOutlineFor, withSubtleOutline, writer, type BuildCtx, type Template, type TemplateResult } from './common';
+import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, behindSlices, logoOutlineFor, withSubtleOutline, writer, type BuildCtx, type Template, type TemplateResult, actsFlow } from './common';
 
 const TRACK = 0.12; // em, fine print
 
@@ -249,9 +250,10 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
     for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap * 0.5;
   } else if (sup) {
-    const px = bw.fit(sup, display, 0, bf.sw * 0.8, supMax, bf.sw * 0.04);
-    cursor -= px * bw.lines(sup, display, px);
-    bottom.push(bw.text('support', 'support', 'Support acts', sup, display, px, cursor, { shadow: bottomDark, fill: bottomFg }));
+    // More acts than fit stacked: one flowing line, cities smaller (user 2026-11-27).
+    const block = actsFlow(bctx, bw, listed, display, 0, { sep: SUPPORT_SEPARATOR, maxW: bf.sw * 0.8, maxPx: supMax, minPx: bf.sw * 0.04, maxLines: 1, align: bctx.style.align, fill: bottomFg, shadow: bottomDark, lineHeight: 1.1 });
+    cursor -= block.height;
+    for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap * 0.5;
   }
   if (listed.length && show.supportLabel.trim()) {

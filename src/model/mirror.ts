@@ -19,7 +19,12 @@ export function needsMirror(a: Asset): boolean {
 
 /**
  * Distinguishes real band members from wall-poster faces:
- * - When a subject mask exists, faces outside the mask (posters on walls, album art) are dropped.
+ * - When a subject mask exists, faces outside the mask (posters on walls, album art) are dropped,
+ * - unless they line up with a face inside the mask: about the same size (½–2× the area) and at the
+ *   same height (centres within 1.5 face heights). The mask can miss most of a band in front of a busy
+ *   wall (BRAILLE's 213 Quintas photo against graffiti: only 2 of 4 members in the mask, so the other
+ *   two were dropped, no `_mirrors` companion was made and a tall crop cut a member off; user,
+ *   2026-11-24). A row of similar faces is a band; a poster face is a different size or elsewhere.
  */
 export function memberFaces(faces: Crop[] | undefined, a?: Asset): Crop[] {
   if (!faces || !faces.length) return [];
@@ -27,7 +32,15 @@ export function memberFaces(faces: Crop[] | undefined, a?: Asset): Crop[] {
   if (a?.analysis?.subject) {
     const s = a.analysis.subject;
     const inSubject = faces.filter((f) => (subjectIn(s, f) ?? 1) >= 0.2);
-    if (inSubject.length > 0) return inSubject;
+    if (inSubject.length > 0) {
+      const cy = (f: Crop) => f.y + f.h / 2;
+      const groupMate = (f: Crop) =>
+        inSubject.some((m) => {
+          const ratio = (f.w * f.h) / (m.w * m.h);
+          return ratio >= 0.5 && ratio <= 2 && Math.abs(cy(f) - cy(m)) <= 1.5 * Math.max(f.h, m.h);
+        });
+      return faces.filter((f) => inSubject.includes(f) || groupMate(f));
+    }
   }
   return faces;
 }
@@ -92,4 +105,19 @@ export function inOriginal(crop: Crop): Crop | null {
   const e = 1e-9;
   if (crop.y < 1 / 3 - e || crop.y + crop.h > 2 / 3 + e) return null;
   return { x: crop.x, y: (crop.y - 1 / 3) * 3, w: crop.w, h: crop.h * 3 };
+}
+
+/**
+ * True when a photo element's crop cuts off a main band face: the photo's shape and the frame's don't
+ * allow every member (tall photos with people at different heights in the wide house band or lineup
+ * strip). Such flyers are skipped when batches are generated (user, 2026-11-24: "skip that photo
+ * there"). One face always fits (crops aim for it), so only group photos are checked.
+ */
+export function cropCutsFaces(el: { assetId: string; crop?: Crop }, assets: Record<string, Asset>): boolean {
+  const a = assets[el.assetId];
+  const original = a?.mirrorOf ? assets[a.mirrorOf] : a;
+  if (!a || !original) return false;
+  const faces = memberFaces(original.analysis?.faces, original);
+  if (faces.length < 2) return false;
+  return !facesFit(el.crop ?? { x: 0, y: 0, w: 1, h: 1 }, a.mirrorOf ? mirroredFaces(faces) : faces);
 }

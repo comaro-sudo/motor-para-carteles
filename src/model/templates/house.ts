@@ -20,8 +20,8 @@ import {
   timeText,
   venueName,
 } from '../showLayout';
-import type { FlyerElement, TextElement } from '../types';
-import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
+import type { FlyerElement } from '../types';
+import { bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template, actsFlow } from './common';
 
 const MIN_STRETCH = 0.42;
 const MAX_STRETCH = 1.9;
@@ -149,17 +149,14 @@ export const houseTemplate: Template = {
       bottom.push(w.text('date', 'meta', 'Date', date, heavy, px, cursor, { align: 'center', lineHeight: 0.95 }));
       cursor -= f.gap * 0.6;
     }
-    const acts = supportActs(show.support);
-    if (acts.length) {
+    if (supportActs(show.support).length) {
       const label = show.supportLabel.trim() ? show.supportLabel.trim().toUpperCase() : copy.with;
-      const v = `${label} ${acts.join(', ').toUpperCase()}`;
-      const px = w.fit(v, display, 0.02, f.sw * 0.85, f.sw * 0.065, f.sw * 0.035);
-      const lines = w.lines(v, display, px, 0.02);
+      // Names and their (smaller) cities as separate pieces on a flowing line.
+      const block = actsFlow(ctx, w, show.support, display, 0, { label, sep: ', ', upper: true, maxW: f.sw * 0.85, maxPx: f.sw * 0.065, minPx: f.sw * 0.035, maxLines: 1, align: 'center', fill: style.accent, letterSpacing: 0.02, lineHeight: 1 });
       // A 3+ line lineup needs a little more air above the date line (BRAILLE house flyers).
-      if (lines >= 3) cursor -= f.gap * 0.5;
-      cursor -= px * lines;
-      const el: TextElement = w.text('support', 'support', 'Support acts', v, display, px, cursor, { align: 'center', letterSpacing: 0.02, fill: style.accent });
-      bottom.push(el);
+      if (block.lines >= 3) cursor -= f.gap * 0.5;
+      cursor -= block.height;
+      for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
       cursor -= f.gap;
     }
 

@@ -18,7 +18,7 @@ import { SUBJECT_H, SUBJECT_W, subjectIn } from '../subject';
 import { tapeFor } from '../tape';
 import { cityText, fansOfText, formatShowDate, headlineOf, supportActs, ticketsText, timeText, tourLines, venueName } from '../showLayout';
 import type { Asset, FlyerElement, ImageElement } from '../types';
-import { bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type BuildCtx, type Template, type Writer } from './common';
+import { bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type BuildCtx, type Template, type Writer, actsFlow } from './common';
 
 /** Up to `n` other photos of the pool (not the flyer's own, not "don't use"), picked by the seed. */
 function otherPhotos(ctx: BuildCtx, n: number): Asset[] {
@@ -78,12 +78,10 @@ function details(ctx: BuildCtx, w: Writer, bottom: number, opts: { accentDate?: 
     out.push(w.text('fansOf', 'meta', 'For fans of', fans, fonts.meta, px, cursor, { ...center, letterSpacing: 0.06, fill: style.accent }));
     cursor -= f.gap * 0.6;
   }
-  const acts = opts.support === false ? [] : supportActs(show.support).map((a) => a.toUpperCase());
-  if (acts.length) {
-    const v = `${show.supportLabel.trim() || copy.with} ${acts.join(' · ')}`;
-    const px = w.fit(v, fonts.meta, 0.02, f.sw * 0.9, f.sw * 0.038, f.sw * 0.022);
-    cursor -= px * w.lines(v, fonts.meta, px, 0.02);
-    out.push(w.text('support', 'support', 'Support acts', v, fonts.meta, px, cursor, { ...center, letterSpacing: 0.02 }));
+  if (opts.support !== false && supportActs(show.support).length) {
+    const block = actsFlow(ctx, w, show.support, fonts.meta, 0, { label: show.supportLabel.trim() || copy.with, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.038, minPx: f.sw * 0.022, maxLines: 1, align: 'center', letterSpacing: 0.02, lineHeight: 1.05 });
+    cursor -= block.height;
+    for (const el of block.elements) out.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap;
   }
   return { elements: out, top: cursor };
@@ -293,12 +291,10 @@ export const admatTemplate: Template = {
       els.push(w.text('tour', 'meta', 'Tour dates', list, heavy, px, cursor, { align: 'center', lineHeight: 1.25, letterSpacing: 0.02 }));
       cursor -= f.gap;
     }
-    const acts = stops.length ? supportActs(show.support).map((a) => a.toUpperCase()) : [];
-    if (acts.length) {
-      const v = `${show.supportLabel.trim() || copy.with} ${acts.join(' · ')}`;
-      const px = w.fit(v, fonts.meta, 0.02, f.sw * 0.9, f.sw * 0.034, f.sw * 0.02);
-      cursor -= px * w.lines(v, fonts.meta, px, 0.02);
-      els.push(w.text('support', 'support', 'Support acts', v, fonts.meta, px, cursor, { align: 'center', letterSpacing: 0.02 }));
+    if (stops.length && supportActs(show.support).length) {
+      const block = actsFlow(ctx, w, show.support, fonts.meta, 0, { label: show.supportLabel.trim() || copy.with, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.034, minPx: f.sw * 0.02, maxLines: 1, align: 'center', letterSpacing: 0.02, lineHeight: 1.05 });
+      cursor -= block.height;
+      for (const el of block.elements) els.push({ ...el, y: el.y + cursor / f.H });
       cursor -= f.gap;
     }
     const headH = f.sh * 0.13;

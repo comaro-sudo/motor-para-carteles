@@ -6,7 +6,7 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, makeAsset, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { applyLocks, autoVariations, avoidCoveredFaces, kitFromRecipe, kitLocks, photoOnLayout, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { applyLocks, autoVariations, avoidCoveredFaces, cutsFaces, kitFromRecipe, kitLocks, photoOnLayout, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf, localeFor } from '../model/showLayout';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
@@ -126,11 +126,17 @@ function refreshThumbs(ids: string[]): Promise<void> {
 export const thumbsIdle = () => pumping ?? Promise.resolve();
 
 /** Creates `count` new variants from recipes and adds them (after `afterId`, or at the end). */
-async function addGenerated(recipes: Recipe[], afterId?: string) {
+/**
+ * Builds the recipes into flyers and adds them. `skipCutFaces`: batches drop a flyer whose photo crop
+ * cuts off a band member (that photo doesn't fit that layout; user 2026-11-24). Flyers the user asked
+ * for one by one (variations, a dragged photo) are kept.
+ */
+async function addGenerated(recipes: Recipe[], afterId?: string, opts: { skipCutFaces?: boolean } = {}) {
   const env = await buildEnv();
   const { show, assets } = useProject.getState();
   const t0 = performance.now();
-  const fresh = recipes.map((r) => newVariant(r, buildFlyer(r, show, assets, env)));
+  const built = recipes.map((r) => newVariant(r, buildFlyer(r, show, assets, env)));
+  const fresh = opts.skipCutFaces ? built.filter((v) => !cutsFaces(v.doc)) : built;
   const t1 = performance.now();
   useProject.setState((s) => {
     const list = [...s.variants];
@@ -331,7 +337,7 @@ export const actions = {
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
         const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''}${o.twins ? ' × colour/B&W' : ''}${o.dark ? ' + dark versions' : ''}${o.grain !== false ? ' + grain posters' : ''}`;
         busy(`Rendering ${recipes.length} flyers (${how})…`);
-        await addGenerated(recipes);
+        await addGenerated(recipes, undefined, { skipCutFaces: true });
         notify(`Generated ${recipes.length} flyers: ${how}`);
       } else {
         busy('Updating flyers…');
@@ -361,7 +367,7 @@ export const actions = {
       // A flyer that can't clear a face becomes another layout of the same photo (plan P4).
       // The show's brand kit, then the lock chips (look / fonts / colours the user pinned) on top.
       const locked = applyLocks(applyLocks(recipes, kitLocks(show.brandKit)), useProject.getState().locks);
-      await addGenerated(avoidCoveredFaces(locked, { show, assets, fontPairs: env.fontPairs, existing }, env, 'photo'));
+      await addGenerated(avoidCoveredFaces(locked, { show, assets, fontPairs: env.fontPairs, existing }, env, 'photo'), undefined, { skipCutFaces: true });
     }),
 
   /** Half keep template + photo (new style), half keep only the template. */
@@ -381,7 +387,7 @@ export const actions = {
       const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId } });
       // The layout is what "like this" keeps: a flyer that can't clear a face takes another photo (plan P4).
       const { locks } = useProject.getState();
-      await addGenerated(applyLocks(applyLocks([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], kitLocks(show.brandKit)), locks), id);
+      await addGenerated(applyLocks(applyLocks([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], kitLocks(show.brandKit)), locks), id, { skipCutFaces: true });
     }),
 
   /** Gallery drag: the target card's layout and style with the dragged card's photo, inserted next to the target. */

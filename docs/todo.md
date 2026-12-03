@@ -9,6 +9,10 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
 
+**Planned (2026-11-27):** Android port — `android-port-plan.md`; waiting for the user's answers to its 6 questions before the spike.
+
+**Planned (2026-11-28):** macOS and Linux ports — `desktop-ports-plan.md`; user answered: **Linux first** (AppImage, built under WSL2), macOS later (no Mac yet; macOS 14+; signing question to confirm). Next: phase 1, the WebKit check with Playwright.
+
 **Remaining, suggested order**
 - All active roadmap features completed and verified.
 - Declined / not needed (user decision 2026-11-22): textured logo background extraction (bands deliver clean digital files: PNG/JPEG on black or white, which flat/gradient keying already handles).
@@ -97,7 +101,7 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 ## Phase 4 — Print and AI
 - [x] Background removal + cut-out layout, in-process with the u2netp model we already ship (2026-11-22, done.md). No rembg sidecar (Python, ~150 MB, slower start).
 - [x] Sharper cut-outs: guided-filter edge refine built; silueta tested and not adopted (2026-11-22, done.md). MODNet ruled out (CC BY-NC weights).
-- [ ] Known gap: u2netp can drop a black shirt on a dark photo (the arms "float"); invisible on dark backgrounds, visible on light ones. A fix would check that each face has a body under it in the mask.
+- [x] Cut-out body check: `bodiesUnderFaces()` in `model/templates/extra.ts` checks that each main face has a body under it in the mask; dark shirts that blend into dark backgrounds fall back to the plain photo instead of floating (2026-11-22, done.md)
 - Subject detection is complete and **on by default** (u2netp, WebGPU/CPU workers). Remaining clutter rejection and wall-poster-face filtering are tracked in section 2b (`subject-detection-plan.md`).
 - [x] Print PDF with bleed and crop marks (2026-11-22, done.md)
 - [x] CMYK PDF/X-1a (2026-11-22, done.md); open: one formal Acrobat Preflight check by a print shop

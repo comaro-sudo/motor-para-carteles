@@ -18,7 +18,8 @@ export default async function () {
   }
   const src = path.join(SHOW, 'source');
   const files = fs.readdirSync(src).filter((f) => /\.(jpe?g|png)$/i.test(f));
-  const logo = files.find((f) => f.startsWith('481227572')); // white-on-black logo
+  // White-on-black band logo: "BRAILLE logo.jpg" since 2026-11-24 (was 481227572…jpg).
+  const logo = files.find((f) => /logo/i.test(f)) ?? files.find((f) => f.startsWith('481227572'));
   // The user's original photos (the hand-cleaned screenshots in clean/ are superseded by the originals added on 2026-11-16).
   // FLYER_PHOTOS=<text>: only photos whose file name contains it (e.g. "WhatsApp" = the photos added 2026-11-18),
   // written to output/<FLYER_OUT or "photos-<text>">/ so the main set is left alone. FLYER_OUT alone also redirects a full run.
@@ -42,15 +43,19 @@ export default async function () {
     city: 'Monterrey',
     state: 'N.L.',
     priceDoor: '$100 MXN',
-    // Lineup as in source/event info.txt (order updated by the user 2026-11-18).
-    acts: [['Punkis'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
+    // Lineup as in source/event info.txt (order updated by the user 2026-11-18; Dependientes added 2026-11-24).
+    acts: [['Punkis'], ['Dependientes'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
   });
   // NO_SUBJECT=1: don't find the band's shape (subject masks are on by default).
   if (process.env.NO_SUBJECT) await page.click('[data-testid=find-subject]');
   const tSubmit = Date.now();
   await page.click('.show-dialog button[type=submit]');
-  // First screen: the first 24 cards with their thumbnails (the rest stream in).
-  await page.waitForFunction(() => document.querySelectorAll('.card img').length >= 24, { timeout: 600000 });
+  // First screen: the first 24 cards with their thumbnails (the rest stream in), or all cards for small single-photo runs.
+  await page.waitForFunction(() => {
+    const cards = document.querySelectorAll('.card').length;
+    const imgs = document.querySelectorAll('.card img').length;
+    return cards > 0 && (imgs >= 24 || (!document.querySelector('.gallery .busy') && imgs === cards));
+  }, { timeout: 600000 });
   const tFirst = (Date.now() - tSubmit) / 1000;
   await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
   const tBatch = (Date.now() - tSubmit) / 1000;
@@ -72,7 +77,15 @@ export default async function () {
   // "Braille y amigos" contains BRAILLE → every flyer also comes without the band name (plan P3).
   const without = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.hideBandName).length);
   const base = photos.length * layouts * 2;
-  check('every photo in every layout, with and without the band name, × colour/B&W, + dark twins + grain posters', without === n / 2 && n - dark - grainN === base * 2 && dark > 0 && grainN === photos.length * 2 * 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) + ${dark} dark twins (light house/editorial) + ${grainN} grain posters`);
+  // Photos that can't show every member in a layout's photo area are skipped there (user 2026-11-24),
+  // so the count is at most every photo × layout; each skip drops a flyer and its colour/B&W twin.
+  const skipped = base * 2 - (n - dark - grainN);
+  check('every photo in every layout (minus photos that would cut a member), with and without the band name, × colour/B&W, + dark twins + grain posters', Math.abs(without - (n - without)) <= skipped && skipped >= 0 && skipped < base && dark > 0 && grainN <= photos.length * 2 * 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) − ${skipped} skipped + ${dark} dark twins (light house/editorial) + ${grainN} grain posters`);
+  const cut = await page.evaluate(() => {
+    const { useProject, cutsFaces } = window.__flyer;
+    return useProject.getState().variants.filter((v) => cutsFaces(v.doc)).map((v) => v.recipe.templateId + ':' + (useProject.getState().assets[v.recipe.photoId]?.name ?? '').slice(0, 20));
+  });
+  check('no flyer cuts off a band member', cut.length === 0, cut.slice(0, 8).join(' | '));
   // User 2026-11-17: the logo by default (no typed band name), and a B&W twin of every flyer that isn't B&W.
   const rules = await page.evaluate(() => {
     const vs = window.__flyer.useProject.getState().variants.map((v) => v.recipe);
@@ -157,8 +170,8 @@ export default async function () {
       ? path.join(SHOW, 'output', `batch-${seed}`)
       : path.join(SHOW, 'output');
   fs.mkdirSync(out, { recursive: true });
-  // Only replace what this test wrote before (NN-*.png / NNN-*.png, braille.flyer). Never touch the user's own files here.
-  for (const f of fs.readdirSync(out)) if (/^\d{2,3}-.*\.png$/.test(f) || f === 'braille.flyer') fs.rmSync(path.join(out, f));
+  // Only replace what this test wrote before (NN-*.png … NNNN-*.png, braille.flyer). Never touch the user's own files here.
+  for (const f of fs.readdirSync(out)) if (/^\d{2,4}-.*\.png$/.test(f) || f === 'braille.flyer') fs.rmSync(path.join(out, f));
   const pngs = await renderAll(page);
   const pad = n > 99 ? 3 : 2;
   pngs.forEach((p, i) => fs.writeFileSync(path.join(out, `${String(i + 1).padStart(pad, '0')}-${p.name}.png`), p.png));

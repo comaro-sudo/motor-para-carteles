@@ -532,9 +532,11 @@ describe('house: air above the date after a long lineup', () => {
       const { assets, info, photos } = fixture({ support });
       const d = buildFlyer({ templateId: 'house', photoId: photos[0].id, seed: 2, style: style({ treatment: 'color', bg: '#dfbc20', fg: '#111111', accent: '#111111' }) }, info, assets, env());
       const t = (b: string) => d.elements.find((e): e is TextElement => e.type === 'text' && e.bind === b)!;
-      const sup = t('support');
+      // The lineup is pieces now (label, names, cities): its bottom is the lowest piece's.
+      const pieces = d.elements.filter((e): e is TextElement => e.type === 'text' && /^(support:|origin:|supportLabel$)/.test(e.bind ?? ''));
+      const bottom = Math.max(...pieces.map((e) => e.y * 1440 + e.fontSize * 1080 * e.lineHeight));
       // Space between the bottom of the lineup's lines and the top of the date (artboard px).
-      return t('date').y * 1440 - (sup.y * 1440 + sup.fontSize * 1080 * sup.lineHeight * Math.max(1, Math.ceil((measure(sup.text, '', 400, false) * sup.fontSize * 1080 * 1.02) / (sup.w * 1080))));
+      return t('date').y * 1440 - bottom;
     };
     const short = gapOf([act('Glass Teeth')]);
     const long = gapOf(Array.from({ length: 9 }, (_, i) => act(`Band number ${i + 1} from far away`)));
@@ -733,4 +735,26 @@ describe('cut-out: every main face needs a body under it', () => {
     expect(bodiesUnderFaces(photo(col(0.9), [face, poster, small]), col(0.9), all)).toBe(true);
     expect(bodiesUnderFaces(photo(col(0.1)), col(0.1), { x: 0, y: 0, w: 1, h: 0.4 })).toBe(true);
   });
+});
+
+describe('joined lineups: cities smaller than the names (user 2026-11-27)', () => {
+  const five = [act('Punkis'), act('Dependientes'), act('213 Quintas'), act('Imperio', 'Monclova'), act('Funeral Hymn', 'Altamira')];
+  const { assets, info, photos } = fixture({ ...fullInfo(), support: five, eventName: 'Braille y amigos', supportLabel: 'Nos acompañan' });
+
+  for (const id of ['poster', 'house', 'night', 'grid']) {
+    it(`${id}: each city is its own, smaller text after its band, nothing overlapping`, () => {
+      const d = buildFlyer({ templateId: id, photoId: photos[0].id, seed: 3, style: style() }, info, assets, env('es-MX'));
+      const txt = (b: string) => d.elements.find((e): e is TextElement => e.type === 'text' && e.bind === b);
+      for (const [i, city] of [[3, '(monclova)'], [4, '(altamira)']] as const) {
+        const name = txt(`support:${i}`)!;
+        const origin = txt(`origin:${i}`)!;
+        expect(origin.text, id).toBe(city);
+        expect(origin.fontSize, id).toBeLessThan(name.fontSize * 0.85);
+        expect(name.text.toLowerCase(), id).not.toContain('(');
+      }
+      // No text says the city in the band name's size any more.
+      expect(d.elements.some((e) => e.type === 'text' && /Monclova\)/i.test(e.text) && !e.bind?.startsWith('origin:')), id).toBe(false);
+      expect(blockOverlaps(d, measure), id).toEqual([]);
+    });
+  }
 });

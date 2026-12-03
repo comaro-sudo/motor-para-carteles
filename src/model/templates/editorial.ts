@@ -21,7 +21,7 @@ import {
   venueName,
 } from '../showLayout';
 import type { FlyerElement } from '../types';
-import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
+import { actLines, bandLogo, logoHeadline, logoStrip, photoBox, writer, type Template, actsFlow } from './common';
 
 const TRACK = 0.18;
 
@@ -81,9 +81,9 @@ export const editorialTemplate: Template = {
       const label = show.supportLabel.trim() || (copy.with === 'W/' ? 'with' : 'con');
       const oneLine = `${label} ${acts.join(' · ')}`;
       if (oneLine.length <= 48) {
-        const px = w.fit(oneLine, display, 0, f.sw * 0.8, smallPx, f.sw * 0.022);
-        top.push(w.text('support', 'support', 'Support acts', oneLine, display, px, y, { ...center }));
-        y += px * 1.3;
+        const block = actsFlow(ctx, w, show.support, display, y, { label, sep: ' · ', maxW: f.sw * 0.8, maxPx: smallPx, minPx: f.sw * 0.022, maxLines: 1, align: 'center', lineHeight: 1.3 });
+        top.push(...block.elements);
+        y += block.height;
       } else {
         // Long lineups stack: label, then each act with its city smaller in a lighter font.
         top.push(w.text('supportLabel', 'meta', 'Support label', label, display, smallPx * 0.85, y, { ...center }));

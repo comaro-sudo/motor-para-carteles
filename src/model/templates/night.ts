@@ -13,7 +13,7 @@
  */
 import { cityText, formatShowDate, supportActs, ticketsText, timeText, venueName, fansOfText } from '../showLayout';
 import type { FlyerElement } from '../types';
-import { balanceLines, bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
+import { balanceLines, bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type Template, actsFlow } from './common';
 
 export const nightTemplate: Template = {
   id: 'night',
@@ -89,13 +89,12 @@ export const nightTemplate: Template = {
       bottom.push(w.text('date', 'meta', 'Date', date, heavy, px, cursor, { ...center, letterSpacing: 0.04, fill: style.accent }));
       cursor -= f.gap * 1.5;
     }
-    const acts = supportActs(show.support).map((a) => a.toUpperCase());
-    if (acts.length) {
+    if (supportActs(show.support).length) {
       const label = show.supportLabel.trim() || (copy.with === 'W/' ? 'with' : 'con');
-      const v = `${label} ${acts.join(' · ')}`;
-      const px = w.fit(v, meta, 0.02, f.sw * 0.9, f.sw * 0.04, f.sw * 0.022);
-      cursor -= px * w.lines(v, meta, px, 0.02);
-      bottom.push(w.text('support', 'support', 'Support acts', v, meta, px, cursor, { ...center, letterSpacing: 0.02 }));
+      // Names and their (smaller) cities as separate pieces on a flowing line.
+      const block = actsFlow(ctx, w, show.support, meta, 0, { label, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.04, minPx: f.sw * 0.022, maxLines: 1, align: 'center', letterSpacing: 0.02, lineHeight: 1.05 });
+      cursor -= block.height;
+      for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
       cursor -= f.gap * 0.6;
     }
     const fans = fansOfText(show, copy);

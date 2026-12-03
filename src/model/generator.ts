@@ -5,6 +5,7 @@
  * planRecipes()  chooses template × photo × style for N new variants
  * buildFlyer()   turns one recipe into a FlyerDoc
  */
+import { cropCutsFaces } from './mirror';
 import { contrast, shade, textOn, hexToHsl, luminance } from './color';
 import { coveredFaceArea } from './faceLayout';
 import { findPair, type FontPair } from './fontPairs';
@@ -458,4 +459,9 @@ export function kitLocks(kit: BrandKit | undefined): StyleLocks {
 export function kitFromRecipe(name: string, r: Recipe, footer?: string): BrandKit {
   const st = r.style;
   return { name: name.trim(), fontPairId: st.fontPairId, colors: { bg: st.bg, fg: st.fg, accent: st.accent, duotone: st.duotone }, templateId: r.templateId, ...(footer?.trim() ? { footer: footer.trim() } : {}) };
+}
+
+/** The flyer's main photo cuts off a band member (see `cropCutsFaces`); generated batches skip these. */
+export function cutsFaces(doc: Pick<FlyerDoc, 'elements' | 'assets'>): boolean {
+  return doc.elements.some((e) => e.type === 'image' && e.bind === 'mainPhoto' && cropCutsFaces(e, doc.assets));
 }

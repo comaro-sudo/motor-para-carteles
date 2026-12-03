@@ -135,8 +135,11 @@ The photo's mask (`asset.cutoutId`) becomes its alpha. Tries photo tops from 0.4
 ## For fans of
 `show.fansOf` (Show details → Event → "For fans of"; commas between names) prints as **FOR FANS OF A · B · C** / **PARA FANS DE …** (bind `fansOf`, accent colour) in `night`, `grid`, `collage`, `promo` and `centerpiece`. Minimal density drops it.
 
-## Support acts with their city (all stacked lineups)
-From the user's own edit (`flyer-research.md` §7b): each act is its **name** (template font, `support:N`) plus its **city** (`origin:N`), lowercase in parentheses, in the light **note** font at about half size, on the same baseline, the pair centred together. Helper: `actLines()` in `templates/common.ts`. More than 4 acts fall back to one joined line.
+## Support acts with their city (every lineup)
+From the user's own edit (`flyer-research.md` §7b): each act is its **name** (template font, `support:N`) plus its **city** (`origin:N`), lowercase in parentheses, in the light **note** font at about half size (`ORIGIN_SCALE`), on the same baseline.
+- **Stacked** (one act per line, up to 4 acts): `actLines()` in `templates/common.ts`.
+- **Joined on a flowing line** (5+ acts on the poster; always in house, night, editorial's short lineup, and the details block of the newer layouts): `actsFlow()`. Since 2026-11-27 (user: cities were as big as the names on joined lines). Each name is its own text with the layout's separator in front (" • " poster, ", " house, " · " night/editorial/others; none at the start of a line), its city follows small, and lines break only between acts. Optional inline label first ("NOS ACOMPAÑAN", bind `supportLabel`). Size: the largest that keeps the lineup on `maxLines` lines (1 everywhere, as before), clamped to the layout's min–max; below the minimum it wraps.
+- There is no single `support` text any more in these layouts; show edits refresh the pieces by their binds.
 
 ## logowall — Logo wall
 Photo on top, main band (logo or name), the support label ("CON", "W/" or the show's own), then a grid of the support acts: 2 columns for 2 or 4 acts, else 3, the last row centred. Each cell holds the act's logo (Show details → "+ Logo"; tinted, bind `support:N`) or, without one, its name in the display font. Date, venue and tickets below; no separate support line.

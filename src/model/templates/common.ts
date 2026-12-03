@@ -486,3 +486,108 @@ export function actLines(
   });
   return { elements, height: list.length * px * lh, px };
 }
+
+/**
+ * A lineup on one flowing line (wrapping between acts): "LABEL PUNKIS • DEPENDIENTES • IMPERIO (monclova)".
+ * Each act's name is its own text (`support:N`, with the separator in front), and its city follows in
+ * the light note font at ORIGIN_SCALE on the same baseline (`origin:N`): one text box can't mix sizes,
+ * and joined lineups used to print the cities as big as the names (user, 2026-11-27). Lines break only
+ * between acts. The size is the largest that keeps the lineup within `maxLines`, clamped to minPx–maxPx.
+ */
+export function actsFlow(
+  ctx: BuildCtx,
+  w: Writer,
+  acts: Act[],
+  font: FontRef,
+  y: number,
+  o: {
+    label?: string;
+    labelFont?: FontRef;
+    sep: string;
+    upper?: boolean;
+    maxW: number;
+    maxPx: number;
+    minPx: number;
+    maxLines: number;
+    align: 'left' | 'center';
+    fill?: string;
+    labelFill?: string;
+    shadow?: boolean;
+    letterSpacing?: number;
+    lineHeight?: number;
+  },
+): { elements: TextElement[]; height: number; px: number; lines: number } {
+  const { f } = w;
+  const note = ctx.fonts.note ?? ctx.fonts.meta;
+  const ls = o.letterSpacing ?? 0;
+  const list = acts.map((a, i) => ({ a, i })).filter(({ a }) => a.name.trim());
+  if (!list.length) return { elements: [], height: 0, px: 0, lines: 0 };
+  const m = (t: string, fr: FontRef, px: number) => (ctx.measure(t, fr.family, fr.weight, false) + ls * t.length) * px;
+  // Cities are drawn without tracking, so they are measured without it too.
+  const mc = (t: string, px: number) => ctx.measure(t, note.family, note.weight, false) * px;
+  /** Space after the label: a word space. */
+  const labelGap = (px: number) => px * 0.33;
+  const labelFont = o.labelFont ?? font;
+  const sep = o.sep;
+  const cityPx = (px: number) => Math.min(px * 0.8, Math.max(px * ORIGIN_SCALE, f.sw * 0.018));
+  type Piece = { kind: 'label' | 'name' | 'city'; text: string; w: number; i: number };
+  /** Lines of pieces at `px`: the label first, then acts (name + city kept together). */
+  const layout = (px: number): Piece[][] => {
+    const opx = cityPx(px);
+    const gap = px * 0.22;
+    const lines: Piece[][] = [];
+    let line: Piece[] = [];
+    let used = 0;
+    if (o.label) {
+      const t = o.label;
+      line.push({ kind: 'label', text: t, w: m(t, labelFont, px), i: -1 });
+      used = line[0].w + labelGap(px);
+    }
+    for (const [k, { a, i }] of list.entries()) {
+      const name = o.upper ? a.name.trim().toUpperCase() : a.name.trim();
+      const city = originText(a);
+      const lead = k > 0 ? sep : '';
+      const cityW = city ? gap + mc(city, opx) : 0;
+      const withLead = m(lead + name, font, px) + cityW;
+      if (line.length && used + withLead > o.maxW) {
+        lines.push(line);
+        line = [];
+        used = 0;
+      }
+      const text = line.length ? lead + name : name; // no separator at the start of a line
+      const nw = m(text, font, px);
+      line.push({ kind: 'name', text, w: nw, i });
+      if (city) line.push({ kind: 'city', text: city, w: mc(city, opx), i });
+      used += nw + cityW;
+    }
+    if (line.length) lines.push(line);
+    return lines;
+  };
+  let px = o.maxPx;
+  let lines = layout(px);
+  while (px > o.minPx && lines.length > o.maxLines) {
+    px = Math.max(o.minPx, px * 0.95);
+    lines = layout(px);
+  }
+  const opx = cityPx(px);
+  const gap = px * 0.22;
+  const lh = o.lineHeight ?? 1.15;
+  const elements: TextElement[] = [];
+  const common = { align: 'left' as const, shadow: o.shadow, letterSpacing: ls };
+  lines.forEach((pieces, r) => {
+    const before = (p: Piece, k: number) => (p.kind === 'city' ? gap : p.kind === 'name' && pieces[k - 1]?.kind === 'label' ? labelGap(px) : 0);
+    const total = pieces.reduce((s, p, k) => s + p.w + before(p, k), 0);
+    let x = o.align === 'center' ? f.sx + (f.sw - total) / 2 : f.sx;
+    const ly = y + r * px * lh;
+    pieces.forEach((p, k) => {
+      x += before(p, k);
+      const width = { x: x / f.W, w: (p.w * 1.04 + 2) / f.W };
+      if (p.kind === 'label') elements.push(w.text('supportLabel', 'meta', 'Support label', p.text, labelFont, px, ly, { ...common, ...width, ...(o.labelFill ? { fill: o.labelFill } : o.fill ? { fill: o.fill } : {}) }));
+      else if (p.kind === 'name') elements.push(w.text(`support:${p.i}`, 'support', `Support ${p.i + 1}`, p.text, font, px, ly, { ...common, ...width, ...(o.fill ? { fill: o.fill } : {}) }));
+      // Same baseline as the name: the smaller text moves down by the difference in cap height.
+      else elements.push(w.text(`origin:${p.i}`, 'meta', `Support ${p.i + 1} city`, p.text, note, opx, ly + (px - opx) * 0.75, { ...common, letterSpacing: 0, ...width, ...(o.fill ? { fill: o.fill } : {}) }));
+      x += p.w;
+    });
+  });
+  return { elements, height: lines.length * px * lh, px, lines: lines.length };
+}

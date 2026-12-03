@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeAsset } from '../doc';
+import { makeAsset, makeImage } from '../doc';
 import { facesFit, mirrorCrop, mirroredFaces, needsMirror } from '../mirror';
 import { coverCrop, photoBox, type BuildCtx } from '../templates/common';
 import type { Asset, Crop } from '../types';
@@ -105,5 +105,41 @@ describe('making the companion only when it can be used', () => {
     expect(memberFaces([drummer, posterFace], asset)).toEqual([drummer]);
     // With only drummer face in the center, mirrorUseful is false!
     expect(mirrorUseful(asset, POSTER)).toBe(false);
+  });
+
+  it('keeps members the mask missed when they line up with the band (busy wall; user 2026-11-24)', async () => {
+    const { memberFaces, mirrorUseful } = await import('../mirror');
+    // BRAILLE's 213 Quintas photo: four members in a row, the mask only found two (x 0.34 and 0.83).
+    const row = [
+      { x: 0.34, y: 0.21, w: 0.08, h: 0.1 },
+      { x: 0.83, y: 0.26, w: 0.07, h: 0.09 },
+      { x: 0.61, y: 0.27, w: 0.07, h: 0.09 },
+      { x: 0.14, y: 0.29, w: 0.07, h: 0.08 },
+    ];
+    const subject = Array.from({ length: 24 * 32 }, (_, i) => {
+      const x = (i % 24) / 24;
+      return (x >= 0.3 && x <= 0.45) || x >= 0.78 ? 1 : 0;
+    });
+    const asset = makeAsset({ width: 1440, height: 1440, analysis: { faces: row, subject } as Asset['analysis'] });
+    expect(memberFaces(row, asset)).toHaveLength(4);
+    // All four can't fit a normal 3:4 crop of a square photo: the mirrored companion is made.
+    expect(mirrorUseful(asset, POSTER)).toBe(true);
+  });
+});
+
+describe('crops that cut off a band member (skipped in batches; user 2026-11-24)', () => {
+  it('a tall photo with members at different heights cut by a wide strip; fine when the strip holds them', async () => {
+    const { cropCutsFaces } = await import('../mirror');
+    const { cutsFaces } = await import('../generator');
+    const standing = { x: 0.2, y: 0.15, w: 0.12, h: 0.09 };
+    const sitting = { x: 0.6, y: 0.62, w: 0.12, h: 0.09 };
+    const photo = { ...makeAsset({ width: 1080, height: 1350, analysis: { faces: [standing, sitting] } as Asset['analysis'] }), id: 'tall' };
+    const assets = { tall: photo };
+    expect(cropCutsFaces({ assetId: 'tall', crop: { x: 0, y: 0.1, w: 1, h: 0.3 } }, assets)).toBe(true); // strip at the top
+    expect(cropCutsFaces({ assetId: 'tall', crop: { x: 0, y: 0.1, w: 1, h: 0.65 } }, assets)).toBe(false);
+    // One face always fits, so single-face photos are never skipped.
+    const solo = { ...photo, id: 'solo', analysis: { ...photo.analysis!, faces: [standing] } };
+    expect(cropCutsFaces({ assetId: 'solo', crop: { x: 0, y: 0.5, w: 1, h: 0.3 } }, { solo })).toBe(false);
+    expect(cutsFaces({ assets, elements: [{ ...makeImage(photo, { bind: 'mainPhoto', crop: { x: 0, y: 0.1, w: 1, h: 0.3 } }), assetId: 'tall' }] })).toBe(true);
   });
 });
