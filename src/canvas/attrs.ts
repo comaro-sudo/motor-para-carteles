@@ -49,7 +49,7 @@ export function labelAttrs(el: TextElement, ab: Artboard): Konva.ShapeConfig | n
   const box = labelBox(el, ab.width, ab.height, measureText);
   const shape = el.label.shape;
   const pts = shape === 'starburst' ? starburst(box) : null;
-  const r = shape === 'pill' ? box.h / 2 : shape === 'box' ? Math.min(box.h, box.w) * 0.06 : 0;
+  const r = el.label.fullWidth ? 0 : shape === 'pill' ? box.h / 2 : shape === 'box' ? Math.min(box.h, box.w) * 0.06 : 0;
   return {
     id: `${el.id}-label`,
     x: el.x * ab.width,

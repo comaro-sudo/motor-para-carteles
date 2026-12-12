@@ -509,6 +509,27 @@ input.invalid {
 .set-times-menu button:hover {
   background: var(--hover, #ffffff18);
 }
+.photo-swap-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.photo-swap-btn {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: #000;
+  cursor: pointer;
+}
+.photo-swap-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .running-order {
   margin: 4px 0 10px;
 }

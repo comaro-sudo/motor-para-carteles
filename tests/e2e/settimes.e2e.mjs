@@ -22,8 +22,13 @@ export default async function () {
   const src = path.join(SHOW, 'source');
   const files = fs.readdirSync(src);
   const logo = files.find((f) => /logo/i.test(f));
-  // BRAILLE's own photos (added 2026-11-18): enough for three photos × three backdrops.
-  const photos = files.filter((f) => f.startsWith('WhatsApp')).map((f) => path.join(src, f));
+  // BRAILLE's own photos + the 3 requested review photos for 09-split.
+  const ALT_PHOTOS = [
+    '732831580_1041848518366495_7714062046985575720_n.jpg',
+    '732908822_1041848538366493_6086435803793665015_n.jpg',
+    '759408887_122249415026263383_6239068862061515345_n.jpg',
+  ];
+  const photos = [...new Set([...files.filter((f) => f.startsWith('WhatsApp')), ...ALT_PHOTOS.filter((f) => files.includes(f))])].map((f) => path.join(src, f));
 
   const { browser, page, errors } = await openBrowser({ lang: 'es-MX' });
   await page.evaluate(() => (window.__flyerSeed = 20261212));
@@ -31,11 +36,20 @@ export default async function () {
     photos,
     bandLogo: logo && path.join(src, logo),
     headliner: 'BRAILLE',
+    eventName: 'Braille y amigos',
     date: '2027-01-16',
+    doorsTime: '19:30',
     venue: 'Nodriza Estudio',
+    address: 'C. Mariano Matamoros 534, Centro',
     city: 'Monterrey',
+    state: 'N.L.',
     acts: [['Punkis'], ['Dependientes'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
   });
+  await page.$eval('input[name=bandNotes]', (el, v) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, 'Load-in 7:00 PM · Backline compartido');
 
   // --- Paste the running order ---------------------------------------------------------------
   await page.click('[data-testid=running-order] summary');
@@ -76,9 +90,9 @@ export default async function () {
     })),
   );
   check(
-    'Set times: three backdrops per photo, HORARIOS, times in playing order, BRAILLE as its logo, no date/venue',
-    made.length === 9 &&
-      new Set(made.map((m) => m.backdrop)).size === 3 &&
+    'Set times: plain and split backdrops per photo, HORARIOS, times in playing order, BRAILLE as its logo, no date/venue',
+    made.length === 6 &&
+      new Set(made.map((m) => m.backdrop)).size === 2 &&
       made.every((m) => m.title === 'HORARIOS' && m.rows.join('|') === '8:00 PM|8:50 PM|9:40 PM|10:30 PM|11:15 PM|12:05 AM' && m.logo === 'image' && !m.date),
     JSON.stringify(made.slice(0, 2)),
   );
@@ -96,84 +110,82 @@ export default async function () {
   await page.evaluate((id) => document.querySelector(`.card[data-variant="${id}"]`)?.scrollIntoView(), target);
   await page.click(`.card[data-variant="${target}"] button[title^="Variations"]`);
   await page.click('[data-testid=set-times-from]');
-  await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length >= n + 3 && !document.querySelector('.gallery .busy'), { timeout: 120000 }, before);
+  await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length >= n + 2 && !document.querySelector('.gallery .busy'), { timeout: 120000 }, before);
   const fromFlyer = await page.evaluate((id) => {
     const vs = window.__flyer.useProject.getState().variants;
     const i = vs.findIndex((v) => v.id === id);
     const src = vs[i].recipe;
-    const next = vs.slice(i + 1, i + 4).map((v) => v.recipe);
+    const next = vs.slice(i + 1, i + 3).map((v) => v.recipe);
     return { ok: next.every((r) => r.templateId === 'settimes' && r.photoId === src.photoId && r.style.fontPairId === src.style.fontPairId), n: next.length };
   }, target);
-  check('◐ Set times in this look: three images next to the flyer, its photo and fonts', fromFlyer.ok && fromFlyer.n === 3, JSON.stringify(fromFlyer));
+  check('◐ Set times in this look: plain + split next to the flyer, its photo and fonts', fromFlyer.ok && fromFlyer.n === 2, JSON.stringify(fromFlyer));
 
-  // --- Review set --------------------------------------------------------------------------------
-  const out = path.join(SHOW, 'output', 'set-times-2026-12-12');
-  fs.mkdirSync(out, { recursive: true });
-  for (const f of fs.readdirSync(out)) if (/^\d{2}-(photo|plain|split)-.*\.png$/.test(f)) fs.rmSync(path.join(out, f));
-  const shots = await page.evaluate(async () => {
-    const { useProject, renderPng } = window.__flyer;
-    const vs = useProject.getState().variants.filter((v) => v.recipe?.templateId === 'settimes');
-    const res = [];
-    for (const [k, v] of vs.entries()) {
-      const buf = new Uint8Array(await (await renderPng(v.doc)).arrayBuffer());
-      let s = '';
-      for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-      res.push({ name: `${String(k + 1).padStart(2, '0')}-${v.recipe.style.backdrop}-${v.recipe.style.treatment}-${v.doc.artboard.presetId}.png`, data: btoa(s) });
-    }
-    return res;
-  });
-  shots.forEach((x) => fs.writeFileSync(path.join(out, x.name), Buffer.from(x.data, 'base64')));
-  check('wrote set-times images for review', shots.length === 12, out);
-
-  // --- Running order for the bands ("ITINERARIO") ----------------------------------------------
+  // --- Running order for the bands ("ITINERARIO": Dark Stage + Backstage Paper) ----------------
   const beforeRun = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
   await page.click('[data-testid=set-times]');
   await page.waitForSelector('[data-testid=set-times-bands]');
   await page.click('[data-testid=set-times-bands]');
-  await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length === n + 1 && !document.querySelector('.gallery .busy'), { timeout: 120000 }, beforeRun);
-  // Clicking again replaces the untouched runsheet rather than duplicating it.
+  await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length === n + 2 && !document.querySelector('.gallery .busy'), { timeout: 120000 }, beforeRun);
+  // Clicking again replaces the untouched runsheets rather than duplicating them.
   await page.click('[data-testid=set-times]');
   await page.waitForSelector('[data-testid=set-times-bands]');
   await page.click('[data-testid=set-times-bands]');
   await page.waitForFunction(() => !document.querySelector('.gallery .busy'), { timeout: 30000 });
-  const runReport = await page.evaluate(async () => {
+
+  // --- Review set in a NEW folder (never overwrites earlier review folders/files) ---
+  const reviewDir = path.join(SHOW, 'output', 'itinerario-v2-2026-12-12');
+  fs.mkdirSync(reviewDir, { recursive: true });
+  const review = await page.evaluate(async () => {
     const { useProject, blockOverlaps, renderPng, actions } = window.__flyer;
-    const vs = useProject.getState().variants.filter((v) => v.recipe?.templateId === 'runsheet');
-    const v = vs[0];
-    const rows = Array.from({ length: 12 }, (_, k) => ({
-      time: v.doc.elements.find((e) => e.bind === `runTime:${k}`)?.text,
-      act: v.doc.elements.find((e) => e.bind === `runAct:${k}`)?.text,
-      len: v.doc.elements.find((e) => e.bind === `runLen:${k}`)?.text,
-    }));
-    const buf = new Uint8Array(await (await renderPng(v.doc)).arrayBuffer());
-    let s = '';
-    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    const text = await actions.copyRunsheetText();
-    return {
-      count: vs.length,
-      preset: v.doc.artboard.presetId,
-      title: v.doc.elements.find((e) => e.bind === 'runTitle')?.text,
-      info: v.doc.elements.find((e) => e.bind === 'runInfo')?.text,
-      rows,
-      overlaps: blockOverlaps(v.doc).length,
-      text,
-      png: btoa(s),
+    const st = useProject.getState();
+    const enc = async (doc) => {
+      const buf = new Uint8Array(await (await renderPng(doc)).arrayBuffer());
+      let s = '';
+      for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return btoa(s);
     };
+    const runs = st.variants.filter((v) => v.recipe?.templateId === 'runsheet');
+    const runFiles = [];
+    for (const v of runs) {
+      runFiles.push({
+        name: `itinerario-${v.recipe.style.backdrop === 'black' ? '02-black' : '08-color'}.png`,
+        backdrop: v.recipe.style.backdrop,
+        preset: v.doc.artboard.presetId,
+        title: v.doc.elements.find((e) => e.bind === 'runTitle')?.text,
+        sub: v.doc.elements.find((e) => e.bind === 'runSub')?.text,
+        footer: v.doc.elements.find((e) => e.bind === 'runFooter')?.text,
+        notes: v.doc.elements.find((e) => e.bind === 'runNotes')?.text,
+        overlaps: blockOverlaps(v.doc).length,
+        rows: Array.from({ length: 12 }, (_, k) => v.doc.elements.find((e) => e.bind === `runAct:${k}`)?.text),
+        png: await enc(v.doc),
+      });
+    }
+    const text = await actions.copyRunsheetText();
+    return { runCount: runs.length, runFiles, text };
   });
+
   check(
-    'Itinerario for bands: 1 card (replaces untouched), 3:4, 12 rows incl. 5 stage changes + closing, 0 overlaps, plain text ready',
-    runReport.count === 1 &&
-      runReport.preset === 'ig-3x4' &&
-      runReport.title === 'ITINERARIO · BRAILLE' &&
-      runReport.rows.filter((r) => r.act?.startsWith('Cambio de escenario')).length === 5 &&
-      runReport.rows[11].act === 'Margen de seguridad / cierre' &&
-      runReport.overlaps === 0 &&
-      runReport.text.includes('11:50 PM – 12:05 AM · Cambio de escenario 5 (15 min)'),
-    JSON.stringify({ count: runReport.count, title: runReport.title, info: runReport.info, overlaps: runReport.overlaps }),
+    'Itinerario for bands: 02-black + 08-color (replaces untouched), 3:4, 12 rows incl. 5 stage changes + closing, footer + band notes, 0 overlaps',
+    review.runCount === 2 &&
+      review.runFiles.every(
+        (r) =>
+          r.preset === 'ig-3x4' &&
+          r.title === 'ITINERARIO' &&
+          r.sub === 'BRAILLE Y AMIGOS' &&
+          r.footer?.includes('PUERTAS 7:30 PM') &&
+          r.notes === 'Load-in 7:00 PM · Backline compartido' &&
+          r.rows.filter((x) => x?.startsWith('Cambio de escenario')).length === 5 &&
+          r.rows[11]?.startsWith('Margen de seguridad / cierre') &&
+          r.overlaps === 0,
+      ) &&
+      review.text.includes('PUERTAS 7:30 PM') &&
+      review.text.includes('Load-in 7:00 PM · Backline compartido'),
+    JSON.stringify(review.runFiles.map((r) => ({ backdrop: r.backdrop, overlaps: r.overlaps, footer: r.footer }))),
   );
-  const runFile = path.join(SHOW, 'output', 'running-order-2026-12-12.png');
-  fs.writeFileSync(runFile, Buffer.from(runReport.png, 'base64'));
-  check('wrote running-order image for review', fs.existsSync(runFile), runFile);
+  for (const f of review.runFiles) {
+    fs.writeFileSync(path.join(reviewDir, f.name), Buffer.from(f.png, 'base64'));
+  }
+  check('wrote 2 new itinerario review images without touching earlier samples', review.runFiles.length === 2, reviewDir);
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

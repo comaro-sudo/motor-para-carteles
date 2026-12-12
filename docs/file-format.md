@@ -64,7 +64,7 @@ There's no folder. Images are **embedded** as data URLs in each asset's `src`, a
 - 2026-11-22: `show.tourDates` (`[{ date, venue, city }]`), `show.brandKit` (`{ name, fontPairId, colors, templateId, onlyLayout?, footer? }`).
 - 2026-11-22: `show.support[].logoId` (an act's logo). Optional, no migration.
 - 2026-12-12: `show.headlinerStart` and `show.support[].start` (set start times, `"HH:MM"` 24 h, for the set-times image); recipes of set-times images have `templateId: "settimes"` and `style.backdrop` (`photo` | `plain` | `split`). Optional, no migration.
-- 2026-12-12: `show.headlinerEnd`, `show.support[].end`, `show.runningOrder` (`{ name, start, end?, crew }[]`), and `TextElement.label.fullWidth` (full-width table stripes) for the bands' running-order image (`templateId: "runsheet"`). Optional, no migration.
+- 2026-12-12: `show.headlinerEnd`, `show.support[].end`, `show.runningOrder` (`{ name, start, end?, crew }[]`), `show.bandNotes` (optional production notes for bands), and `TextElement.label.fullWidth` for the bands' running-order image (`templateId: "runsheet"`). Optional, no migration.
 - 2026-11-22: asset `cutoutId` / `cutoutOf` (cut-out mask, 320 × 320 grey PNG); image `cutout` (`{ maskId }`). Optional, no migration.
 - 2026-11-22: image `tape` (`{ corners: ('tl'|'tr'|'bl'|'br')[], seed }`). Optional, no migration.
 - 2026-11-22: `show.fansOf` (string, "for fans of" names); bind `fansOf`. Optional, no migration.

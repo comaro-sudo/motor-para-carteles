@@ -471,7 +471,7 @@ export function cutsFaces(doc: Pick<FlyerDoc, 'elements' | 'assets'>): boolean {
 
 // --- Set times (set-times-plan.md) -------------------------------------------------------------
 
-export const SET_TIMES_BACKDROPS = ['photo', 'plain', 'split'] as const;
+export const SET_TIMES_BACKDROPS = ['plain', 'split'] as const;
 
 /** How many photos a set-times batch made from scratch uses (each in every backdrop). */
 export const SET_TIMES_PHOTOS = 3;
@@ -500,14 +500,11 @@ export function setTimesRecipes(input: { show: ShowInfo; assets: Record<string, 
     for (const backdrop of SET_TIMES_BACKDROPS) {
       const seed = Math.floor(rng() * 2 ** 31);
       const base = input.from?.style ?? pickStyle(house, photo, fontPairs, rngFrom(seed), hasLogo);
-      // A poster's style has no background of its own (its text sits on the photo): a dark one then.
-      const ownBg = input.from && input.from.templateId === 'poster' ? '#0d0d0d' : base.bg;
-      const bg = backdrop === 'photo' ? '#000000' : ownBg;
-      const fg = backdrop === 'photo' ? '#ffffff' : textOn(bg);
-      // Over the photo: the flyer's accent, bright. On a colour: a deeper (or lighter) shade of that colour, so
-      // title and times never clash with it (first review: red on bright green).
+      const bg = input.from && input.from.templateId === 'poster' ? '#0d0d0d' : base.bg;
+      const fg = textOn(bg);
+      // On a colour: a deeper (or lighter) shade of that colour, so title and times never clash with it.
       const tonal = luminance(bg) > 0.35 ? shade(bg, 0.25, 0.75) : shade(bg, 0.78, 0.7);
-      const accent = backdrop === 'photo' ? readableAccent(base.accent, bg, fg) : contrast(tonal, bg) >= 3.5 ? tonal : fg;
+      const accent = contrast(tonal, bg) >= 3.5 ? tonal : fg;
       const style: Style = { ...base, bg, fg, accent, density: 'full', useLogo: hasLogo, hideBandName: false, darkTwin: undefined, backdrop, placement: 'full', align: 'center' };
       const r: Recipe = { templateId: 'settimes', photoId, seed, style, ...(input.from?.format ? { format: input.from.format } : {}) };
       const versions = !input.from && show.batch?.portrait916 ? [r, { ...r, format: 'portrait-9x16' as const }] : [r];
@@ -522,21 +519,67 @@ export function setTimesRecipes(input: { show: ShowInfo; assets: Record<string, 
   return out;
 }
 
-/** One plain 3:4 running-order image for the bands (band-schedule-plan.md). Null when there are no times yet. */
-export function runsheetRecipe(show: ShowInfo, fontPairs: FontPair[]): Recipe | null {
-  if (!runningOrderRows(show).length) return null;
-  const fontPairId = fontPairs[0]?.id ?? 'default';
-  const style: Style = {
-    treatment: 'color',
-    placement: 'full',
-    bg: '#ffffff',
-    fg: '#111111',
-    accent: '#111111',
-    duotone: ['#111111', '#ffffff'],
-    fontPairId,
-    align: 'left',
-    density: 'full',
-    useLogo: false,
-  };
-  return { templateId: 'runsheet', photoId: '', seed: 1, format: 'ig-3x4', style };
+export const RUNSHEET_STYLES = ['black', 'color'] as const;
+
+/**
+ * Plain 3:4 running-order images for the bands, styled like 02 (solid black + white) and 08 (solid
+ * bold colour from the show's photo palette + dark ink). User decides later.
+ */
+export function runsheetRecipes(show: ShowInfo, assets: Record<string, Asset>, fontPairs: FontPair[]): Recipe[] {
+  if (!runningOrderRows(show).length) return [];
+  const condensed = fontPairs.find((p) => p.kind === 'condensed') ?? fontPairs[0];
+  const fontPairId = condensed?.id ?? 'default';
+  const unused = new Set(show.unusedPhotoIds ?? []);
+  const firstPhoto = show.photoIds.map((id) => assets[id]).find((a) => a && !unused.has(a.id));
+  const pal = firstPhoto?.analysis?.palette ?? [];
+  const colorBg = pal.length ? shade(pal[0], 0.58, 0.65) : '#4fd47a';
+  const colorFg = textOn(colorBg);
+  const colorTonal = luminance(colorBg) > 0.35 ? shade(colorBg, 0.22, 0.72) : shade(colorBg, 0.8, 0.7);
+  const colorAccent = contrast(colorTonal, colorBg) >= 3.5 ? colorTonal : colorFg;
+
+  return [
+    {
+      templateId: 'runsheet',
+      photoId: '',
+      seed: 1,
+      format: 'ig-3x4' as const,
+      style: {
+        treatment: 'bw',
+        placement: 'full',
+        bg: '#000000',
+        fg: '#ffffff',
+        accent: '#cccccc',
+        duotone: ['#000000', '#ffffff'],
+        fontPairId,
+        align: 'center',
+        density: 'full',
+        useLogo: false,
+        backdrop: 'black',
+      },
+    },
+    {
+      templateId: 'runsheet',
+      photoId: '',
+      seed: 2,
+      format: 'ig-3x4' as const,
+      style: {
+        treatment: 'color',
+        placement: 'full',
+        bg: colorBg,
+        fg: colorFg,
+        accent: colorAccent,
+        duotone: ['#111111', '#ffffff'],
+        fontPairId,
+        align: 'center',
+        density: 'full',
+        useLogo: false,
+        backdrop: 'color',
+      },
+    },
+  ];
+}
+
+/** Backwards-compatible single runsheet recipe helper (returns the black 02 style). */
+export function runsheetRecipe(show: ShowInfo, fontPairs: FontPair[], assets: Record<string, Asset> = {}): Recipe | null {
+  return runsheetRecipes(show, assets, fontPairs)[0] ?? null;
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FINISHES, knownFinish, type Finish } from '../model/effects/grit';
+import { assetUrl } from '../lib/assets';
 import { actions } from '../lib/actions';
 import { faceOverlaps } from '../model/faceLayout';
 import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type GalleryFacets } from '../model/gallery';
@@ -121,10 +122,33 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   );
 }
 
-/** The card's photo: don't use it for new flyers (or use it again), or remove it with its flyers. */
-function PhotoMenu({ photoId, unused, onClose }: { photoId: string; unused: boolean; onClose: () => void }) {
+/** The card's photo: swap for another photo from the pool, don't use it for new flyers, or remove it. */
+function PhotoMenu({ variantId, photoId, unused, onClose }: { variantId: string; photoId: string; unused: boolean; onClose: () => void }) {
+  const show = useProject((s) => s.show);
+  const assets = useProject((s) => s.assets);
+  const others = show.photoIds.filter((id) => id !== photoId && assets[id]);
   return (
     <div className="variations photo-menu" onMouseLeave={onClose} data-testid="photo-menu">
+      {others.length > 0 && (
+        <>
+          <div className="var-title">Try another photo</div>
+          <div className="photo-swap-grid" data-testid="photo-swap">
+            {others.slice(0, 12).map((id) => (
+              <button
+                key={id}
+                className="photo-swap-btn"
+                title={`Make a copy with ${assets[id]?.name ?? id}`}
+                onClick={() => {
+                  onClose();
+                  void actions.swapPhoto(variantId, id);
+                }}
+              >
+                <img src={assetUrl(id) ?? ''} alt={assets[id]?.name ?? ''} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="var-title">This flyer's photo</div>
       <button
         onClick={() => {
@@ -208,6 +232,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
         </button>
         <span className="card-label">
           {t?.name ?? 'Custom'}
+          {v.recipe?.templateId === 'runsheet' && <em> · {v.recipe.style.backdrop === 'color' ? 'Colour' : 'Black'}</em>}
           {v.doc.artboard.presetId === 'portrait-9x16' && <em> · 9:16</em>}
           {v.recipe && v.recipe.templateId !== 'runsheet' && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
           {v.edited && <em className="edited"> · edited</em>}
@@ -257,7 +282,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
           {v.rejected ? '↺' : '✕'}
         </button>
       </div>
-      {photoMenu && v.recipe && <PhotoMenu photoId={v.recipe.photoId} unused={photoUnused} onClose={() => setPhotoMenu(false)} />}
+      {photoMenu && v.recipe && <PhotoMenu variantId={v.id} photoId={v.recipe.photoId} unused={photoUnused} onClose={() => setPhotoMenu(false)} />}
       {menuFor === v.id && v.recipe && <VariationsMenu v={v} hasLogo={!!show.bandLogoId} hasEvent={!!show.eventName.trim()} onClose={() => setMenuFor(null)} />}
     </div>
   );

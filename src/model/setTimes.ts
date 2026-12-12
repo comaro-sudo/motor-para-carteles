@@ -9,7 +9,7 @@
  * - `applyRunningOrder(show, text)`: puts the start times on the lineup's acts; acts that aren't in
  *   the lineup yet are added as support acts.
  */
-import { formatShowDate, venueName } from './showLayout';
+import { addressText, cityText, formatShowDate, venueName } from './showLayout';
 import type { Act, RunningOrderItem, ShowInfo } from './types';
 
 export interface SetRow {
@@ -337,31 +337,49 @@ export function formatDuration(mins: number | undefined): string {
   return mins && mins > 0 ? `${mins} min` : '';
 }
 
-/** Header title and metadata line (always Spanish: user decision 2026-12-12). */
-export function runningOrderHeader(show: ShowInfo, rows: RunRow[]): { title: string; info: string } {
+/** Header title, event subtitle, and date · span line (always Spanish: user decision 2026-12-12). */
+export function runningOrderHeader(show: ShowInfo, rows: RunRow[]): { title: string; subtitle: string; info: string } {
   const event = (show.eventName.trim() || show.headliner.trim()).toUpperCase();
-  const title = event ? `ITINERARIO · ${event}` : 'ITINERARIO';
+  const title = 'ITINERARIO';
   const date = show.date ? formatShowDate(show.date, 'es-MX', 'plain', { preset: 'plain', weekday: true, year: true }).toUpperCase() : '';
-  const venue = venueName(show).toUpperCase();
   const first = rows[0]?.start;
   const last = rows[rows.length - 1]?.end ?? rows[rows.length - 1]?.start;
   const span = first && last && first !== last ? `${formatSetTime(first)} – ${formatSetTime(last)}` : first ? formatSetTime(first) : '';
-  return { title, info: [date, venue, span].filter(Boolean).join(' · ') };
+  return { title, subtitle: event, info: [date, span].filter(Boolean).join(' · ') };
+}
+
+/** Footer info for band members: venue + address, doors + city, and optional band notes (load-in/backline). */
+export function runningOrderFooter(show: ShowInfo): { venueLine: string; metaLine: string; notesLine: string } {
+  const venue = venueName(show).toUpperCase();
+  const addr = show.address.trim() ? addressText(show).toUpperCase() : '';
+  const city = !addr && cityText(show) ? cityText(show).toUpperCase() : '';
+  const doors = toMinutes(show.doorsTime) !== null ? `PUERTAS ${formatSetTime(show.doorsTime)}` : '';
+  const venueLine = [venue, addr].filter(Boolean).join(' · ');
+  const metaLine = [doors, city].filter(Boolean).join(' · ');
+  const notesLine = (show.bandNotes ?? '').trim();
+  return { venueLine, metaLine, notesLine };
 }
 
 /** Plain-text running order for pasting into the bands' WhatsApp group (always Spanish). */
 export function runningOrderText(show: ShowInfo): string {
   const rows = runningOrderRows(show);
   if (!rows.length) return '';
-  const { title, info } = runningOrderHeader(show, rows);
-  const lines = [title];
+  const { title, subtitle, info } = runningOrderHeader(show, rows);
+  const { venueLine, metaLine, notesLine } = runningOrderFooter(show);
+  const lines = [subtitle ? `${title} · ${subtitle}` : title];
   if (info) lines.push(info);
+  if (venueLine) lines.push(venueLine);
+  if (metaLine) lines.push(metaLine);
   lines.push('');
   for (const r of rows) {
     const time = formatTimeRange(r.start, r.end);
     const label = r.crew ? r.name : r.name.toUpperCase();
     const dur = formatDuration(r.durationMin);
     lines.push(`${time} · ${label}${dur ? ` (${dur})` : ''}`);
+  }
+  if (notesLine) {
+    lines.push('');
+    lines.push(notesLine);
   }
   return lines.join('\n');
 }

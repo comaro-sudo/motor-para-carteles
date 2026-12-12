@@ -1,28 +1,27 @@
 /**
  * Running-order image for the bands ("ITINERARIO"; docs/band-schedule-plan.md).
  *
- * One plain, readable 3:4 (1080×1440) table for the musicians and crew (WhatsApp group / backstage):
- * - Always Spanish (user decision 2026-12-12): ITINERARIO · event, date · venue · span,
- *   columns HORARIO / BANDA / BLOQUE / DURACIÓN.
- * - White background, black bold capitals for act rows, regular grey for crew rows (stage changes,
- *   closing, soundcheck…), light zebra stripes so rows are easy to follow on a phone.
- * - No photo, no logo, no flyer colours; the main band is equal to every other band.
+ * Styled like the fans' plain set-times cards (02 solid black / 08 solid bold colour) instead of a
+ * corporate table (user decision 2026-12-12):
+ * - Always 3:4 (1080×1440), always Spanish, no photo, no logo, no zebra stripes or table chrome.
+ * - Centered header: ITINERARIO, event subtitle, date · span.
+ * - Centered 2-column list: right-aligned time range + left-aligned band name (big condensed caps,
+ *   all bands equal) with small duration; crew rows (Cambio de escenario, cierre) smaller and muted.
+ * - Centered footer with extra band-member info: venue, address, doors time, and optional band notes.
  */
-import { formatDuration, formatTimeRange, runningOrderHeader, runningOrderRows } from '../setTimes';
+import { contrast, luminance, shade } from '../color';
+import { formatDuration, formatTimeRange, runningOrderFooter, runningOrderHeader, runningOrderRows } from '../setTimes';
 import type { FlyerElement } from '../types';
 import { writer, type Template } from './common';
 
-const BG = '#ffffff';
-const INK = '#111111';
-const MUTED = '#5c6066';
-const CREW_INK = '#666b73';
-const HEADER_BAR = '#e6e8ec';
-const ZEBRA = '#f4f5f7';
+const ACT_UNIT = 1.0;
+const CREW_UNIT = 0.66;
+const ROW_PITCH = 1.38;
 
 export const runsheetTemplate: Template = {
   id: 'runsheet',
   name: 'Itinerario (bandas)',
-  description: 'Tabla limpia con todos los bloques (bandas, cambios de escenario y cierre) para enviar a las bandas.',
+  description: 'Horarios completos para las bandas (incluyendo cambios de escenario, cierre, dirección y notas) en estilo cartel limpio.',
   fontKinds: ['condensed', 'heavy', 'serif', 'mono'],
   placements: ['full'],
   photoAspect: 1.33,
@@ -34,157 +33,221 @@ export const runsheetTemplate: Template = {
   build(ctx) {
     const w = writer(ctx);
     const { f } = w;
+    const { style, fonts } = ctx;
     const rows = runningOrderRows(ctx.show);
-    const { title, info } = runningOrderHeader(ctx.show, rows);
-    // Clean sans-serif for maximum phone readability.
-    const family = ctx.fonts.meta.family;
-    const bold = { family, weight: 700 };
-    const regular = { family, weight: 400 };
+    const { title, subtitle, info } = runningOrderHeader(ctx.show, rows);
+    const { venueLine, metaLine, notesLine } = runningOrderFooter(ctx.show);
+
+    const bg = style.bg || '#000000';
+    const fg = style.fg || '#ffffff';
+    const isDarkBg = luminance(bg) < 0.35;
+    // Muted tonal colour for crew rows, durations, and secondary metadata (still readable).
+    const crewCandidate = isDarkBg ? '#8e9299' : shade(bg, 0.22, 0.45);
+    const muted = contrast(crewCandidate, bg) >= 3.2 ? crewCandidate : style.accent || fg;
+    const timeActColor = style.accent && contrast(style.accent, bg) >= 4.0 ? style.accent : fg;
+
+    const display = fonts.display;
+    const metaBold = { family: fonts.meta.family, weight: 700 };
+    const metaReg = { family: fonts.meta.family, weight: 400 };
+    const m = (t: string, fr: { family: string; weight: number }, track = 0) =>
+      ctx.measure(t, fr.family, fr.weight, false) + track * t.length;
+
     const els: FlyerElement[] = [];
 
-    let y = f.sy + f.gap * 0.4;
+    // --- Header & Footer heights (budgeted so the centered block fits cleanly in the safe area) --
+    const titlePx = Math.min(f.sw * 0.115, (f.sw * 0.72) / Math.max(1e-6, m(title, display, 0.08)));
+    const subPx = subtitle ? w.fit(subtitle, display, 0.06, f.sw * 0.82, f.sw * 0.044, f.sw * 0.026) : 0;
+    const infoPx = info ? w.fit(info, metaBold, 0.06, f.sw * 0.92, f.sw * 0.023, f.sw * 0.015) : 0;
+    const headerH =
+      titlePx * 1.05 +
+      (subtitle ? subPx * 1.15 + f.gap * 0.25 : 0) +
+      (info ? infoPx * 1.25 + f.gap * 0.3 : 0);
 
-    // --- Header: ITINERARIO · EVENT + date · venue · span ------------------------------------
-    const titlePx = w.fit(title, bold, 0.04, f.sw * 0.96, f.sw * 0.048, f.sw * 0.026);
+    const footerLines = [venueLine, metaLine].filter(Boolean).join('\n');
+    const footerPx = footerLines ? w.fit(footerLines, metaBold, 0.05, f.sw * 0.94, f.sw * 0.022, f.sw * 0.015) : 0;
+    const footerLineCount = footerLines ? w.lines(footerLines, metaBold, footerPx, 0.05, f.sw * 0.94) : 0;
+    const notesPx = notesLine ? w.fit(notesLine, metaReg, 0.03, f.sw * 0.92, f.sw * 0.022, f.sw * 0.015) : 0;
+    const notesLineCount = notesLine ? w.lines(notesLine, metaReg, notesPx, 0.03, f.sw * 0.92) : 0;
+    const footerH =
+      (footerLines ? footerPx * 1.35 * footerLineCount : 0) +
+      (notesLine ? notesPx * 1.3 * notesLineCount + (footerLines ? f.gap * 0.5 : 0) : 0);
+
+    const topGap = f.gap * 1.8;
+    const bottomGap = footerH > 0 ? f.gap * 1.8 : 0;
+    const availListH = Math.max(120, f.sh - headerH - footerH - topGap - bottomGap);
+
+    // --- List sizing (same centered 2-column rhythm as 02 / 08) ---------------------------------
+    const items = rows.map((r) => ({
+      ...r,
+      time: formatTimeRange(r.start, r.end),
+      dur: formatDuration(r.durationMin),
+      label: r.crew
+        ? `${r.name}${r.durationMin ? ` · ${formatDuration(r.durationMin)}` : ''}`
+        : r.name.toUpperCase(),
+    }));
+    const units = items.reduce((s, r) => s + (r.crew ? CREW_UNIT : ACT_UNIT), 0);
+    const TIME_ACT_SCALE = 0.58;
+    const TIME_CREW_SCALE = 0.5;
+    const CREW_TEXT_SCALE = 0.52;
+    const DUR_SCALE = 0.44;
+    const ACT_TRACK = 0.03;
+
+    const timeColW = (px: number) =>
+      Math.max(
+        ...items.map((r) => m(r.time, r.crew ? metaReg : metaBold) * px * (r.crew ? TIME_CREW_SCALE : TIME_ACT_SCALE)),
+      );
+    const rightColW = (px: number) =>
+      Math.max(
+        ...items.map((r) =>
+          r.crew
+            ? m(r.label, metaReg) * px * CREW_TEXT_SCALE
+            : m(r.label, display, ACT_TRACK) * px + (r.dur ? px * 0.28 + m(r.dur, metaReg) * px * DUR_SCALE : 0),
+        ),
+      );
+    const colGap = (px: number) => px * 0.5;
+    const blockW = (px: number) => timeColW(px) + colGap(px) + rightColW(px);
+
+    let px = Math.min(f.sw * 0.068, availListH / Math.max(1, units * ROW_PITCH));
+    while (px > f.sw * 0.024 && blockW(px) > f.sw * 0.96) px *= 0.96;
+
+    const listH = units * px * ROW_PITCH;
+    const totalH = headerH + topGap + listH + bottomGap + footerH;
+    let y = f.sy + Math.max(0, (f.sh - totalH) / 2);
+
+    // --- Draw Header ----------------------------------------------------------------------------
     els.push(
-      w.text('runTitle', 'headliner', 'Título itinerario', title, bold, titlePx, y, {
-        align: 'left',
-        letterSpacing: 0.04,
-        fill: INK,
+      w.text('runTitle', 'headliner', 'Título itinerario', title, display, titlePx, y, {
+        align: 'center',
+        letterSpacing: 0.08,
+        fill: timeActColor,
         strokeWidth: 0,
       }),
     );
-    y += titlePx * 1.25;
+    y += titlePx * 1.05;
+
+    if (subtitle) {
+      y += f.gap * 0.2;
+      els.push(
+        w.text('runSub', 'meta', 'Evento', subtitle, display, subPx, y, {
+          align: 'center',
+          letterSpacing: 0.06,
+          fill: fg,
+          strokeWidth: 0,
+        }),
+      );
+      y += subPx * 1.15;
+    }
 
     if (info) {
-      const infoPx = w.fit(info, regular, 0.03, f.sw * 0.98, f.sw * 0.025, f.sw * 0.016);
-      const infoLines = w.lines(info, regular, infoPx, 0.03, f.sw);
+      y += f.gap * 0.3;
       els.push(
-        w.text('runInfo', 'meta', 'Fecha y lugar', info, regular, infoPx, y, {
-          align: 'left',
-          letterSpacing: 0.03,
-          lineHeight: 1.25,
-          fill: MUTED,
+        w.text('runInfo', 'meta', 'Fecha y horario', info, metaBold, infoPx, y, {
+          align: 'center',
+          letterSpacing: 0.06,
+          fill: muted,
           strokeWidth: 0,
         }),
       );
-      y += infoPx * 1.25 * infoLines + f.gap * 1.4;
-    } else {
-      y += f.gap * 1.2;
+      y += infoPx * 1.25;
     }
 
-    if (!rows.length) return { background: BG, elements: els };
+    y += topGap;
 
-    // --- Table geometry ----------------------------------------------------------------------
-    const availH = f.sy + f.sh - y;
-    const headH = Math.min(f.sw * 0.052, availH * 0.08);
-    const headPx = Math.max(f.sw * 0.017, headH * 0.44);
-    const tableAvail = Math.max(100, availH - headH - f.gap * 0.35);
-    const rowH = Math.min(f.sw * 0.084, tableAvail / rows.length);
-    const basePx = Math.max(f.sw * 0.017, Math.min(f.sw * 0.03, rowH * 0.43));
+    // --- Draw Rows (centered 2-column block) ----------------------------------------------------
+    const tw = timeColW(px);
+    const gap = colGap(px);
+    const x0 = f.sx + (f.sw - blockW(px)) / 2;
+    const nameX = x0 + tw + gap;
 
-    const padX = f.sw * 0.018;
-    const innerW = f.sw - padX * 2;
-    const timeColW = innerW * 0.34;
-    const durColW = innerW * 0.14;
-    const colGap = innerW * 0.025;
-    const actColW = innerW - timeColW - durColW - colGap * 2;
-
-    const timeX = f.sx + padX;
-    const actX = timeX + timeColW + colGap;
-    const durX = actX + actColW + colGap;
-
-    // Fit row font size so the longest time range, act name, and duration all stay on one line.
-    const m = (t: string, fr: { family: string; weight: number }) => ctx.measure(t, fr.family, fr.weight, false);
-    let px = basePx;
-    const timeStrings = rows.map((r) => formatTimeRange(r.start, r.end));
-    const actStrings = rows.map((r) => (r.crew ? r.name : r.name.toUpperCase()));
-    const durStrings = rows.map((r) => formatDuration(r.durationMin));
-    while (px > f.sw * 0.015) {
-      const maxTime = Math.max(...timeStrings.map((t) => m(t, regular) * px * 0.94));
-      const maxAct = Math.max(...rows.map((r, i) => m(actStrings[i], r.crew ? regular : bold) * px));
-      const maxDur = Math.max(...durStrings.map((t) => m(t, regular) * px * 0.92));
-      if (maxTime <= timeColW * 0.98 && maxAct <= actColW * 0.98 && maxDur <= durColW * 0.98) break;
-      px *= 0.95;
-    }
-    const timePx = px * 0.94;
-    const durPx = px * 0.92;
-
-    // --- Column headers ----------------------------------------------------------------------
-    const headTextY = y + (headH - headPx) / 2;
-    const headPadRatio = Math.max(0.25, (headH - headPx) / (2 * headPx));
-    els.push(
-      w.text('runHeadTime', 'meta', 'Columna horario', 'HORARIO', bold, headPx, headTextY, {
-        align: 'left',
-        letterSpacing: 0.06,
-        x: timeX / f.W,
-        w: innerW / f.W,
-        fill: MUTED,
-        strokeWidth: 0,
-        label: { shape: 'box', fill: HEADER_BAR, padding: headPadRatio, fullWidth: true },
-      }),
-      w.text('runHeadAct', 'meta', 'Columna banda', 'BANDA / BLOQUE', bold, headPx, headTextY, {
-        align: 'left',
-        letterSpacing: 0.06,
-        x: actX / f.W,
-        w: actColW / f.W,
-        fill: MUTED,
-        strokeWidth: 0,
-      }),
-      w.text('runHeadLen', 'meta', 'Columna duración', 'DURACIÓN', bold, headPx, headTextY, {
-        align: 'right',
-        letterSpacing: 0.06,
-        x: durX / f.W,
-        w: durColW / f.W,
-        fill: MUTED,
-        strokeWidth: 0,
-      }),
-    );
-    y += headH + f.gap * 0.2;
-
-    // --- Table rows --------------------------------------------------------------------------
-    const stripePadRatio = Math.max(0.2, (rowH - timePx) / (2 * timePx));
-    rows.forEach((r, k) => {
+    items.forEach((r, k) => {
+      const rowH = (r.crew ? CREW_UNIT : ACT_UNIT) * px * ROW_PITCH;
       const cy = y + rowH / 2;
-      const isZebra = k % 2 === 1;
-      const timeText = timeStrings[k];
-      const actText = actStrings[k];
-      const durText = durStrings[k];
-      const actFont = r.crew ? regular : bold;
-      const actColor = r.crew ? CREW_INK : INK;
-      const sideColor = r.crew ? CREW_INK : INK;
+      const tpx = px * (r.crew ? TIME_CREW_SCALE : TIME_ACT_SCALE);
+      const tFont = r.crew ? metaReg : metaBold;
 
+      // Left column: right-aligned time range
       els.push(
-        w.text(`runTime:${k}`, 'meta', `Fila ${k + 1} horario`, timeText, regular, timePx, cy - timePx * 0.5, {
-          align: 'left',
-          x: timeX / f.W,
-          w: (isZebra ? innerW : timeColW) / f.W,
-          fill: sideColor,
-          strokeWidth: 0,
-          ...(isZebra ? { label: { shape: 'box', fill: ZEBRA, padding: stripePadRatio, fullWidth: true } } : {}),
-        }),
-        w.text(`runAct:${k}`, r.crew ? 'meta' : 'support', `Fila ${k + 1} bloque`, actText, actFont, px, cy - px * 0.5, {
-          align: 'left',
-          x: actX / f.W,
-          w: actColW / f.W,
-          fill: actColor,
+        w.text(`runTime:${k}`, 'meta', `Fila ${k + 1} horario`, r.time, tFont, tpx, cy - tpx * 0.5, {
+          align: 'right',
+          x: (x0 - tw * 0.04) / f.W,
+          w: (tw * 1.04) / f.W,
+          fill: r.crew ? muted : timeActColor,
           strokeWidth: 0,
         }),
       );
-      if (durText) {
+
+      if (r.crew) {
+        const cpx = px * CREW_TEXT_SCALE;
+        const cw = m(r.label, metaReg) * cpx;
         els.push(
-          w.text(`runLen:${k}`, 'meta', `Fila ${k + 1} duración`, durText, regular, durPx, cy - durPx * 0.5, {
-            align: 'right',
-            x: durX / f.W,
-            w: durColW / f.W,
-            fill: sideColor,
+          w.text(`runAct:${k}`, 'meta', `Fila ${k + 1} bloque`, r.label, metaReg, cpx, cy - cpx * 0.5, {
+            align: 'left',
+            x: nameX / f.W,
+            w: (cw * 1.08 + 4) / f.W,
+            fill: muted,
             strokeWidth: 0,
           }),
         );
+      } else {
+        const aw = m(r.label, display, ACT_TRACK) * px;
+        const ay = cy - px * 0.5;
+        els.push(
+          w.text(`runAct:${k}`, 'support', `Fila ${k + 1} banda`, r.label, display, px, ay, {
+            align: 'left',
+            letterSpacing: ACT_TRACK,
+            x: nameX / f.W,
+            w: (aw * 1.06 + 4) / f.W,
+            fill: fg,
+            strokeWidth: 0,
+          }),
+        );
+        if (r.dur) {
+          const dpx = px * DUR_SCALE;
+          const dw = m(r.dur, metaReg) * dpx;
+          const dx = nameX + aw + px * 0.28;
+          els.push(
+            w.text(`runLen:${k}`, 'meta', `Fila ${k + 1} duración`, r.dur, metaReg, dpx, ay + (px - dpx) * 0.72, {
+              align: 'left',
+              x: dx / f.W,
+              w: (dw * 1.12 + 4) / f.W,
+              fill: muted,
+              strokeWidth: 0,
+            }),
+          );
+        }
       }
       y += rowH;
     });
 
-    return { background: BG, elements: els };
+    // --- Draw Footer (venue, address, doors, band notes) ----------------------------------------
+    if (footerH > 0) {
+      y += bottomGap;
+      if (footerLines) {
+        els.push(
+          w.text('runFooter', 'meta', 'Lugar y puertas', footerLines, metaBold, footerPx, y, {
+            align: 'center',
+            letterSpacing: 0.05,
+            lineHeight: 1.35,
+            fill: fg,
+            strokeWidth: 0,
+          }),
+        );
+        y += footerPx * 1.35 * footerLineCount;
+      }
+      if (notesLine) {
+        if (footerLines) y += f.gap * 0.5;
+        els.push(
+          w.text('runNotes', 'meta', 'Notas para bandas', notesLine, metaReg, notesPx, y, {
+            align: 'center',
+            letterSpacing: 0.03,
+            lineHeight: 1.3,
+            fill: muted,
+            strokeWidth: 0,
+          }),
+        );
+      }
+    }
+
+    return { background: bg, elements: els };
   },
 };

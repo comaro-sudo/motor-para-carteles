@@ -678,6 +678,9 @@ export function ShowDialog() {
               </p>
             )}
           </details>
+          <Field label="Notas para bandas (itinerario)">
+            {input('bandNotes', 'e.g. Load-in 7:00 PM · Backline compartido · Prueba de sonido 7:15 PM')}
+          </Field>
         </fieldset>
 
         {/* ---- Event ---- */}

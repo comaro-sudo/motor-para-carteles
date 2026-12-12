@@ -50,8 +50,11 @@ export type Binding =
   | `setTime:${number}` // set-times row N (playing order): start time
   | `setAct:${number}` // row N: act name, or the main band's logo
   | `setOrigin:${number}` // row N: the act's city
-  | 'runTitle' // bands' running order: "ITINERARIO · EVENT"
-  | 'runInfo' // date · venue · first start – last end
+  | 'runTitle' // bands' running order: "ITINERARIO"
+  | 'runSub' // event name subtitle
+  | 'runInfo' // date · first start – last end
+  | 'runFooter' // venue · address · doors · city
+  | 'runNotes' // optional band notes (load-in, backline, soundcheck)
   | 'runHeadTime' // table header: HORARIO
   | 'runHeadAct' // table header: BANDA / BLOQUE
   | 'runHeadLen' // table header: DURACIÓN
@@ -327,6 +330,8 @@ export interface ShowInfo {
   headlinerEnd?: string;
   /** Full pasted running order (acts + crew rows) for the bands' "ITINERARIO" image. */
   runningOrder?: RunningOrderItem[];
+  /** Optional production notes for the bands (load-in, backline, soundcheck) on the ITINERARIO image/text. */
+  bandNotes?: string;
   releaseNote?: string;
   /** Asset id of the main band's logo; when set, flyers can show it instead of the typed name. */
   bandLogoId: string | null;
@@ -410,7 +415,7 @@ export interface Style {
   /** Grit finish on the photo (grit-effects-plan.md): clean (none) or grain. Older files may name removed ones (halftone, dither): drawn clean. */
   finish?: Finish;
   /** Set-times image only: what is behind the list (band photo darkened, plain colour, or photo on the top half). */
-  backdrop?: 'photo' | 'plain' | 'split';
+  backdrop?: 'photo' | 'plain' | 'split' | 'dark' | 'paper' | 'black' | 'color';
 }
 
 export interface Recipe {

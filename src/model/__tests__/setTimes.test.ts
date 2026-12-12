@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyRunningOrder, formatDuration, formatSetTime, formatTimeRange, parseRunningOrder, runningOrderRows, runningOrderText, setTimeRows } from '../setTimes';
-import { buildFlyer, runsheetRecipe, setTimesRecipes, type BuildEnv } from '../generator';
+import { buildFlyer, runsheetRecipes, setTimesRecipes, type BuildEnv } from '../generator';
 import { TEMPLATES } from '../templates';
 import { blockOverlaps, faceOverlaps, textBox } from '../faceLayout';
 import { makeAsset } from '../doc';
@@ -94,22 +94,22 @@ describe('set-times image', () => {
     return { ...base, show, logo };
   };
 
-  it('three backdrops per photo; none without start times', () => {
+  it('plain and split backdrops per photo; none without start times', () => {
     const { show, assets } = setup();
     const r = setTimesRecipes({ show, assets, fontPairs: pairs, seed: 5 });
-    expect(r).toHaveLength(9);
-    expect(new Set(r.map((x) => x.style.backdrop))).toEqual(new Set(['photo', 'plain', 'split']));
+    expect(r).toHaveLength(6);
+    expect(new Set(r.map((x) => x.style.backdrop))).toEqual(new Set(['plain', 'split']));
     expect(r.every((x) => x.templateId === 'settimes' && x.style.useLogo)).toBe(true);
     expect(setTimesRecipes({ show: { ...show, headlinerStart: undefined, support: show.support.map(({ start: _s, ...a }) => a) }, assets, fontPairs: pairs, seed: 5 })).toEqual([]);
     const with916 = setTimesRecipes({ show: { ...show, batch: { twins: true, dark: true, noBand: true, portrait916: true } }, assets, fontPairs: pairs, seed: 5 });
-    expect(with916).toHaveLength(18);
+    expect(with916).toHaveLength(12);
   });
 
   it("from a flyer: its photo, fonts and format", () => {
     const { show, assets, photos } = setup();
     const from = { templateId: 'house', photoId: photos[1].id, seed: 3, format: 'portrait-9x16' as const, style: { treatment: 'color' as const, placement: 'full' as const, bg: '#224466', fg: '#ffffff', accent: '#ffcc00', duotone: ['#000000', '#ffffff'] as [string, string], fontPairId: 'serif', align: 'center' as const, density: 'minimal' as const } };
     const r = setTimesRecipes({ show, assets, fontPairs: pairs, seed: 5, from });
-    expect(r).toHaveLength(3);
+    expect(r).toHaveLength(2);
     expect(r.every((x) => x.photoId === photos[1].id && x.style.fontPairId === 'serif' && x.format === 'portrait-9x16')).toBe(true);
     expect(r.find((x) => x.style.backdrop === 'plain')!.style.bg).toBe('#224466');
   });
@@ -150,9 +150,10 @@ describe('set-times image', () => {
       }
     });
 
-  it('the photo backdrop is darkened; English says SET TIMES; without a logo the main band is a bigger name', () => {
+  it('the photo backdrop still renders for saved flyers; English says SET TIMES; without a logo the main band is a bigger name', () => {
     const { show, assets } = setup();
-    const [photoR] = setTimesRecipes({ show, assets, fontPairs: pairs, seed: 9 }).filter((r) => r.style.backdrop === 'photo');
+    const [base] = setTimesRecipes({ show, assets, fontPairs: pairs, seed: 9 });
+    const photoR = { ...base, style: { ...base.style, backdrop: 'photo' as const } };
     const doc = buildFlyer(photoR, show, assets, { ...env, locale: 'en-US' });
     expect((doc.elements.find((e) => e.bind === 'mainPhoto') as ImageElement).luminance).toBeLessThan(-0.3);
     expect((doc.elements.find((e) => e.bind === 'setTitle') as TextElement).text).toBe('SET TIMES');
@@ -214,39 +215,60 @@ describe('running order for the bands (runsheet / ITINERARIO)', () => {
     ]);
   });
 
-  it('runsheet template: always 3:4, always Spanish, white bg, 12 rows, bold acts vs grey crew, no overlaps, never in TEMPLATES', () => {
+  it('runsheet template: 02-black + 08-colour styles, always 3:4, always Spanish, footer with address/doors/bandNotes, 0 overlaps', () => {
     expect(TEMPLATES.some((t) => t.id === 'runsheet')).toBe(false);
-    const { assets, info } = fixture({ ...braille(), eventName: 'Braille y amigos', date: '2027-01-16', venue: 'Nodriza Estudio' }, 1);
+    const { assets, info } = fixture(
+      {
+        ...braille(),
+        eventName: 'Braille y amigos',
+        date: '2027-01-16',
+        doorsTime: '19:30',
+        venue: 'Nodriza Estudio',
+        address: 'C. Mariano Matamoros 534, Centro',
+        city: 'Monterrey',
+        state: 'N.L.',
+        bandNotes: 'Load-in 7:00 PM · Backline compartido',
+      },
+      1,
+    );
     const show = applyRunningOrder(info, PASTED).show;
-    const recipe = runsheetRecipe(show, pairs)!;
-    expect(recipe.templateId).toBe('runsheet');
-    expect(recipe.format).toBe('ig-3x4');
-    // Even with English locale, header and table stay Spanish (user decision 2026-12-12).
-    const doc = buildFlyer(recipe, show, assets, env);
-    expect(doc.artboard.presetId).toBe('ig-3x4');
-    expect(doc.artboard.background).toBe('#ffffff');
-    expect((doc.elements.find((e) => e.bind === 'runTitle') as TextElement).text).toBe('ITINERARIO · BRAILLE Y AMIGOS');
-    const infoEl = doc.elements.find((e) => e.bind === 'runInfo') as TextElement;
-    expect(infoEl.text).toContain('NODRIZA ESTUDIO');
-    expect(infoEl.text).toContain('8:00 PM – 1:00 AM');
-    expect((doc.elements.find((e) => e.bind === 'runHeadTime') as TextElement).text).toBe('HORARIO');
-    expect((doc.elements.find((e) => e.bind === 'runHeadAct') as TextElement).text).toBe('BANDA / BLOQUE');
-    expect((doc.elements.find((e) => e.bind === 'runHeadLen') as TextElement).text).toBe('DURACIÓN');
-    const act0 = doc.elements.find((e) => e.bind === 'runAct:0') as TextElement;
-    const crew1 = doc.elements.find((e) => e.bind === 'runAct:1') as TextElement;
-    const main6 = doc.elements.find((e) => e.bind === 'runAct:6') as TextElement;
-    expect(act0.text).toBe('DEPENDIENTES');
-    expect(act0.fontWeight).toBe(700);
-    expect(crew1.text).toBe('Cambio de escenario 1');
-    expect(crew1.fontWeight).toBe(400);
-    expect(main6.text).toBe('BRAILLE');
-    expect(main6.fontSize).toBe(act0.fontSize); // main band equal to every other band
-    expect(blockOverlaps(doc, measure)).toEqual([]);
+    const recipes = runsheetRecipes(show, assets, pairs);
+    expect(recipes).toHaveLength(2);
+    expect(recipes.map((r) => r.style.backdrop)).toEqual(['black', 'color']);
+    for (const recipe of recipes) {
+      expect(recipe.templateId).toBe('runsheet');
+      expect(recipe.format).toBe('ig-3x4');
+      // Even with English locale, header and list stay Spanish (user decision 2026-12-12).
+      const doc = buildFlyer(recipe, show, assets, env);
+      expect(doc.artboard.presetId).toBe('ig-3x4');
+      if (recipe.style.backdrop === 'black') expect(doc.artboard.background).toBe('#000000');
+      expect((doc.elements.find((e) => e.bind === 'runTitle') as TextElement).text).toBe('ITINERARIO');
+      expect((doc.elements.find((e) => e.bind === 'runSub') as TextElement).text).toBe('BRAILLE Y AMIGOS');
+      const infoEl = doc.elements.find((e) => e.bind === 'runInfo') as TextElement;
+      expect(infoEl.text).toContain('8:00 PM – 1:00 AM');
+      const footerEl = doc.elements.find((e) => e.bind === 'runFooter') as TextElement;
+      expect(footerEl.text).toContain('NODRIZA ESTUDIO');
+      expect(footerEl.text).toContain('PUERTAS 7:30 PM');
+      const notesEl = doc.elements.find((e) => e.bind === 'runNotes') as TextElement;
+      expect(notesEl.text).toBe('Load-in 7:00 PM · Backline compartido');
+      const act0 = doc.elements.find((e) => e.bind === 'runAct:0') as TextElement;
+      const crew1 = doc.elements.find((e) => e.bind === 'runAct:1') as TextElement;
+      const main6 = doc.elements.find((e) => e.bind === 'runAct:6') as TextElement;
+      expect(act0.text).toBe('DEPENDIENTES');
+      expect(crew1.text).toBe('Cambio de escenario 1 · 15 min');
+      expect(crew1.fontWeight).toBe(400);
+      expect(main6.text).toBe('BRAILLE');
+      expect(main6.fontSize).toBe(act0.fontSize); // main band equal to every other band
+      expect(blockOverlaps(doc, measure)).toEqual([]);
+    }
 
     const plain = runningOrderText(show);
     expect(plain).toContain('ITINERARIO · BRAILLE Y AMIGOS');
+    expect(plain).toContain('NODRIZA ESTUDIO · C. MARIANO MATAMOROS 534, CENTRO');
+    expect(plain).toContain('PUERTAS 7:30 PM');
     expect(plain).toContain('8:00 – 8:35 PM · DEPENDIENTES (35 min)');
     expect(plain).toContain('11:50 PM – 12:05 AM · Cambio de escenario 5 (15 min)');
     expect(plain).toContain('12:40 – 1:00 AM · Margen de seguridad / cierre (20 min)');
+    expect(plain).toContain('Load-in 7:00 PM · Backline compartido');
   });
 });

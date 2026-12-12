@@ -6,7 +6,7 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, makeAsset, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { applyLocks, autoVariations, avoidCoveredFaces, cutsFaces, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipe, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { applyLocks, autoVariations, avoidCoveredFaces, cutsFaces, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipes, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf, isSpanish, localeFor } from '../model/showLayout';
 import { runningOrderRows, runningOrderText, setTimeRows } from '../model/setTimes';
@@ -411,12 +411,12 @@ export const actions = {
       const recipes = setTimesRecipes({ show, assets, fontPairs: env.fontPairs, seed: newSeed(), from, existing });
       if (!recipes.length) return notify('These set-times images are already in the gallery');
       const added = await addGenerated(recipes, fromId);
-      notify(`${added.length} set-times image${added.length === 1 ? '' : 's'}${from ? " in this flyer's look, next to it" : ' (photo behind / plain / photo on top)'}`);
+      notify(`${added.length} set-times image${added.length === 1 ? '' : 's'}${from ? " in this flyer's look, next to it" : ' (plain / photo on top)'}`);
     }),
 
   /**
-   * Running-order image for the bands ("ITINERARIO"; band-schedule-plan.md): one plain 3:4 table
-   * with acts, stage changes, and closing. Replaces an untouched earlier one if present.
+   * Running-order images for the bands ("ITINERARIO"; band-schedule-plan.md): Dark stage + Backstage paper.
+   * Replaces untouched earlier ones of the same style if present.
    */
   makeRunsheet: () =>
     run('Running order', async () => {
@@ -428,23 +428,43 @@ export const actions = {
       }
       busy('Making running order for the bands…');
       const env = await buildEnv();
-      const recipe = runsheetRecipe(show, env.fontPairs);
-      if (!recipe) return;
-      const doc = buildFlyer(recipe, show, assets, env);
-      const existing = variants.find((v) => v.recipe?.templateId === 'runsheet' && !v.edited && !v.rejected);
-      let next: Variant[];
-      let id: string;
-      if (existing) {
-        id = existing.id;
-        next = variants.map((v) => (v.id === id ? { ...v, recipe, doc } : v));
-      } else {
-        id = uid();
-        const created: Variant = { id, recipe, doc, starred: false, rejected: false, edited: false };
-        next = [created, ...variants];
+      const recipes = runsheetRecipes(show, assets, env.fontPairs);
+      if (!recipes.length) return;
+      let next = [...variants];
+      const thumbIds: string[] = [];
+      let updated = 0;
+      const toPrepend: Variant[] = [];
+      for (const recipe of recipes) {
+        const doc = buildFlyer(recipe, show, assets, env);
+        const existing = next.find((v) => v.recipe?.templateId === 'runsheet' && v.recipe.style.backdrop === recipe.style.backdrop && !v.edited && !v.rejected);
+        if (existing) {
+          next = next.map((v) => (v.id === existing.id ? { ...v, recipe, doc } : v));
+          thumbIds.push(existing.id);
+          updated++;
+        } else {
+          const id = uid();
+          toPrepend.push({ id, recipe, doc, starred: false, rejected: false, edited: false });
+          thumbIds.push(id);
+        }
       }
+      next = [...toPrepend, ...next];
       useProject.setState({ variants: next, dirty: true });
-      await refreshThumbs([id]);
-      notify(existing ? 'Itinerario para las bandas actualizado' : 'Itinerario para las bandas creado');
+      await refreshThumbs(thumbIds);
+      notify(updated === recipes.length ? 'Itinerarios para las bandas actualizados' : 'Itinerarios para las bandas creados (Black + Colour)');
+    }),
+
+  /** Creates a copy of `variantId` with another photo from the pool, inserted right next to it. */
+  swapPhoto: (variantId: string, photoId: string) =>
+    run('Swap photo', async () => {
+      const { variants } = useProject.getState();
+      const target = variants.find((v) => v.id === variantId)?.recipe;
+      if (!target || target.photoId === photoId) return;
+      const r: Recipe = { ...target, photoId };
+      busy('Swapping photo…');
+      await ensureCutouts();
+      await ensureMirrors();
+      await addGenerated([r], variantId);
+      notify('New copy with the chosen photo (next to this card)');
     }),
 
   /** Copies the bands' running order as plain text for pasting into WhatsApp. */
