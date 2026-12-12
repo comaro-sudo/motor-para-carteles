@@ -45,7 +45,19 @@ export type Binding =
   | `photo:${number}`
   | `logo:${number}`
   | `support:${number}` // one act per line
-  | `origin:${number}`; // that act's city, set smaller in a lighter font
+  | `origin:${number}` // that act's city, set smaller in a lighter font
+  | 'setTitle' // set-times image: "HORARIOS" / "SET TIMES"
+  | `setTime:${number}` // set-times row N (playing order): start time
+  | `setAct:${number}` // row N: act name, or the main band's logo
+  | `setOrigin:${number}` // row N: the act's city
+  | 'runTitle' // bands' running order: "ITINERARIO · EVENT"
+  | 'runInfo' // date · venue · first start – last end
+  | 'runHeadTime' // table header: HORARIO
+  | 'runHeadAct' // table header: BANDA / BLOQUE
+  | 'runHeadLen' // table header: DURACIÓN
+  | `runTime:${number}` // running-order row N: time range
+  | `runAct:${number}` // running-order row N: act or crew block
+  | `runLen:${number}`; // running-order row N: duration
 
 interface BaseElement {
   id: string;
@@ -89,6 +101,8 @@ export interface TextLabel {
   fill: string;
   /** Space around the text, as a fraction of the font size. */
   padding: number;
+  /** Span the element's full `w` instead of wrapping tightly around the characters (table stripes). */
+  fullWidth?: boolean;
 }
 
 /** Fractions (0–1) of the source image. */
@@ -229,6 +243,18 @@ export interface Act {
   origin: string; // e.g. "LA", "Perú"; '' if unset
   /** Asset id of this act's logo (optional): the logo-wall layout shows it instead of the name. */
   logoId?: string;
+  /** Start time of this act's set, "HH:MM" 24 h (set-times / running-order image; optional). */
+  start?: string;
+  /** End time of this act's set, "HH:MM" 24 h (running-order image; optional). */
+  end?: string;
+}
+
+/** One row of a pasted running order (acts + stage changes, closing, soundcheck…). */
+export interface RunningOrderItem {
+  name: string;
+  start: string;
+  end?: string;
+  crew: boolean;
 }
 
 /** Everything the Show details dialog asks for. Required: ≥1 photo, date, venue, and main band or event name. */
@@ -295,6 +321,12 @@ export interface ShowInfo {
   // Lineup
   headliner: string;
   headlinerOrigin: string;
+  /** Start time of the main band's set, "HH:MM" 24 h (set-times / running-order image; optional). */
+  headlinerStart?: string;
+  /** End time of the main band's set, "HH:MM" 24 h (running-order image; optional). */
+  headlinerEnd?: string;
+  /** Full pasted running order (acts + crew rows) for the bands' "ITINERARIO" image. */
+  runningOrder?: RunningOrderItem[];
   releaseNote?: string;
   /** Asset id of the main band's logo; when set, flyers can show it instead of the typed name. */
   bandLogoId: string | null;
@@ -377,6 +409,8 @@ export interface Style {
   darkTwin?: boolean;
   /** Grit finish on the photo (grit-effects-plan.md): clean (none) or grain. Older files may name removed ones (halftone, dither): drawn clean. */
   finish?: Finish;
+  /** Set-times image only: what is behind the list (band photo darkened, plain colour, or photo on the top half). */
+  backdrop?: 'photo' | 'plain' | 'split';
 }
 
 export interface Recipe {

@@ -6,7 +6,8 @@ import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type Galler
 import type { Recipe, Treatment, Variant } from '../model/types';
 import { measureText } from '../lib/measure';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
-import { getTemplate, TEMPLATES } from '../model/templates';
+import { ALL_TEMPLATES, getTemplate } from '../model/templates';
+import { runningOrderRows, setTimeRows } from '../model/setTimes';
 import { useProject, visibleVariants, type GalleryFilter } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 
@@ -81,6 +82,22 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
       >
         Create
       </button>
+      {v.recipe!.templateId !== 'settimes' && (
+        <>
+          <div className="var-title">Set times (carousel)</div>
+          <button
+            className="var-create"
+            onClick={() => {
+              onClose();
+              void actions.makeSetTimes(v.id);
+            }}
+            title="Set-times images in this flyer's photo, fonts, colours and format, next to it (needs start times in Show details → Lineup)"
+            data-testid="set-times-from"
+          >
+            Set times in this look
+          </button>
+        </>
+      )}
       <div className="var-title">Save as brand kit</div>
       <div className="var-row kit-row">
         <input placeholder="Kit name" value={kitName} onChange={(e) => setKitName(e.target.value)} data-testid="kit-name" />
@@ -192,7 +209,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
         <span className="card-label">
           {t?.name ?? 'Custom'}
           {v.doc.artboard.presetId === 'portrait-9x16' && <em> · 9:16</em>}
-          {v.recipe && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
+          {v.recipe && v.recipe.templateId !== 'runsheet' && <em> · {lookLabel(v)}{v.recipe.style.hideBandName ? ' · no band name' : v.recipe.style.useLogo ? ' · logo' : ''}</em>}
           {v.edited && <em className="edited"> · edited</em>}
           {photoUnused && <em className="unused" data-testid="photo-unused"> · photo not used</em>}
           {lowRes && (
@@ -208,17 +225,27 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
             </em>
           )}
         </span>
-        {v.recipe && (
+        {v.recipe?.templateId === 'runsheet' && (
+          <button
+            className="icon"
+            onClick={() => void actions.copyRunsheetText()}
+            title="Copy as text (WhatsApp)"
+            data-testid="copy-runsheet-text"
+          >
+            📋
+          </button>
+        )}
+        {v.recipe && v.recipe.templateId !== 'settimes' && v.recipe.templateId !== 'runsheet' && (
           <button className="icon" onClick={() => actions.moreLikeThis(v.id)} title="More like this" disabled={!!busy}>
             ⟳
           </button>
         )}
-        {v.recipe && (
+        {v.recipe && v.recipe.templateId !== 'runsheet' && (
           <button className="icon" onClick={() => setMenuFor(menuFor === v.id ? null : v.id)} title="Variations: colour, neon, B&W, duotone, logo on/off" disabled={!!busy}>
             ◐
           </button>
         )}
-        {v.recipe && (
+        {v.recipe && v.recipe.templateId !== 'runsheet' && (
           <button className="icon" onClick={() => setPhotoMenu(!photoMenu)} title="Photo: don't use it, or remove it" data-testid="photo-menu-btn">
             ▣
           </button>
@@ -286,7 +313,7 @@ function FacetBar({ variants }: { variants: Variant[] }) {
       </select>
       <select value={facets.layout} onChange={(e) => set({ layout: e.target.value })} data-facet="layout" title="Layout">
         <option value="all">All layouts</option>
-        {TEMPLATES.filter((t) => layouts.includes(t.id)).map((t) => (
+        {ALL_TEMPLATES.filter((t) => layouts.includes(t.id)).map((t) => (
           <option key={t.id} value={t.id}>
             {t.name}
           </option>
@@ -348,7 +375,9 @@ export function Gallery() {
   const show = useProject((s) => s.show);
   const setP = useProject((s) => s.set);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [setTimesMenu, setSetTimesMenu] = useState(false);
   const autoVar = useProject((s) => s.autoVariations);
+  const hasTimes = setTimeRows(show).length >= 2 || runningOrderRows(show).length >= 1;
   const missing = useProject((s) => s.missing);
 
   const facets = useProject((s) => s.facets);
@@ -388,6 +417,38 @@ export function Gallery() {
         <button onClick={actions.generateMore} disabled={!!busy}>
           ⟳ Generate more
         </button>
+        <div className="set-times-wrap" onMouseLeave={() => setSetTimesMenu(false)}>
+          <button
+            onClick={() => setSetTimesMenu((o) => !o)}
+            disabled={!!busy}
+            title={hasTimes ? 'Horarios para fans (Instagram) o itinerario para las bandas' : 'Add set times first (Show details → Lineup)'}
+            data-testid="set-times"
+          >
+            🕗 Set times ▾
+          </button>
+          {setTimesMenu && (
+            <div className="set-times-menu" data-testid="set-times-menu">
+              <button
+                onClick={() => {
+                  setSetTimesMenu(false);
+                  void actions.makeSetTimes();
+                }}
+                data-testid="set-times-fans"
+              >
+                Para fans (Instagram)
+              </button>
+              <button
+                onClick={() => {
+                  setSetTimesMenu(false);
+                  void actions.makeRunsheet();
+                }}
+                data-testid="set-times-bands"
+              >
+                Itinerario para las bandas
+              </button>
+            </div>
+          )}
+        </div>
         <button className="primary" onClick={() => actions.exportStarred()} disabled={!!busy || starred === 0} title="Export every starred flyer as PNG into one folder">
           Export starred ({starred})
         </button>

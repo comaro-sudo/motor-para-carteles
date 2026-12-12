@@ -13,6 +13,8 @@ Last reconciled with the completion log and working tree: **2026-11-22**. Comple
 
 **Planned (2026-11-28):** macOS and Linux ports — `desktop-ports-plan.md`; user answered: **Linux first** (AppImage, built under WSL2), macOS later (no Mac yet; macOS 14+; signing question to confirm). Next: phase 1, the WebKit check with Playwright.
 
+**Done (2026-12-12):** set-times image for fans (`set-times-plan.md`) and running-order image for the bands (`band-schedule-plan.md`, "ITINERARIO" + Copy as text) — both built and verified (`done.md` 2026-12-12).
+
 **Remaining, suggested order**
 - All active roadmap features completed and verified.
 - Declined / not needed (user decision 2026-11-22): textured logo background extraction (bands deliver clean digital files: PNG/JPEG on black or white, which flat/gradient keying already handles).

@@ -24,6 +24,7 @@ export interface Copy {
   with: string;
   freeWithRsvp: string;
   fansOf: string;
+  setTimes: string;
 }
 
 const COPY_ES: Copy = {
@@ -37,6 +38,7 @@ const COPY_ES: Copy = {
   with: 'CON',
   freeWithRsvp: 'ENTRADA LIBRE C/ RSVP',
   fansOf: 'PARA FANS DE',
+  setTimes: 'HORARIOS',
 };
 const COPY_EN: Copy = {
   presents: 'PRESENTS',
@@ -49,6 +51,7 @@ const COPY_EN: Copy = {
   with: 'W/',
   freeWithRsvp: 'FREE W/ RSVP',
   fansOf: 'FOR FANS OF',
+  setTimes: 'SET TIMES',
 };
 
 export const isSpanish = (locale?: string) => !!locale?.toLowerCase().startsWith('es');

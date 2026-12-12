@@ -11,6 +11,9 @@ import type { TextElement } from './types';
 export function labelBox(el: TextElement, W: number, H: number, measure: Measure): Rect {
   const b = textBox(el, W, H, measure);
   const pad = (el.label?.padding ?? 0.3) * el.fontSize * W;
+  if (el.label?.fullWidth) {
+    return { x: -pad * 0.6, y: b.y - el.y * H - pad, w: el.w * W + pad * 1.2, h: b.h + 2 * pad };
+  }
   return { x: b.x - el.x * W - pad, y: b.y - el.y * H - pad, w: b.w + 2 * pad, h: b.h + 2 * pad };
 }
 

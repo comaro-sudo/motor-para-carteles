@@ -471,6 +471,59 @@ input.invalid {
 .support-row button {
   flex: 0 0 auto;
 }
+.support-row input.start,
+.support-row input.end {
+  flex: 0 0 98px;
+}
+.grid-band.with-start {
+  grid-template-columns: 2fr 1fr 108px 108px;
+}
+.set-times-wrap {
+  position: relative;
+  display: inline-block;
+}
+.set-times-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  min-width: 210px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 8px 24px #0008;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+}
+.set-times-menu button {
+  text-align: left;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+.set-times-menu button:hover {
+  background: var(--hover, #ffffff18);
+}
+.running-order {
+  margin: 4px 0 10px;
+}
+.running-order summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+}
+.running-order textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0;
+  font: inherit;
+  font-size: 12px;
+}
 .thumb.contain img {
   object-fit: contain;
   background: #fff1;

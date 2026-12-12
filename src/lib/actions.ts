@@ -6,9 +6,10 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, makeAsset, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { applyLocks, autoVariations, avoidCoveredFaces, cutsFaces, kitFromRecipe, kitLocks, photoOnLayout, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { applyLocks, autoVariations, avoidCoveredFaces, cutsFaces, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipe, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
-import { applyShowToDoc, headlineOf, localeFor } from '../model/showLayout';
+import { applyShowToDoc, headlineOf, isSpanish, localeFor } from '../model/showLayout';
+import { runningOrderRows, runningOrderText, setTimeRows } from '../model/setTimes';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
@@ -390,6 +391,78 @@ export const actions = {
       await addGenerated(applyLocks(applyLocks([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], kitLocks(show.brandKit)), locks), id, { skipCutFaces: true });
     }),
 
+  /**
+   * Set-times images for fans (set-times-plan.md): every backdrop for the best photos, or, from a flyer,
+   * in that flyer's photo, fonts, colours and format (next to it, for a carousel). Needs start times.
+   */
+  makeSetTimes: (fromId?: string) =>
+    run('Set times', async () => {
+      const { show, assets, variants } = useProject.getState();
+      if (setTimeRows(show).length < 2) {
+        notify('Add the start times first: Show details → Lineup → Set times (or paste the running order).', 'error');
+        useUi.getState().openShowDialog('edit');
+        return;
+      }
+      busy('Making set-times images…');
+      await ensureMirrors();
+      const env = await buildEnv();
+      const from = fromId ? (variants.find((v) => v.id === fromId)?.recipe ?? undefined) : undefined;
+      const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
+      const recipes = setTimesRecipes({ show, assets, fontPairs: env.fontPairs, seed: newSeed(), from, existing });
+      if (!recipes.length) return notify('These set-times images are already in the gallery');
+      const added = await addGenerated(recipes, fromId);
+      notify(`${added.length} set-times image${added.length === 1 ? '' : 's'}${from ? " in this flyer's look, next to it" : ' (photo behind / plain / photo on top)'}`);
+    }),
+
+  /**
+   * Running-order image for the bands ("ITINERARIO"; band-schedule-plan.md): one plain 3:4 table
+   * with acts, stage changes, and closing. Replaces an untouched earlier one if present.
+   */
+  makeRunsheet: () =>
+    run('Running order', async () => {
+      const { show, assets, variants } = useProject.getState();
+      if (!runningOrderRows(show).length) {
+        notify('Add set times first: Show details → Lineup → Set times (or paste the running order).', 'error');
+        useUi.getState().openShowDialog('edit');
+        return;
+      }
+      busy('Making running order for the bands…');
+      const env = await buildEnv();
+      const recipe = runsheetRecipe(show, env.fontPairs);
+      if (!recipe) return;
+      const doc = buildFlyer(recipe, show, assets, env);
+      const existing = variants.find((v) => v.recipe?.templateId === 'runsheet' && !v.edited && !v.rejected);
+      let next: Variant[];
+      let id: string;
+      if (existing) {
+        id = existing.id;
+        next = variants.map((v) => (v.id === id ? { ...v, recipe, doc } : v));
+      } else {
+        id = uid();
+        const created: Variant = { id, recipe, doc, starred: false, rejected: false, edited: false };
+        next = [created, ...variants];
+      }
+      useProject.setState({ variants: next, dirty: true });
+      await refreshThumbs([id]);
+      notify(existing ? 'Itinerario para las bandas actualizado' : 'Itinerario para las bandas creado');
+    }),
+
+  /** Copies the bands' running order as plain text for pasting into WhatsApp. */
+  copyRunsheetText: async (): Promise<string> => {
+    const text = runningOrderText(useProject.getState().show);
+    if (!text) {
+      notify('No running order times to copy.', 'error');
+      return '';
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      notify('Itinerario copiado como texto (listo para WhatsApp)');
+    } catch {
+      notify('Could not access clipboard.', 'error');
+    }
+    return text;
+  },
+
   /** Gallery drag: the target card's layout and style with the dragged card's photo, inserted next to the target. */
   dropPhotoOn: (sourceId: string, targetId: string) =>
     run('Photo on layout', async () => {
@@ -693,7 +766,7 @@ export const actions = {
       if (!dir) return;
       for (const [i, v] of list.entries()) {
         busy(`Exporting ${i + 1}/${list.length}…`);
-        await backend.writeExport(await renderPng(v.doc), `${exportBase(v.doc)}-${String(i + 1).padStart(2, '0')}-${v.recipe?.templateId ?? 'custom'}${v.doc.artboard.presetId === 'portrait-9x16' ? '-9x16' : ''}.png`);
+        await backend.writeExport(await renderPng(v.doc), `${exportBase(v.doc)}-${String(i + 1).padStart(2, '0')}-${layoutSlug(v)}${v.doc.artboard.presetId === 'portrait-9x16' ? '-9x16' : ''}.png`);
       }
       const soft = list.filter((v) => (photoResolution(v.doc)?.scale ?? 1) < LOW_RES).length;
       notify(`Exported ${list.length} flyer${list.length > 1 ? 's' : ''} to ${dir}${soft ? ` · ⚠ ${soft} with a low-res photo (soft when printed)` : ''}`);
@@ -807,6 +880,14 @@ export async function relinkFromFiles(missing: Asset[], files: backend.FolderIma
     matched++;
   }
   return { matched, still };
+}
+
+/** Layout part of an exported file name; set-times images say so in the flyer's language. */
+function layoutSlug(v: Variant): string {
+  const id = v.recipe?.templateId ?? 'custom';
+  if (id === 'runsheet') return 'itinerario';
+  if (id !== 'settimes') return id;
+  return isSpanish(localeFor(v.doc.show, navigator.language)) ? 'horarios' : 'set-times';
 }
 
 function exportBase(doc: FlyerDoc): string {

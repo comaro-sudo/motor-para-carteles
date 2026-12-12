@@ -14,6 +14,7 @@ import { artboardFromPreset } from './presets';
 import type { Measure } from './showLayout';
 import { pickOne, pickWeighted, rngFrom, type Template } from './templates/common';
 import { getTemplate, TEMPLATES } from './templates';
+import { runningOrderRows, setTimeRows } from './setTimes';
 import { bandInEventName } from './eventInfo';
 import type { Asset, BatchOptions, BrandKit, FlyerDoc, Recipe, ShowInfo, Style } from './types';
 
@@ -60,7 +61,7 @@ export interface PlanInput {
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : ''].join('|');
+  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? ''].join('|');
 
 /** No band name (logo or text) when the style hides it and the event name already carries it. */
 export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
@@ -97,7 +98,7 @@ function photoColors(photo: Asset | undefined): string[] {
 }
 
 /** A vivid version of `base` that reads on `bg` (contrast ≥ 3.5), else the text colour. */
-function readableAccent(base: string, bg: string, fg: string): string {
+export function readableAccent(base: string, bg: string, fg: string): string {
   const darkBg = hexToHsl(bg).l < 0.5;
   for (const l of darkBg ? [0.6, 0.7, 0.8] : [0.4, 0.3, 0.22]) {
     const c = shade(base, l, 0.85);
@@ -466,4 +467,76 @@ export function kitFromRecipe(name: string, r: Recipe, footer?: string): BrandKi
 /** The flyer's main photo cuts off a band member (see `cropCutsFaces`); generated batches skip these. */
 export function cutsFaces(doc: Pick<FlyerDoc, 'elements' | 'assets'>): boolean {
   return doc.elements.some((e) => e.type === 'image' && e.bind === 'mainPhoto' && cropCutsFaces(e, doc.assets));
+}
+
+// --- Set times (set-times-plan.md) -------------------------------------------------------------
+
+export const SET_TIMES_BACKDROPS = ['photo', 'plain', 'split'] as const;
+
+/** How many photos a set-times batch made from scratch uses (each in every backdrop). */
+export const SET_TIMES_PHOTOS = 3;
+
+/**
+ * Set-times images: every backdrop (photo behind the list, plain colour, photo on top) for a few photos,
+ * or, `from` a flyer, that flyer's photo, fonts, colours and format, so it sits next to it in a carousel.
+ * The 9:16 versions follow the show's 9:16 switch (only from scratch: from a flyer, its format wins).
+ * Empty when fewer than two acts have a start time.
+ */
+export function setTimesRecipes(input: { show: ShowInfo; assets: Record<string, Asset>; fontPairs: FontPair[]; seed: number; from?: Recipe; existing?: Recipe[] }): Recipe[] {
+  const { show, assets, fontPairs } = input;
+  if (setTimeRows(show).length < 2) return [];
+  const rng = rngFrom(input.seed);
+  const hasLogo = !!(show.bandLogoId && assets[show.bandLogoId]);
+  const unused = new Set(show.unusedPhotoIds ?? []);
+  const pool = show.photoIds.filter((id) => assets[id] && !unused.has(id));
+  const house = getTemplate('house')!;
+  const photos = input.from
+    ? [input.from.photoId]
+    : [...pool].sort((a, b) => photoWeight(assets[b], pool.map((id) => assets[id]), 1.33, 'poster') - photoWeight(assets[a], pool.map((id) => assets[id]), 1.33, 'poster')).slice(0, SET_TIMES_PHOTOS);
+  const seen = new Set((input.existing ?? []).map(recipeKey));
+  const out: Recipe[] = [];
+  for (const photoId of photos) {
+    const photo = assets[photoId];
+    for (const backdrop of SET_TIMES_BACKDROPS) {
+      const seed = Math.floor(rng() * 2 ** 31);
+      const base = input.from?.style ?? pickStyle(house, photo, fontPairs, rngFrom(seed), hasLogo);
+      // A poster's style has no background of its own (its text sits on the photo): a dark one then.
+      const ownBg = input.from && input.from.templateId === 'poster' ? '#0d0d0d' : base.bg;
+      const bg = backdrop === 'photo' ? '#000000' : ownBg;
+      const fg = backdrop === 'photo' ? '#ffffff' : textOn(bg);
+      // Over the photo: the flyer's accent, bright. On a colour: a deeper (or lighter) shade of that colour, so
+      // title and times never clash with it (first review: red on bright green).
+      const tonal = luminance(bg) > 0.35 ? shade(bg, 0.25, 0.75) : shade(bg, 0.78, 0.7);
+      const accent = backdrop === 'photo' ? readableAccent(base.accent, bg, fg) : contrast(tonal, bg) >= 3.5 ? tonal : fg;
+      const style: Style = { ...base, bg, fg, accent, density: 'full', useLogo: hasLogo, hideBandName: false, darkTwin: undefined, backdrop, placement: 'full', align: 'center' };
+      const r: Recipe = { templateId: 'settimes', photoId, seed, style, ...(input.from?.format ? { format: input.from.format } : {}) };
+      const versions = !input.from && show.batch?.portrait916 ? [r, { ...r, format: 'portrait-9x16' as const }] : [r];
+      for (const v of versions) {
+        const key = recipeKey(v);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(v);
+      }
+    }
+  }
+  return out;
+}
+
+/** One plain 3:4 running-order image for the bands (band-schedule-plan.md). Null when there are no times yet. */
+export function runsheetRecipe(show: ShowInfo, fontPairs: FontPair[]): Recipe | null {
+  if (!runningOrderRows(show).length) return null;
+  const fontPairId = fontPairs[0]?.id ?? 'default';
+  const style: Style = {
+    treatment: 'color',
+    placement: 'full',
+    bg: '#ffffff',
+    fg: '#111111',
+    accent: '#111111',
+    duotone: ['#111111', '#ffffff'],
+    fontPairId,
+    align: 'left',
+    density: 'full',
+    useLogo: false,
+  };
+  return { templateId: 'runsheet', photoId: '', seed: 1, format: 'ig-3x4', style };
 }

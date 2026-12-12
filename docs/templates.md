@@ -143,3 +143,17 @@ From the user's own edit (`flyer-research.md` §7b): each act is its **name** (t
 
 ## logowall — Logo wall
 Photo on top, main band (logo or name), the support label ("CON", "W/" or the show's own), then a grid of the support acts: 2 columns for 2 or 4 acts, else 3, the last row centred. Each cell holds the act's logo (Show details → "+ Logo"; tinted, bind `support:N`) or, without one, its name in the display font. Date, venue and tickets below; no separate support line.
+
+## settimes — Set times for fans (2026-12-12)
+Not a flyer: made only by the gallery's **🕗 Set times** button (and ◐ → "Set times in this look"), never in flyer batches (`SPECIAL_TEMPLATES` in `templates/index.ts`; `getTemplate` and the gallery's layout filter use `ALL_TEMPLATES`). Needs start times on at least two acts (Show details → Lineup, typed or pasted as a running order: `model/setTimes.ts`).
+- Content (user, 2026-12-12): title (HORARIOS / SET TIMES), one row per act in playing order (through midnight), **start times only** ("8:00 PM"), right-aligned; names in the display font, cities small in the note font; the **main band as its logo, bigger** (bigger name without a logo). **No date, venue or doors**: it goes in a carousel after the flyer.
+- `style.backdrop`: `photo` (band photo full-bleed, darkened `SET_TIMES_DARKEN`, faces kept above the list when room allows), `plain` (a colour; title and times a deeper/lighter shade of it), `split` (photo on the top 40 %, list below). All three in every batch for now (user: "so I can decide later").
+- `setTimesRecipes()` (generator): from scratch, the 3 best photos × 3 backdrops (+ 9:16 copies when the show's 9:16 switch is on); from a flyer, its photo, fonts, colours, treatment and format × 3 backdrops. Binds: `setTitle`, `setTime:N`, `setAct:N`, `setOrigin:N`.
+- Export names end in `-horarios` (Spanish) / `-set-times`.
+
+## runsheet — Running order for the bands ("ITINERARIO", 2026-12-12)
+Not a flyer (`SPECIAL_TEMPLATES`): made via Gallery **🕗 Set times ▾ → Itinerario para las bandas** (`actions.makeRunsheet()`, one card; replaces an untouched earlier one).
+- Always **3:4 (1080×1440)** and always **Spanish** (`ITINERARIO · <event>`, date · venue · span, columns `HORARIO` / `BANDA / BLOQUE` / `DURACIÓN`).
+- Plain white background, black bold capitals for act rows (main band equal to every other band), regular grey for crew rows (stage changes, closing, soundcheck…), light zebra stripes via `TextLabel.fullWidth`.
+- Uses `ShowInfo.runningOrder` when pasted, or derives rows from hand-typed start/end times (`headlinerEnd`, `Act.end`) with gaps automatically becoming `Cambio de escenario N`.
+- Card bar includes **Copy as text** (`📋`) for pasting into the bands' WhatsApp group; export names end in `-itinerario`.

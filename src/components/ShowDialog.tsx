@@ -11,9 +11,10 @@ import { DEFAULT_BATCH, firstBatch } from '../model/generator';
 import { resolveFontPairs } from '../model/fontPairs';
 import { emptyShow } from '../model/doc';
 import { formatShowDate, localeFor } from '../model/showLayout';
+import { applyRunningOrder, formatSetTime, type AppliedOrder } from '../model/setTimes';
 
 import { looksLikeLogo } from '../model/photoMetrics';
-import type { Act, Asset, BatchOptions, DateStyle, FlyerLanguage, ShowInfo, TourDate, BrandKit } from '../model/types';
+import type { Act, Asset, BatchOptions, DateStyle, FlyerLanguage, RunningOrderItem, ShowInfo, TourDate, BrandKit } from '../model/types';
 import { useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { CleanPanel } from './CleanPanel';
@@ -21,7 +22,7 @@ import { CleanPanel } from './CleanPanel';
 /** Font pairs for counting only (fonts never change how many flyers a batch has). */
 const countPairs = resolveFontPairs([]);
 
-type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject' | 'language' | 'dateStyle' | 'freeWithRsvp' | 'tourDates' | 'brandKit'>;
+type TextFields = Omit<ShowInfo, 'support' | 'photoIds' | 'logoIds' | 'bandLogoId' | 'batch' | 'unusedPhotoIds' | 'findSubject' | 'language' | 'dateStyle' | 'freeWithRsvp' | 'tourDates' | 'brandKit' | 'runningOrder'>;
 
 interface Form extends TextFields {
   dateStyle: DateStyle;
@@ -30,6 +31,7 @@ interface Form extends TextFields {
   freeWithRsvp: boolean;
   tourDates: TourDate[];
   brandKit?: BrandKit;
+  runningOrder?: RunningOrderItem[];
   /** Originals of cleaned copies (kept for Revert, and saved with the project). */
   originals: Asset[];
   batch: BatchOptions;
@@ -218,17 +220,21 @@ export function ShowDialog() {
   const dupSeen = useRef(new Set<string>());
   const [folderBusy, setFolderBusy] = useState(false);
   const [cleaning, setCleaning] = useState<Asset | null>(null);
+  /** Pasted running order and what reading it did (kept rows, crew rows left out). */
+  const [order, setOrder] = useState('');
+  const [orderNote, setOrderNote] = useState<Omit<AppliedOrder<unknown>, 'show'> | null>(null);
 
   // Load the current show info whenever the dialog opens.
   useEffect(() => {
     if (!mode) return setForm(null);
     const { show, assets } = useProject.getState();
-    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, ...textFields } = show;
+    const { photoIds, logoIds, support, bandLogoId, batch, unusedPhotoIds, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, runningOrder, ...textFields } = show;
     setForm({
       ...textFields,
       freeWithRsvp: freeWithRsvp ?? false,
       tourDates: tourDates ?? [],
       brandKit,
+      runningOrder,
       language: language ?? 'auto',
       dateStyle: dateStyle ?? { preset: 'template' },
       bandLogo: bandLogoId ? (assets[bandLogoId] ?? null) : null,
@@ -245,6 +251,8 @@ export function ShowDialog() {
     setFolderNote(null);
     setLogoGuess(null);
     setCleaning(null);
+    setOrder('');
+    setOrderNote(null);
   }, [mode]);
 
   if (!mode || !form) return null;
@@ -423,6 +431,20 @@ export function ShowDialog() {
     setForm((prev) => prev && { ...prev, tourDates: prev.tourDates.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   const setAct = (i: number, patch: Partial<Act>) =>
     set({ support: form.support.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
+  /** Pasted running order → start/end times on the lineup + full runningOrder (acts + crew) for bands. */
+  const readOrder = () => {
+    const r = applyRunningOrder(
+      { headliner: form.headliner, headlinerStart: form.headlinerStart, headlinerEnd: form.headlinerEnd, support: form.support.filter((a) => a.name.trim()), runningOrder: form.runningOrder },
+      order,
+    );
+    set({
+      headlinerStart: r.show.headlinerStart ?? '',
+      headlinerEnd: r.show.headlinerEnd ?? '',
+      support: r.show.support.length ? r.show.support : [{ name: '', origin: '' }],
+      runningOrder: r.show.runningOrder,
+    });
+    setOrderNote({ kept: r.kept, dropped: r.dropped });
+  };
   /** A support act's logo: cleaned like the band logo (transparent, trimmed). */
   const setActLogo = async (i: number, a: Asset | null) => {
     const c = a ? await cleanLogo(a).catch(() => null) : null;
@@ -441,14 +463,23 @@ export function ShowDialog() {
   const submit = async () => {
     setTouched(true);
     if (!valid) return;
-    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, actLogos, ...textFields } = form;
+    const { photos, logos, support, bandLogo, batch, unusedPhotoIds, originals, findSubject, language, dateStyle, freeWithRsvp, tourDates, brandKit, runningOrder, actLogos, ...textFields } = form;
     const trimmed = Object.fromEntries(Object.entries(textFields).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as TextFields;
     const show: ShowInfo = {
       ...trimmed,
       freeWithRsvp: !!freeWithRsvp,
       brandKit,
+      ...(runningOrder?.length ? { runningOrder } : {}),
       tourDates: tourDates.map((t) => ({ date: t.date, venue: t.venue.trim(), city: t.city.trim() })).filter((t) => t.date && (t.venue || t.city)),
-      support: support.map((a) => ({ name: a.name.trim(), origin: a.origin.trim(), ...(a.logoId && actLogos[a.logoId] ? { logoId: a.logoId } : {}) })).filter((a) => a.name),
+      support: support
+        .map((a) => ({
+          name: a.name.trim(),
+          origin: a.origin.trim(),
+          ...(a.logoId && actLogos[a.logoId] ? { logoId: a.logoId } : {}),
+          ...(a.start ? { start: a.start } : {}),
+          ...(a.end ? { end: a.end } : {}),
+        }))
+        .filter((a) => a.name),
       photoIds: photos.map((p) => p.id),
       logoIds: logos.map((p) => p.id),
       bandLogoId: bandLogo?.id ?? null,
@@ -548,11 +579,17 @@ export function ShowDialog() {
         {/* ---- Lineup ---- */}
         <fieldset>
           <legend>Lineup</legend>
-          <div className="grid-band gap">
+          <div className="grid-band with-start gap">
             <Field label="Main band" required>
               {input('headliner', 'Headliner', { req: 'headline' })}
             </Field>
             <Field label="Origin">{input('headlinerOrigin', 'e.g. Atlanta, EU')}</Field>
+            <Field label="Set starts">
+              <input type="time" name="headlinerStart" value={form.headlinerStart ?? ''} onChange={(e) => set({ headlinerStart: e.target.value, runningOrder: undefined })} title="When the main band's set starts (for set times & running order; optional)" />
+            </Field>
+            <Field label="Set ends">
+              <input type="time" name="headlinerEnd" value={form.headlinerEnd ?? ''} onChange={(e) => set({ headlinerEnd: e.target.value, runningOrder: undefined })} title="When the main band's set ends (for the bands' running order; gaps become stage changes)" />
+            </Field>
           </div>
           <div className="field">
             <span className="field-label">Band logo (optional): used instead of the typed name on most flyers, recoloured to fit</span>
@@ -586,6 +623,22 @@ export function ShowDialog() {
                   value={a.origin}
                   onChange={(e) => setAct(i, { origin: e.target.value })}
                 />
+                <input
+                  type="time"
+                  name={`support-start-${i}`}
+                  className="start"
+                  value={a.start ?? ''}
+                  onChange={(e) => set({ support: form.support.map((x, j) => (j === i ? { ...x, start: e.target.value || undefined } : x)), runningOrder: undefined })}
+                  title="When this act's set starts (optional)"
+                />
+                <input
+                  type="time"
+                  name={`support-end-${i}`}
+                  className="end"
+                  value={a.end ?? ''}
+                  onChange={(e) => set({ support: form.support.map((x, j) => (j === i ? { ...x, end: e.target.value || undefined } : x)), runningOrder: undefined })}
+                  title="When this act's set ends (for the bands' running order; gaps become stage changes)"
+                />
                 <span className="act-logo" title="This act's logo (optional): the logo-wall layout shows it instead of the name">
                   {a.logoId && form.actLogos[a.logoId] ? (
                     <Thumbs items={[form.actLogos[a.logoId]]} contain onRemove={() => setAct(i, { logoId: undefined })} />
@@ -602,6 +655,29 @@ export function ShowDialog() {
               + Add support act
             </button>
           </div>
+          <details className="running-order" data-testid="running-order">
+            <summary>Set times: paste the running order…</summary>
+            <p className="hint">
+              Paste the night's schedule as it is (copied from a doc or chat): the start times go on the acts above. Stage changes, soundcheck, closing and
+              similar rows are left out; acts not in the lineup yet are added. Used by the gallery's <b>🕗 Set times</b> images for fans.
+            </p>
+            <textarea rows={4} value={order} onChange={(e) => setOrder(e.target.value)} placeholder={'8:00 – 8:35 PM Dependientes 35 min\n8:35 – 8:50 PM Cambio de escenario 15 min\n…'} data-testid="running-order-text" />
+            <button type="button" onClick={readOrder} disabled={!order.trim()} data-testid="running-order-read">
+              Read times
+            </button>
+            {orderNote && (
+              <p className="folder-note" data-testid="running-order-note">
+                {orderNote.kept.length ? (
+                  <>
+                    For fans: {orderNote.kept.map((k) => `${formatSetTime(k.start)} ${k.name}${k.added ? ' (added to the lineup)' : ''}`).join(' · ')}
+                  </>
+                ) : (
+                  'No times found.'
+                )}
+                {orderNote.dropped.length > 0 && <> — left out: {orderNote.dropped.join(' · ')}</>}
+              </p>
+            )}
+          </details>
         </fieldset>
 
         {/* ---- Event ---- */}

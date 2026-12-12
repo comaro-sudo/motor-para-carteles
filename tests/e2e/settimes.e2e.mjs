@@ -1,0 +1,181 @@
+/**
+ * Set times for fans (docs/set-times-plan.md), on the real BRAILLE show (skipped if absent):
+ * paste the user's running order in Show details, check what was kept and left out, make the
+ * set-times images from the gallery and from a flyer (◐ → "Set times in this look"), and write
+ * them to reference/test-shows/braille/output/set-times-2026-12-12/ for review.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { check, failed, fillShow, openBrowser, ROOT } from './lib.mjs';
+
+const SHOW = path.join(ROOT, 'reference/test-shows/braille');
+
+/** The user's running order (2026-12-12), as pasted: table cells glued together. */
+const ORDER =
+  'tinerario Oficial (8:00 PM – 1:00 AM)HorarioBanda / BloqueDuración8:00 – 8:35 PMDependientes35 min8:35 – 8:50 PMCambio de escenario 115 min8:50 – 9:25 PMPunkis35 min9:25 – 9:40 PMCambio de escenario 215 min9:40 – 10:15 PMFuneral Hymn35 min10:15 – 10:30 PMCambio de escenario 315 min10:30 – 11:00 PMBRAILLE30 min11:00 – 11:15 PMCambio de escenario 415 min11:15 – 11:50 PM213 Quintas35 min11:50 PM – 12:05 AMCambio de escenario 515 min12:05 – 12:40 AMImperio35 min12:40 – 1:00 AMMargen de seguridad / cierre20 min';
+
+export default async function () {
+  if (!fs.existsSync(SHOW)) {
+    console.log(`SKIP ${SHOW} not found`);
+    return 0;
+  }
+  const src = path.join(SHOW, 'source');
+  const files = fs.readdirSync(src);
+  const logo = files.find((f) => /logo/i.test(f));
+  // BRAILLE's own photos (added 2026-11-18): enough for three photos × three backdrops.
+  const photos = files.filter((f) => f.startsWith('WhatsApp')).map((f) => path.join(src, f));
+
+  const { browser, page, errors } = await openBrowser({ lang: 'es-MX' });
+  await page.evaluate(() => (window.__flyerSeed = 20261212));
+  await fillShow(page, {
+    photos,
+    bandLogo: logo && path.join(src, logo),
+    headliner: 'BRAILLE',
+    date: '2027-01-16',
+    venue: 'Nodriza Estudio',
+    city: 'Monterrey',
+    acts: [['Punkis'], ['Dependientes'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
+  });
+
+  // --- Paste the running order ---------------------------------------------------------------
+  await page.click('[data-testid=running-order] summary');
+  await page.$eval('[data-testid=running-order-text]', (el, v) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, ORDER);
+  await page.click('[data-testid=running-order-read]');
+  const note = await page.$eval('[data-testid=running-order-note]', (e) => e.textContent);
+  check(
+    'running order read: six acts for fans, stage changes and closing left out',
+    /8:00 PM Dependientes · 8:50 PM Punkis · 9:40 PM Funeral Hymn · 10:30 PM BRAILLE · 11:15 PM 213 Quintas · 12:05 AM Imperio/.test(note) && (note.match(/Cambio de escenario/g) ?? []).length === 5 && /cierre/.test(note) && !/added/.test(note),
+    note,
+  );
+  const starts = await page.$$eval('.support-row input.start', (els) => els.map((e) => e.value));
+  const mainStart = await page.$eval('input[name=headlinerStart]', (e) => e.value);
+  check('start times filled in on the lineup', mainStart === '22:30' && starts.join(',') === '20:50,20:00,23:15,00:05,21:40', `${mainStart} | ${starts.join(',')}`);
+
+  await page.click('.show-dialog button[type=submit]');
+  await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
+  const flyers = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+  check('no set-times image in the flyer batch', await page.evaluate(() => !window.__flyer.useProject.getState().variants.some((v) => v.recipe?.templateId === 'settimes')), `${flyers} flyers`);
+
+  // --- From the gallery (fans) -----------------------------------------------------------------
+  await page.click('[data-testid=set-times]');
+  await page.waitForSelector('[data-testid=set-times-fans]');
+  await page.click('[data-testid=set-times-fans]');
+  await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length > n && !document.querySelector('.gallery .busy'), { timeout: 120000 }, flyers);
+  const made = await page.evaluate(() =>
+    window.__flyer.useProject.getState().variants.filter((v) => v.recipe?.templateId === 'settimes').map((v) => ({
+      backdrop: v.recipe.style.backdrop,
+      photo: v.recipe.photoId,
+      rows: [0, 1, 2, 3, 4, 5].map((k) => v.doc.elements.find((e) => e.bind === `setTime:${k}`)?.text),
+      logo: v.doc.elements.find((e) => e.bind === 'setAct:3')?.type,
+      title: v.doc.elements.find((e) => e.bind === 'setTitle')?.text,
+      date: v.doc.elements.some((e) => e.bind === 'date' || e.bind === 'venue'),
+    })),
+  );
+  check(
+    'Set times: three backdrops per photo, HORARIOS, times in playing order, BRAILLE as its logo, no date/venue',
+    made.length === 9 &&
+      new Set(made.map((m) => m.backdrop)).size === 3 &&
+      made.every((m) => m.title === 'HORARIOS' && m.rows.join('|') === '8:00 PM|8:50 PM|9:40 PM|10:30 PM|11:15 PM|12:05 AM' && m.logo === 'image' && !m.date),
+    JSON.stringify(made.slice(0, 2)),
+  );
+  const bad = await page.evaluate(() =>
+    window.__flyer.useProject.getState().variants.filter((v) => v.recipe?.templateId === 'settimes').flatMap((v) => {
+      const o = window.__flyer.blockOverlaps(v.doc);
+      return [...(o.length ? [`${v.recipe.style.backdrop}: overlap ${JSON.stringify(o)}`] : []), ...(window.__flyer.coversFace(v.doc) ? [`${v.recipe.style.backdrop}: covers a face`] : [])];
+    }),
+  );
+  check('set-times images: no overlapping blocks, no face covered', bad.length === 0, bad.join(' | '));
+
+  // --- From a flyer: ◐ → Set times in this look ----------------------------------------------
+  const before = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+  const target = await page.evaluate(() => window.__flyer.useProject.getState().variants.find((v) => v.recipe?.templateId === 'poster')?.id);
+  await page.evaluate((id) => document.querySelector(`.card[data-variant="${id}"]`)?.scrollIntoView(), target);
+  await page.click(`.card[data-variant="${target}"] button[title^="Variations"]`);
+  await page.click('[data-testid=set-times-from]');
+  await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length >= n + 3 && !document.querySelector('.gallery .busy'), { timeout: 120000 }, before);
+  const fromFlyer = await page.evaluate((id) => {
+    const vs = window.__flyer.useProject.getState().variants;
+    const i = vs.findIndex((v) => v.id === id);
+    const src = vs[i].recipe;
+    const next = vs.slice(i + 1, i + 4).map((v) => v.recipe);
+    return { ok: next.every((r) => r.templateId === 'settimes' && r.photoId === src.photoId && r.style.fontPairId === src.style.fontPairId), n: next.length };
+  }, target);
+  check('◐ Set times in this look: three images next to the flyer, its photo and fonts', fromFlyer.ok && fromFlyer.n === 3, JSON.stringify(fromFlyer));
+
+  // --- Review set --------------------------------------------------------------------------------
+  const out = path.join(SHOW, 'output', 'set-times-2026-12-12');
+  fs.mkdirSync(out, { recursive: true });
+  for (const f of fs.readdirSync(out)) if (/^\d{2}-(photo|plain|split)-.*\.png$/.test(f)) fs.rmSync(path.join(out, f));
+  const shots = await page.evaluate(async () => {
+    const { useProject, renderPng } = window.__flyer;
+    const vs = useProject.getState().variants.filter((v) => v.recipe?.templateId === 'settimes');
+    const res = [];
+    for (const [k, v] of vs.entries()) {
+      const buf = new Uint8Array(await (await renderPng(v.doc)).arrayBuffer());
+      let s = '';
+      for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      res.push({ name: `${String(k + 1).padStart(2, '0')}-${v.recipe.style.backdrop}-${v.recipe.style.treatment}-${v.doc.artboard.presetId}.png`, data: btoa(s) });
+    }
+    return res;
+  });
+  shots.forEach((x) => fs.writeFileSync(path.join(out, x.name), Buffer.from(x.data, 'base64')));
+  check('wrote set-times images for review', shots.length === 12, out);
+
+  // --- Running order for the bands ("ITINERARIO") ----------------------------------------------
+  const beforeRun = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+  await page.click('[data-testid=set-times]');
+  await page.waitForSelector('[data-testid=set-times-bands]');
+  await page.click('[data-testid=set-times-bands]');
+  await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length === n + 1 && !document.querySelector('.gallery .busy'), { timeout: 120000 }, beforeRun);
+  // Clicking again replaces the untouched runsheet rather than duplicating it.
+  await page.click('[data-testid=set-times]');
+  await page.waitForSelector('[data-testid=set-times-bands]');
+  await page.click('[data-testid=set-times-bands]');
+  await page.waitForFunction(() => !document.querySelector('.gallery .busy'), { timeout: 30000 });
+  const runReport = await page.evaluate(async () => {
+    const { useProject, blockOverlaps, renderPng, actions } = window.__flyer;
+    const vs = useProject.getState().variants.filter((v) => v.recipe?.templateId === 'runsheet');
+    const v = vs[0];
+    const rows = Array.from({ length: 12 }, (_, k) => ({
+      time: v.doc.elements.find((e) => e.bind === `runTime:${k}`)?.text,
+      act: v.doc.elements.find((e) => e.bind === `runAct:${k}`)?.text,
+      len: v.doc.elements.find((e) => e.bind === `runLen:${k}`)?.text,
+    }));
+    const buf = new Uint8Array(await (await renderPng(v.doc)).arrayBuffer());
+    let s = '';
+    for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    const text = await actions.copyRunsheetText();
+    return {
+      count: vs.length,
+      preset: v.doc.artboard.presetId,
+      title: v.doc.elements.find((e) => e.bind === 'runTitle')?.text,
+      info: v.doc.elements.find((e) => e.bind === 'runInfo')?.text,
+      rows,
+      overlaps: blockOverlaps(v.doc).length,
+      text,
+      png: btoa(s),
+    };
+  });
+  check(
+    'Itinerario for bands: 1 card (replaces untouched), 3:4, 12 rows incl. 5 stage changes + closing, 0 overlaps, plain text ready',
+    runReport.count === 1 &&
+      runReport.preset === 'ig-3x4' &&
+      runReport.title === 'ITINERARIO · BRAILLE' &&
+      runReport.rows.filter((r) => r.act?.startsWith('Cambio de escenario')).length === 5 &&
+      runReport.rows[11].act === 'Margen de seguridad / cierre' &&
+      runReport.overlaps === 0 &&
+      runReport.text.includes('11:50 PM – 12:05 AM · Cambio de escenario 5 (15 min)'),
+    JSON.stringify({ count: runReport.count, title: runReport.title, info: runReport.info, overlaps: runReport.overlaps }),
+  );
+  const runFile = path.join(SHOW, 'output', 'running-order-2026-12-12.png');
+  fs.writeFileSync(runFile, Buffer.from(runReport.png, 'base64'));
+  check('wrote running-order image for review', fs.existsSync(runFile), runFile);
+
+  check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await browser.close();
+  return failed();
+}
