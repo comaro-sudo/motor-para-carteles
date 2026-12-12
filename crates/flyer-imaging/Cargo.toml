@@ -1,0 +1,16 @@
+[package]
+name = "flyer-imaging"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Prototype (docs/rust-port-plan.md, phase 1): pixel code ported from src/model, not used by the app yet."
+license = "MIT"
+
+# Standalone: not a member of src-tauri, so the app's build is untouched.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3

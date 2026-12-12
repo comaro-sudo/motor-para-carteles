@@ -5,6 +5,7 @@ dist-ssr/
 coverage/
 *.tsbuildinfo
 src-tauri/target/
+crates/*/target/
 src-tauri/gen/schemas/
 /release/
 # Legacy ONNX Runtime Web copy (Vite bundles ORT; scripts/copy-ort.mjs removes this)
