@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FACE_WORKERS, mapLimit } from '../lib/faces';
 import { actions } from '../lib/actions';
-import { assetUrl, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
+import { assetUrl, importFolderImages, importImageFile, importImageFiles, useAssetUrls } from '../lib/assets';
 import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
 import { cleanLogo, cleanPhoto, describeEdits, dupes } from '../lib/clean';
 import { loadBrandKits } from '../lib/brandKits';
@@ -312,7 +311,7 @@ export function ShowDialog() {
         const blob = await f.read();
         return new File([blob], f.name, { type: blob.type });
       };
-      const imported: Asset[] = await mapLimit(photoFiles, FACE_WORKERS + 1, async (f) => importImageFile(await toFile(f)));
+      const imported: Asset[] = await importFolderImages(photoFiles);
       // Screenshots: kept only when the app UI can be cleaned off (else skipped, as before).
       const screenshots: Asset[] = [];
       let skippedShots = 0;
@@ -374,11 +373,7 @@ export function ShowDialog() {
       const base = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();
       const known = new Set([...Object.values(useProject.getState().assets), ...form!.photos, ...(form!.bandLogo ? [form!.bandLogo] : [])].map((a) => a.name.toLowerCase()));
       const fresh = files.filter((f) => !known.has(base(f.name)) && !isLogoFileName(f.name) && !isScreenshotFileName(f.name) && !isMirrorFileName(f.name));
-      const photos: Asset[] = [];
-      for (const f of fresh) {
-        const blob = await f.read();
-        photos.push(await importImageFile(new File([blob], f.name, { type: blob.type })));
-      }
+      const photos: Asset[] = await importFolderImages(fresh);
       await addPhotos(photos);
       setFolderNote(photos.length ? `Added ${photos.length} new photo${photos.length === 1 ? '' : 's'} from the source folder: ${fresh.map((f) => f.name).join(', ')}.` : 'No new photos in the source folder.');
     } finally {
@@ -878,6 +873,9 @@ export function ShowDialog() {
               </label>
               <label title="Light house and editorial flyers also with a dark background">
                 <input type="checkbox" checked={form.batch.dark} onChange={(e) => set({ batch: { ...form.batch, dark: e.target.checked } })} data-version="dark" /> Dark version (house, editorial)
+              </label>
+              <label title="Photos whose two main colours are about equally strong: every colour flyer also with those two colours exchanged">
+                <input type="checkbox" checked={form.batch.secondColour !== false} onChange={(e) => set({ batch: { ...form.batch, secondColour: e.target.checked } })} data-version="secondColour" /> Both main colours (photos with two equal colours)
               </label>
               <label title="Posters come with film grain by default (uncheck for clean, no-grain posters)">
                 <input type="checkbox" checked={form.batch.grain !== false} onChange={(e) => set({ batch: { ...form.batch, grain: e.target.checked } })} data-version="grain" /> Film grain on posters

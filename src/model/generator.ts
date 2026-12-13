@@ -15,6 +15,7 @@ import type { Measure } from './showLayout';
 import { pickOne, pickWeighted, rngFrom, type Template } from './templates/common';
 import { getTemplate, TEMPLATES } from './templates';
 import { runningOrderRows, setTimeRows } from './setTimes';
+import { paletteFor, topColoursTied } from './palette';
 import { bandInEventName } from './eventInfo';
 import type { Asset, BatchOptions, BrandKit, FlyerDoc, Recipe, ShowInfo, Style } from './types';
 
@@ -57,11 +58,16 @@ export interface PlanInput {
   alsoDarkTwin?: boolean;
   /** Posters use film grain by default (user, 2026-12-03); false gives clean posters. */
   grainPosters?: boolean;
+  /**
+   * Photos whose top two colours are tied also get each colour flyer with those two colours exchanged
+   * (`Style.mainColor: 2`; user 2026-12-12, hash-and-palette-ties-plan.md). Not with a brand kit or a colour lock.
+   */
+  secondColour?: boolean;
   templates?: Template[];
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? ''].join('|');
+  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? '', r.style.mainColor ?? ''].join('|');
 
 /** No band name (logo or text) when the style hides it and the event name already carries it. */
 export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
@@ -92,9 +98,25 @@ export function showForDensity(show: ShowInfo, density: Style['density'] | undef
   };
 }
 
-function photoColors(photo: Asset | undefined): string[] {
+/** The photo's colours; `mainColor` 2 exchanges its top two when they're tied (the second version). */
+function photoColors(photo: Asset | undefined, mainColor?: Style['mainColor']): string[] {
   const pal = photo?.analysis?.palette ?? [];
-  return pal.length ? pal : FALLBACK_COLORS;
+  if (!pal.length) return FALLBACK_COLORS;
+  return mainColor === 2 && topColoursTied(photo?.analysis) ? paletteFor(pal, 2) : pal;
+}
+
+const sameColours = (a: Style, b: Style) => a.bg === b.bg && a.fg === b.fg && a.accent === b.accent && a.duotone.join() === b.duotone.join();
+
+/**
+ * The second colour version of a recipe (same layout, photo and seed, the photo's two tied main colours
+ * exchanged), or undefined: photo not tied, B&W flyer, or a style the swap doesn't change.
+ */
+function secondColourOf(r: Recipe, template: Template, photo: Asset | undefined, pairs: FontPair[], hasLogo: boolean, opts: { neon?: boolean; finish?: Style['finish'] }): Recipe | undefined {
+  if (!topColoursTied(photo?.analysis) || r.style.treatment === 'bw') return undefined;
+  const style = pickStyle(template, photo, pairs, rngFrom(r.seed), hasLogo, { ...opts, mainColor: 2 });
+  if (sameColours(style, r.style)) return undefined;
+  // Keep what was derived from the first version (band name shown or not).
+  return { ...r, style: { ...style, hideBandName: r.style.hideBandName, useLogo: r.style.useLogo } };
 }
 
 /** A vivid version of `base` that reads on `bg` (contrast ≥ 3.5), else the text colour. */
@@ -111,7 +133,7 @@ export function readableAccent(base: string, bg: string, fg: string): string {
 /** Weight of Neon among a template's treatments in sampled batches (user, 2026-11-22): about 1 flyer in 10. */
 export const NEON_WEIGHT = 1;
 
-export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false, opts: { neon?: boolean; finish?: Style['finish'] } = {}): Style {
+export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false, opts: { neon?: boolean; finish?: Style['finish']; mainColor?: Style['mainColor'] } = {}): Style {
   // Very dark photos turn near-black in B&W or duotone (dark ink): keep their own colours.
   const dark = (photo?.analysis?.quality?.mean ?? 0.3) < 0.2;
   // Neon only in sampled batches ("Generate more", "More like this"); the first batch stays as it was.
@@ -119,7 +141,7 @@ export function pickStyle(template: Template, photo: Asset | undefined, pairs: F
   const weights = dark ? { color: 1 } : opts.neon ? { ...template.treatments, neon: NEON_WEIGHT } : template.treatments;
   const treatment = pickWeighted(rng, Object.values(weights).some((w) => w) ? weights : { color: 1 });
   const placement = pickOne(rng, template.placements);
-  const colors = photoColors(photo);
+  const colors = photoColors(photo, opts.mainColor);
   const base = pickOne(rng, colors);
   const kindPairs = pairs.filter((p) => template.fontKinds.includes(p.kind));
   const fontPairId = pickOne(rng, kindPairs.length ? kindPairs : pairs).id;
@@ -160,7 +182,7 @@ export function pickStyle(template: Template, photo: Asset | undefined, pairs: F
   // With a band logo, flyers show it instead of the typed name (user, 2026-11-17); the typed name is a variation.
   const useLogo = hasLogo;
   const finish = opts.finish && opts.finish !== 'clean' ? opts.finish : undefined;
-  return { treatment, placement, bg, fg, accent, duotone, fontPairId, align, density, useLogo, ...(finish ? { finish } : {}) };
+  return { treatment, placement, bg, fg, accent, duotone, fontPairId, align, density, useLogo, ...(finish ? { finish } : {}), ...(opts.mainColor === 2 ? { mainColor: 2 as const } : {}) };
 }
 
 /** Photos are left out of a template's picks when they score below this share of its best photo (pools of 6+). */
@@ -208,12 +230,19 @@ export function planRecipes(input: PlanInput): Recipe[] {
         const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { finish }) };
         const versions = [r];
         if (input.alsoWithoutBandName) versions.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
+        // Tied top colours: every colour version also with the two colours exchanged (no B&W twin of it: same look).
+        const second = input.secondColour ? versions.flatMap((v) => secondColourOf(v, template, input.assets[photoId], input.fontPairs, hasLogo, { finish }) ?? []) : [];
         for (const v of versions) {
           every.push(v);
           const twin = input.alsoBlackAndWhite ? deriveRecipe(v, { treatment: v.style.treatment === 'bw' ? 'color' : 'bw' }) : undefined;
           if (twin) every.push(twin);
           // Light house/editorial colour flyers also get a dark-palette twin (user, 2026-11-21), from whichever is in colour.
           const dark = input.alsoDarkTwin && darkTwin(v.style.treatment === 'color' || !twin ? v : twin, input.assets[photoId]);
+          if (dark) every.push(dark);
+        }
+        for (const v of second) {
+          every.push(v);
+          const dark = input.alsoDarkTwin && darkTwin(v, input.assets[photoId]);
           if (dark) every.push(dark);
         }
       }
@@ -269,6 +298,11 @@ export function planRecipes(input: PlanInput): Recipe[] {
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(recipe);
+    const second = input.secondColour ? secondColourOf(recipe, template, input.assets[photoId], input.fontPairs, hasLogo, { neon: true, finish }) : undefined;
+    if (second && !seen.has(recipeKey(second))) {
+      seen.add(recipeKey(second));
+      out.push(second);
+    }
   }
   return out;
 }
@@ -317,6 +351,7 @@ export function firstBatch(show: ShowInfo, assets: Record<string, Asset>, fontPa
     alsoBlackAndWhite: o.twins,
     // A brand kit brings its own colours: no dark-palette twins.
     alsoDarkTwin: o.dark && !kit,
+    secondColour: o.secondColour !== false && !kit,
     grainPosters: o.grain !== false,
     ...(kit?.onlyLayout ? { templates: TEMPLATES.filter((t) => t.id === kit.templateId) } : {}),
   });
@@ -337,7 +372,7 @@ export function darkTwin(recipe: Recipe, photo: Asset | undefined): Recipe | und
   const st = recipe.style;
   if (!DARK_TWIN_LAYOUTS.includes(recipe.templateId) || st.treatment !== 'color' || st.darkTwin) return undefined;
   if (luminance(st.bg) <= 0.18) return undefined; // already dark
-  const colors = photoColors(photo);
+  const colors = photoColors(photo, recipe.style.mainColor);
   const bg = shade(colors[0], 0.1, 0.5);
   const fg = '#ffffff';
   const vivid = [...colors].sort((a, b) => hexToHsl(b).s - hexToHsl(a).s)[0];

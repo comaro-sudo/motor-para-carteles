@@ -79,8 +79,11 @@ export default async function () {
   const base = photos.length * layouts * 2;
   // Photos that can't show every member in a layout's photo area are skipped there (user 2026-11-24),
   // so the count is at most every photo × layout; each skip drops a flyer and its colour/B&W twin.
-  const skipped = base * 2 - (n - dark);
-  check('every photo in every layout (minus photos that would cut a member), with and without the band name, × colour/B&W, + dark twins (grain posters)', Math.abs(without - (n - without)) <= skipped && skipped >= 0 && skipped < base && dark > 0 && grainN <= photos.length * 2 * 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) − ${skipped} skipped + ${dark} dark twins (light house/editorial); ${grainN} grain posters`);
+  // Photos whose top two colours are tied add a second colour version of their colour flyers (2026-12-12).
+  const second = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.mainColor === 2 && !v.recipe.style.darkTwin).length);
+  const tiedPhotos = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.mainColor === 2).map((v) => window.__flyer.useProject.getState().assets[v.recipe.photoId]?.name)).size);
+  const skipped = base * 2 - (n - dark - second);
+  check('every photo in every layout (minus photos that would cut a member), with and without the band name, × colour/B&W, + dark twins (grain posters)', Math.abs(without - (n - without)) <= skipped && skipped >= 0 && skipped < base && dark > 0 && grainN <= photos.length * 2 * 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) − ${skipped} skipped + ${dark} dark twins (light house/editorial) + ${second} second-colour versions (${tiedPhotos} photos with two tied colours); ${grainN} grain posters`);
   const cut = await page.evaluate(() => {
     const { useProject, cutsFaces } = window.__flyer;
     return useProject.getState().variants.filter((v) => cutsFaces(v.doc)).map((v) => v.recipe.templateId + ':' + (useProject.getState().assets[v.recipe.photoId]?.name ?? '').slice(0, 20));

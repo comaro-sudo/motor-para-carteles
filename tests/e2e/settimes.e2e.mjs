@@ -1,5 +1,5 @@
 /**
- * Set times for fans (docs/set-times-plan.md), on the real BRAILLE show (skipped if absent):
+ * Set times for fans (docs/plans/set-times-plan.md), on the real BRAILLE show (skipped if absent):
  * paste the user's running order in Show details, check what was kept and left out, make the
  * set-times images from the gallery and from a flyer (◐ → "Set times in this look"), and write
  * them to reference/test-shows/braille/output/set-times-2026-12-12/ for review.

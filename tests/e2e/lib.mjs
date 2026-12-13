@@ -188,7 +188,7 @@ export async function renderAll(page) {
       for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       const r = v.recipe;
       const name = r
-        ? `${r.templateId}-${r.style.treatment}-${r.style.density}${r.style.hideBandName ? '-noband' : r.style.useLogo ? '-logo' : ''}${r.style.darkTwin ? '-dark' : ''}`
+        ? `${r.templateId}-${r.style.treatment}-${r.style.density}${r.style.hideBandName ? '-noband' : r.style.useLogo ? '-logo' : ''}${r.style.darkTwin ? '-dark' : ''}${r.style.mainColor === 2 ? '-c2' : ''}`
         : 'custom';
       return { name, photo: r?.photoId, data: btoa(s) };
     }, k);

@@ -177,6 +177,10 @@ export interface PhotoAnalysis {
   facesManual?: boolean;
   /** dHash (16 hex digits) for spotting near-duplicate photos. */
   hash?: string;
+  /** Which dHash bits noise can't flip (16 hex digits, 1 = reliable); missing on older imports = all reliable. */
+  hashMask?: string;
+  /** Pixel counts of the palette's hue buckets (same order as `palette`): tells when the top two are tied. */
+  paletteCounts?: number[];
   /** Subject mask (24 × 32, row-major, 0–1): how much each cell is the band (u2netp at import). */
   subject?: number[];
 }
@@ -272,6 +276,8 @@ export interface BatchOptions {
   /** Posters use film grain by default (user, 2026-12-03); uncheck for clean (no-grain) posters. */
   grain?: boolean;
   portrait916?: boolean;
+  /** Photos whose top two colours are tied: colour flyers in both main colours (on when missing; user 2026-12-12). */
+  secondColour?: boolean;
 }
 
 /** Language for printed flyer copy and date order. Missing or `auto` follows the system language. */
@@ -414,6 +420,8 @@ export interface Style {
   darkTwin?: boolean;
   /** Grit finish on the photo (grit-effects-plan.md): clean (none) or grain. Older files may name removed ones (halftone, dither): drawn clean. */
   finish?: Finish;
+  /** 2 = the second version of a photo whose top two colours are tied: those two colours exchanged (model/palette.ts). */
+  mainColor?: 2;
   /** Set-times image only: what is behind the list (band photo darkened, plain colour, or photo on the top half). */
   backdrop?: 'photo' | 'plain' | 'split' | 'dark' | 'paper' | 'black' | 'color';
 }

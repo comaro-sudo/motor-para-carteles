@@ -1,5 +1,5 @@
 /**
- * Set times for fans (docs/set-times-plan.md): who plays when, in playing order.
+ * Set times for fans (docs/plans/set-times-plan.md): who plays when, in playing order.
  *
  * - `setTimeRows(show)`: the acts that have a start time, sorted by the clock of the night
  *   (12:05 AM comes after 11:15 PM).
@@ -228,7 +228,7 @@ export function applyRunningOrder<T extends Pick<ShowInfo, 'headliner' | 'headli
   };
 }
 
-// --- Running order for the bands ("ITINERARIO"; docs/band-schedule-plan.md) --------------------
+// --- Running order for the bands ("ITINERARIO"; docs/plans/band-schedule-plan.md) --------------------
 
 export interface RunRow extends RunningOrderItem {
   /** Duration in minutes (through midnight), when both start and end are known. */

@@ -1,5 +1,5 @@
 /**
- * Running-order image for the bands ("ITINERARIO"; docs/band-schedule-plan.md).
+ * Running-order image for the bands ("ITINERARIO"; docs/plans/band-schedule-plan.md).
  *
  * Styled like the fans' plain set-times cards (02 solid black / 08 solid bold colour) instead of a
  * corporate table (user decision 2026-12-12):

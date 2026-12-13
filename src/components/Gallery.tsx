@@ -23,7 +23,9 @@ const treatmentLabel = (t: Treatment) => TREATMENTS.find((x) => x.id === t)?.lab
 const FINISH_LABEL: Record<Finish, string> = { clean: 'Clean', grain: 'Grain', folds: 'Folds', paper_folds: 'Paper + Folds' };
 const finishOf = (v: Variant): Finish => knownFinish(v.recipe?.style.finish);
 const lookLabel = (v: Variant) =>
-  (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom') + (finishOf(v) !== 'clean' ? ` ${FINISH_LABEL[finishOf(v)].toLowerCase()}` : '');
+  (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom') +
+  (v.recipe?.style.mainColor === 2 ? ' · colour 2' : '') +
+  (finishOf(v) !== 'clean' ? ` ${FINISH_LABEL[finishOf(v)].toLowerCase()}` : '');
 
 type BandName = 'logo' | 'text' | 'none';
 

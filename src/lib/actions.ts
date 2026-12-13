@@ -23,6 +23,7 @@ import { printPdf } from '../model/pdf';
 import { saveBrandKit } from './brandKits';
 import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
+import { rustAb } from './rustAb';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
 import { measureText } from './measure';
 
@@ -150,6 +151,15 @@ async function addGenerated(recipes: Recipe[], afterId?: string, opts: { skipCut
   batchTimings.push(timing);
   void refreshThumbs(fresh.map((v) => v.id)).then(() => (timing.thumbs = performance.now() - t1));
   return fresh;
+}
+
+/**
+ * Second colour versions in sampled batches ("Generate more", "More like this"): on unless the Versions
+ * switch is off, or a brand kit or a colour lock fixes the colours (user 2026-12-12).
+ */
+function secondColourOn(): boolean {
+  const { show, locks } = useProject.getState();
+  return batchOptions(show).secondColour !== false && !show.brandKit && !locks.colors;
 }
 
 /** Time spent per generated batch (ms): building the layouts vs rendering thumbnails (batch-plan.md part B). */
@@ -364,7 +374,7 @@ export const actions = {
       await ensureMirrors();
       const env = await buildEnv();
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
-      const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: newSeed(), existing });
+      const recipes = planRecipes({ show, assets, fontPairs: env.fontPairs, count: MORE_SIZE, seed: newSeed(), existing, secondColour: secondColourOn() });
       // A flyer that can't clear a face becomes another layout of the same photo (plan P4).
       // The show's brand kit, then the lock chips (look / fonts / colours the user pinned) on top.
       const locked = applyLocks(applyLocks(recipes, kitLocks(show.brandKit)), useProject.getState().locks);
@@ -384,8 +394,9 @@ export const actions = {
       const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
       const half = SIMILAR_SIZE / 2;
       const seed = newSeed();
-      const a = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed, existing, lock: { templateId: src.recipe.templateId, photoId: src.recipe.photoId } });
-      const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId } });
+      const second = secondColourOn();
+      const a = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed, existing, lock: { templateId: src.recipe.templateId, photoId: src.recipe.photoId }, secondColour: second });
+      const b = planRecipes({ show, assets, fontPairs: env.fontPairs, count: half, seed: seed + 1, existing: [...existing, ...a], lock: { templateId: src.recipe.templateId }, secondColour: second });
       // The layout is what "like this" keeps: a flyer that can't clear a face takes another photo (plan P4).
       const { locks } = useProject.getState();
       await addGenerated(applyLocks(applyLocks([...a, ...avoidCoveredFaces(b, { show, assets, fontPairs: env.fontPairs, existing: [...existing, ...a] }, env, 'template')], kitLocks(show.brandKit)), locks), id, { skipCutFaces: true });
@@ -737,8 +748,15 @@ export const actions = {
       const c = new OffscreenCanvas(bmp.width, bmp.height);
       c.getContext('2d')!.drawImage(bmp, 0, 0);
       const jpeg = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.95 })).arrayBuffer());
-      const pdf = printPdf({ jpeg, width: bmp.width, height: bmp.height, bleed: Math.round((ab.bleed * bmp.width) / ab.width), dpi: (300 * bmp.width) / ab.width, title: exportBase(doc) });
-      const saved = await backend.exportPng(new Blob([pdf], { type: 'application/pdf' }), `${exportBase(doc)}-${ab.presetId}.pdf`);
+      const bleed = Math.round((ab.bleed * bmp.width) / ab.width);
+      const dpi = (300 * bmp.width) / ab.width;
+      const title = exportBase(doc);
+      const fileName = `${title}-${ab.presetId}.pdf`;
+      const saved =
+        backend.inTauri && rustAb.nativeRgbPdf
+          ? await backend.exportRgbPdf(jpeg, fileName, bmp.width, bmp.height, bleed, dpi, title)
+          : await backend.exportPng(new Blob([printPdf({ jpeg, width: bmp.width, height: bmp.height, bleed, dpi, title })], { type: 'application/pdf' }), fileName);
+      bmp.close();
       const marks = ab.bleed > 0 ? ', crop marks' : '';
       if (saved) notify(`Exported ${saved} (RGB, 300 dpi${marks}). Ask the print shop to convert to CMYK.`);
     }),
