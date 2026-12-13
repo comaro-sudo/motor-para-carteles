@@ -1,14 +1,23 @@
+mod ai;
 mod files;
 mod fonts;
+mod imaging;
 mod print;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(ai::AiState::default())
         .manage(fonts::FontState::default())
         .manage(files::ProjectState::default())
+        .manage(imaging::ImportCache::default())
         .invoke_handler(tauri::generate_handler![
+            ai::ai_subject_backend,
+            ai::ai_subject_mask,
+            ai::ai_ultraface,
+            ai::ai_ppocr_det,
+            ai::ai_migan_inpaint,
             fonts::list_fonts,
             fonts::font_bytes,
             files::export_png,
@@ -30,6 +39,10 @@ pub fn run() {
             print::print_profile_name,
             print::choose_print_profile,
             print::export_cmyk_pdf,
+            print::export_rgb_pdf,
+            imaging::import_folder_photos,
+            imaging::take_imported_bytes,
+            imaging::make_mirror_native,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

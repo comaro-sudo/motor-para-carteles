@@ -7,8 +7,11 @@
  * Best effort: when the model can't run, photos simply have no mask.
  */
 import { getBlob } from './assets';
+import { aiSubjectBackend, aiSubjectMask, inTauri } from './backend';
+import { rustAb } from './rustAb';
+import { maskToBytes, maskToGrid, SIZE } from './subjectMath';
 
-export type SubjectBackend = 'webgpu' | 'wasm' | 'none';
+export type SubjectBackend = 'webgpu' | 'wasm' | 'ort-directml' | 'ort-cpu' | 'none';
 
 interface Slot {
   worker: Worker;
@@ -84,6 +87,29 @@ function pump() {
   });
 }
 
+async function runNativeSubject(bitmap: ImageBitmap): Promise<{ grid: number[]; mask: Uint8Array }> {
+  const t0 = performance.now();
+  const c = new OffscreenCanvas(SIZE, SIZE);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height, 0, 0, SIZE, SIZE);
+  bitmap.close();
+  const y = await aiSubjectMask(ctx.getImageData(0, 0, SIZE, SIZE).data);
+  subjectStats.ms.push(performance.now() - t0);
+  if (!subjectStats.ep || !subjectStats.ep.startsWith('ort-')) {
+    subjectStats.ep = (await aiSubjectBackend()) ?? 'ort-cpu';
+  }
+  return { grid: maskToGrid(y), mask: maskToBytes(y) };
+}
+
+/** Clears cached subject masks (for A/B benchmarking). */
+export function clearSubjectCache(): void {
+  cache.clear();
+  masks.clear();
+  subjectStats.ms.length = 0;
+  subjectStats.ep = null;
+}
+
 /** The subject mask of an asset's pixels (cached per asset id; starts it if needed). */
 export function subjectFor(assetId: string): Promise<number[] | undefined> {
   const known = cache.get(assetId);
@@ -91,20 +117,40 @@ export function subjectFor(assetId: string): Promise<number[] | undefined> {
   const blob = getBlob(assetId);
   if (!blob) return Promise.resolve(undefined);
   const p = createImageBitmap(blob)
-    .then(
-      (bitmap) =>
-        new Promise<number[] | undefined>((done) => {
-          queue.push({
-            id: nextId++,
-            bitmap,
-            done: (g, mask) => {
-              if (mask) masks.set(assetId, mask);
-              done(g);
-            },
+    .then(async (bitmap) => {
+      if (inTauri && rustAb.nativeAi) {
+        try {
+          const r = await runNativeSubject(bitmap);
+          masks.set(assetId, r.mask);
+          return r.grid;
+        } catch (e) {
+          console.warn('native u2netp failed, falling back to web worker', e);
+          const retry = await createImageBitmap(blob);
+          return new Promise<number[] | undefined>((done) => {
+            queue.push({
+              id: nextId++,
+              bitmap: retry,
+              done: (g, mask) => {
+                if (mask) masks.set(assetId, mask);
+                done(g);
+              },
+            });
+            pump();
           });
-          pump();
-        }),
-    )
+        }
+      }
+      return new Promise<number[] | undefined>((done) => {
+        queue.push({
+          id: nextId++,
+          bitmap,
+          done: (g, mask) => {
+            if (mask) masks.set(assetId, mask);
+            done(g);
+          },
+        });
+        pump();
+      });
+    })
     .catch(() => undefined);
   cache.set(assetId, p);
   return p;
@@ -122,7 +168,12 @@ export function prefetchSubjects(ids: string[]): void {
 }
 
 /** Which backend runs the masks (starts the pool if needed). */
-export const subjectBackend = async () => (await getPool()).ep;
+export const subjectBackend = async (): Promise<SubjectBackend> => {
+  if (inTauri && rustAb.nativeAi) {
+    return (await aiSubjectBackend()) ?? subjectStats.ep ?? 'ort-cpu';
+  }
+  return (await getPool()).ep;
+};
 
 /**
  * Checks (e2e): the same photo on a fresh CPU-only worker vs the pool (GPU when available).

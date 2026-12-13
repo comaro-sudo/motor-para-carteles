@@ -5,6 +5,7 @@
  */
 import type { InferenceSession } from 'onnxruntime-web';
 import type { Crop } from '../model/types';
+import { aiUltraface } from './backend';
 
 const W = 320;
 const H = 240;
@@ -93,10 +94,7 @@ function stretchLevels(px: Uint8ClampedArray) {
   }
 }
 
-async function detectPass(src: CanvasImageSource, w: number, h: number, pass: Pass): Promise<{ box: Crop; score: number }[]> {
-  const s = await getSession();
-  if (!s || !ortModule) return [];
-  // Letterbox into 320×240 so faces keep their shape.
+function prepareFacePass(src: CanvasImageSource, w: number, h: number, pass: Pass) {
   const scale = Math.min(W / w, H / h);
   const dw = w * scale;
   const dh = h * scale;
@@ -124,6 +122,48 @@ async function detectPass(src: CanvasImageSource, w: number, h: number, pass: Pa
   ctx.drawImage(img, 0, 0, iw, ih, ox, oy, dw, dh);
   const px = ctx.getImageData(0, 0, W, H).data;
   if (pass.stretch) stretchLevels(px);
+  return { px, ox, oy, dw, dh };
+}
+
+function finalizeFaces(found: { box: Crop; score: number }[]): Crop[] {
+  found.sort((a, b) => b.score - a.score);
+  const keep: Crop[] = [];
+  for (const f of found) if (keep.every((k) => iou(k, f.box) < NMS_IOU)) keep.push(f.box);
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return keep
+    .sort((a, b) => b.w * b.h - a.w * a.h)
+    .slice(0, 12)
+    .map((b) => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) }));
+}
+
+/** Desktop native `ort` face detection using the exact same letterbox/stretch passes and NMS. */
+export async function detectFacesNative(src: CanvasImageSource, w: number, h: number): Promise<Crop[]> {
+  const runPass = async (pass: Pass): Promise<{ box: Crop; score: number }[]> => {
+    const { px, ox, oy, dw, dh } = prepareFacePass(src, w, h, pass);
+    const dets = await aiUltraface(px, pass.minScore);
+    const out: { box: Crop; score: number }[] = [];
+    for (const [bx1, by1, bx2, by2, score] of dets) {
+      const x1 = (bx1 * W - ox) / dw;
+      const y1 = (by1 * H - oy) / dh;
+      const x2 = (bx2 * W - ox) / dw;
+      const y2 = (by2 * H - oy) / dh;
+      const box = { x: Math.max(0, x1), y: Math.max(0, y1), w: Math.min(1, x2) - Math.max(0, x1), h: Math.min(1, y2) - Math.max(0, y1) };
+      if (box.w > 0.005 && box.h > 0.005) out.push({ box, score });
+    }
+    return out;
+  };
+  let found = [
+    ...(await runPass({ stepped: false, stretch: false, minScore: MIN_SCORE })),
+    ...(await runPass({ stepped: true, stretch: false, minScore: MIN_SCORE })),
+  ];
+  if (!found.length) found = await runPass({ stepped: true, stretch: true, minScore: RETRY_SCORE });
+  return finalizeFaces(found);
+}
+
+async function detectPass(src: CanvasImageSource, w: number, h: number, pass: Pass): Promise<{ box: Crop; score: number }[]> {
+  const s = await getSession();
+  if (!s || !ortModule) return [];
+  const { px, ox, oy, dw, dh } = prepareFacePass(src, w, h, pass);
   const input = new Float32Array(3 * W * H);
   for (let i = 0; i < W * H; i++) {
     input[i] = (px[i * 4] - 127) / 128;

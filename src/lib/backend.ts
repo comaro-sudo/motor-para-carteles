@@ -132,6 +132,8 @@ export async function newProject(): Promise<void> {
 // --- Folder of images (relink missing photos) ---------------------------------------------
 
 export interface FolderImage {
+  /** Desktop: index in Rust's `ProjectState::relink_files` (never a path). */
+  index?: number;
   name: string;
   size: number;
   read: () => Promise<Blob>;
@@ -170,6 +172,7 @@ export async function rescanSourceFolder(): Promise<FolderImage[] | null> {
   if (!list) return null;
   return list.map((f) =>
     withDimensions({
+      index: f.index,
       name: f.name,
       size: f.size,
       read: async () => new Blob([await invoke<ArrayBuffer>('read_relink_file', { index: f.index })], { type: mimeOf(f.name) }),
@@ -183,6 +186,7 @@ export async function pickImageFolder(): Promise<FolderImage[] | null> {
     if (!list) return null;
     return list.map((f) =>
       withDimensions({
+        index: f.index,
         name: f.name,
         size: f.size,
         read: async () => new Blob([await invoke<ArrayBuffer>('read_relink_file', { index: f.index })], { type: mimeOf(f.name) }),
@@ -219,6 +223,7 @@ export async function pickSourceFolder(): Promise<SourceFolder | null> {
       folder: r.folder,
       images: r.images.map((f) =>
         withDimensions({
+          index: f.index,
           name: f.name,
           size: f.size,
           read: async () => new Blob([await invoke<ArrayBuffer>('read_relink_file', { index: f.index })], { type: mimeOf(f.name) }),
@@ -261,4 +266,104 @@ export async function choosePrintProfile(): Promise<string | null> {
 /** The flyer PNG → CMYK PDF/X-1a through the save dialog. Returns the file, profile and total ink, or null if cancelled. */
 export async function exportCmykPdf(png: Blob, suggestedName: string, bleedPx: number, dpi: number): Promise<{ file: string; profile: string; tac: number } | null> {
   return invoke('export_cmyk_pdf', await raw(png), { headers: { 'x-file-name': safeFileName(suggestedName), 'x-bleed': String(bleedPx), 'x-dpi': String(dpi) } });
+}
+
+/** The flyer JPEG → RGB PDF 1.4 through the save dialog (desktop; shares print.rs with CMYK PDF). */
+export async function exportRgbPdf(
+  jpeg: Uint8Array,
+  suggestedName: string,
+  width: number,
+  height: number,
+  bleedPx: number,
+  dpi: number,
+  title: string,
+): Promise<string | null> {
+  return invoke<string | null>('export_rgb_pdf', jpeg, {
+    headers: {
+      'x-file-name': safeFileName(suggestedName),
+      'x-width': String(width),
+      'x-height': String(height),
+      'x-bleed': String(bleedPx),
+      'x-dpi': String(dpi),
+      'x-title': title,
+    },
+  });
+}
+
+// --- Native photo import & mirrors (desktop only; src-tauri/src/imaging.rs) ---------------------
+
+import type { PhotoAnalysis } from '../model/types';
+
+export interface NativeImportedPhoto {
+  index: number;
+  token: number;
+  width: number;
+  height: number;
+  mime: string;
+  analysis: PhotoAnalysis;
+}
+
+export interface NativeMirrorResult {
+  token: number;
+  width: number;
+  height: number;
+  mime: string;
+  analysis: PhotoAnalysis;
+}
+
+/** Desktop: decodes, downscales and analyzes picked-folder images in parallel in Rust (`rayon`). */
+export async function importFolderPhotosNative(indices: number[]): Promise<NativeImportedPhoto[]> {
+  return invoke<NativeImportedPhoto[]>('import_folder_photos', { indices });
+}
+
+/** Desktop: pops binary image bytes cached by `importFolderPhotosNative` or `makeMirrorNative`. */
+export async function takeImportedBytes(token: number, mime: string): Promise<Blob> {
+  const buf = await invoke<ArrayBuffer>('take_imported_bytes', { token });
+  return new Blob([buf], { type: mime });
+}
+
+/** Desktop: builds a 3×-tall `_mirrors` companion and its analysis in Rust. */
+export async function makeMirrorNative(blob: Blob): Promise<NativeMirrorResult> {
+  return invoke<NativeMirrorResult>('make_mirror_native', await raw(blob), {
+    headers: { 'x-mime': blob.type || 'image/jpeg' },
+  });
+}
+
+// --- Native ONNX AI inference (desktop only; src-tauri/src/ai.rs) -------------------------------
+
+export async function aiSubjectBackend(): Promise<'ort-directml' | 'ort-cpu' | null> {
+  if (!inTauri) return null;
+  return invoke<'ort-directml' | 'ort-cpu' | null>('ai_subject_backend');
+}
+
+/** Runs `u2netp.onnx` natively on 320×320 RGBA bytes; returns 320×320 float32 output. */
+export async function aiSubjectMask(rgba: Uint8ClampedArray): Promise<Float32Array> {
+  const buf = await invoke<ArrayBuffer>('ai_subject_mask', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength));
+  return new Float32Array(buf);
+}
+
+/** Runs `ultraface-RFB-320.onnx` natively on 320×240 RGBA bytes; returns `[x1, y1, x2, y2, score]` detections. */
+export async function aiUltraface(rgba: Uint8ClampedArray, minScore: number): Promise<[number, number, number, number, number][]> {
+  return invoke('ai_ultraface', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), {
+    headers: { 'x-min-score': String(minScore) },
+  });
+}
+
+/** Runs `ppocr-det.onnx` natively on `w × h` RGBA bytes; returns float32 probability map. */
+export async function aiPpocrDet(rgba: Uint8ClampedArray, width: number, height: number): Promise<Float32Array> {
+  const buf = await invoke<ArrayBuffer>('ai_ppocr_det', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), {
+    headers: { 'x-width': String(width), 'x-height': String(height) },
+  });
+  return new Float32Array(buf);
+}
+
+/** Runs `migan-pipeline-v2.onnx` natively on RGBA + mask bytes; returns filled RGBA bytes. */
+export async function aiMiganInpaint(rgba: Uint8ClampedArray, mask: Uint8Array, width: number, height: number): Promise<Uint8ClampedArray> {
+  const body = new Uint8Array(rgba.byteLength + mask.byteLength);
+  body.set(rgba, 0);
+  body.set(mask, rgba.byteLength);
+  const buf = await invoke<ArrayBuffer>('ai_migan_inpaint', body, {
+    headers: { 'x-width': String(width), 'x-height': String(height) },
+  });
+  return new Uint8ClampedArray(buf);
 }

@@ -114,12 +114,18 @@ const SLUG: f64 = 27.0; // pt: room for crop marks
 const MARK: f64 = 18.0;
 const GAP: f64 = 3.0;
 
-/// PDF/X-1a:2003 with one page: the CMYK image, OutputIntent, boxes, and crop marks when there is a bleed.
-pub fn cmyk_pdf(i: &PdfInput) -> Vec<u8> {
-    let pt = 72.0 / i.dpi;
-    let marks = i.bleed > 0;
+struct PageLayout {
+    media_box: String,
+    bleed_box: String,
+    trim_box: String,
+    content: String,
+}
+
+fn page_layout(width: u32, height: u32, bleed: u32, dpi: f64, stroke_color: &str) -> PageLayout {
+    let pt = 72.0 / dpi;
+    let marks = bleed > 0;
     let slug = if marks { SLUG } else { 0.0 };
-    let (iw, ih, b) = (i.width as f64 * pt, i.height as f64 * pt, i.bleed as f64 * pt);
+    let (iw, ih, b) = (width as f64 * pt, height as f64 * pt, bleed as f64 * pt);
     let (pw, ph) = (iw + 2.0 * slug, ih + 2.0 * slug);
     let bx = |x0: f64, y0: f64, x1: f64, y1: f64| format!("[{} {} {} {}]", n(x0), n(y0), n(x1), n(y1));
     let (tx0, ty0, tx1, ty1) = (slug + b, slug + b, slug + iw - b, slug + ih - b);
@@ -135,8 +141,77 @@ pub fn cmyk_pdf(i: &PdfInput) -> Vec<u8> {
             l.push(format!("{} {} m {} {} l", n(x), n(lo - MARK), n(x), n(lo)));
             l.push(format!("{} {} m {} {} l", n(x), n(hy), n(x), n(hy + MARK)));
         }
-        content += &format!("q 0.25 w 0 0 0 1 K\n{}\nS Q\n", l.join("\n"));
+        content += &format!("q 0.25 w {stroke_color}\n{}\nS Q\n", l.join("\n"));
     }
+    PageLayout {
+        media_box: bx(0.0, 0.0, pw, ph),
+        bleed_box: bx(slug, slug, slug + iw, slug + ih),
+        trim_box: bx(tx0, ty0, tx1, ty1),
+        content,
+    }
+}
+
+pub struct RgbPdfInput<'a> {
+    pub jpeg: &'a [u8],
+    pub width: u32,
+    pub height: u32,
+    /// Bleed per side, px.
+    pub bleed: u32,
+    pub dpi: f64,
+    pub title: &'a str,
+}
+
+/// PDF 1.4 with one page: the RGB JPEG image, TrimBox/BleedBox, and RGB crop marks when there is a bleed.
+pub fn rgb_pdf(i: &RgbPdfInput) -> Vec<u8> {
+    let layout = page_layout(i.width, i.height, i.bleed, i.dpi, "0 0 0 RG");
+    let mut out: Vec<u8> = Vec::new();
+    let mut offsets = vec![0usize; 7];
+    out.extend_from_slice(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+    let mut obj = |out: &mut Vec<u8>, id: usize, head: String, stream: Option<&[u8]>| {
+        offsets[id] = out.len();
+        out.extend_from_slice(format!("{id} 0 obj\n{head}\n").as_bytes());
+        if let Some(s) = stream {
+            out.extend_from_slice(b"stream\n");
+            out.extend_from_slice(s);
+            out.extend_from_slice(b"\nendstream\n");
+        }
+        out.extend_from_slice(b"endobj\n");
+    };
+    obj(&mut out, 1, "<< /Type /Catalog /Pages 2 0 R >>".into(), None);
+    obj(&mut out, 2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(), None);
+    obj(
+        &mut out,
+        3,
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox {} /BleedBox {} /TrimBox {} /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
+            layout.media_box, layout.bleed_box, layout.trim_box
+        ),
+        None,
+    );
+    obj(
+        &mut out,
+        4,
+        format!(
+            "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>",
+            i.width, i.height, i.jpeg.len()
+        ),
+        Some(i.jpeg),
+    );
+    obj(&mut out, 5, format!("<< /Length {} >>", layout.content.len()), Some(layout.content.as_bytes()));
+    obj(&mut out, 6, format!("<< /Title {} /Creator (Flyer Engine) >>", pdf_str(i.title)), None);
+    let xref = out.len();
+    let mut x = String::from("xref\n0 7\n0000000000 65535 f \n");
+    for o in &offsets[1..] {
+        x += &format!("{o:010} 00000 n \n");
+    }
+    x += &format!("trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+    out.extend_from_slice(x.as_bytes());
+    out
+}
+
+/// PDF/X-1a:2003 with one page: the CMYK image, OutputIntent, boxes, and crop marks when there is a bleed.
+pub fn cmyk_pdf(i: &PdfInput) -> Vec<u8> {
+    let layout = page_layout(i.width, i.height, i.bleed, i.dpi, "0 0 0 1 K");
     let image = deflate(i.cmyk);
     let icc = deflate(i.icc);
     let mut out: Vec<u8> = Vec::new();
@@ -159,9 +234,7 @@ pub fn cmyk_pdf(i: &PdfInput) -> Vec<u8> {
         3,
         format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox {} /BleedBox {} /TrimBox {} /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
-            bx(0.0, 0.0, pw, ph),
-            bx(slug, slug, slug + iw, slug + ih),
-            bx(tx0, ty0, tx1, ty1)
+            layout.media_box, layout.bleed_box, layout.trim_box
         ),
         None,
     );
@@ -171,7 +244,7 @@ pub fn cmyk_pdf(i: &PdfInput) -> Vec<u8> {
         format!("<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceCMYK /BitsPerComponent 8 /Filter /FlateDecode /Length {} >>", i.width, i.height, image.len()),
         Some(&image),
     );
-    obj(&mut out, 5, format!("<< /Length {} >>", content.len()), Some(content.as_bytes()));
+    obj(&mut out, 5, format!("<< /Length {} >>", layout.content.len()), Some(layout.content.as_bytes()));
     obj(&mut out, 6, format!("<< /N 4 /Filter /FlateDecode /Length {} >>", icc.len()), Some(&icc));
     obj(
         &mut out,
@@ -291,6 +364,31 @@ pub async fn export_cmyk_pdf(app: AppHandle, request: tauri::ipc::Request<'_>) -
     Ok(Some(CmykExport { file: path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or(name), profile: profile.name, tac }))
 }
 
+/// JPEG (raw body) → RGB PDF 1.4 through the save dialog.
+/// Headers: x-file-name, x-width, x-height, x-bleed (px), x-dpi, x-title.
+#[tauri::command]
+pub async fn export_rgb_pdf(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
+    let jpeg = crate::files::raw_body(&request)?;
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let name = crate::files::header_name(&request)?;
+    let width: u32 = header("x-width").and_then(|v| v.parse().ok()).ok_or("missing x-width")?;
+    let height: u32 = header("x-height").and_then(|v| v.parse().ok()).ok_or("missing x-height")?;
+    let bleed: u32 = header("x-bleed").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let dpi: f64 = header("x-dpi").and_then(|v| v.parse().ok()).unwrap_or(300.0);
+    let title = header("x-title").unwrap_or_else(|| name.trim_end_matches(".pdf").to_string());
+    let pdf = rgb_pdf(&RgbPdfInput { jpeg, width, height, bleed, dpi, title: &title });
+    let path = if let Ok(dir) = std::env::var("FLYER_E2E_SAVE_DIR") {
+        PathBuf::from(dir).join(&name)
+    } else {
+        let Some(p) = app.dialog().file().add_filter("PDF for print (RGB)", &["pdf"]).set_file_name(&name).blocking_save_file() else {
+            return Ok(None);
+        };
+        p.into_path().map_err(|e| e.to_string())?
+    };
+    std::fs::write(&path, pdf).map_err(|e| e.to_string())?;
+    Ok(Some(path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or(name)))
+}
+
 fn decode_png(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
     let mut d = png::Decoder::new(std::io::Cursor::new(bytes));
     d.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16 | png::Transformations::ALPHA);
@@ -375,6 +473,26 @@ mod tests {
             assert!(s[off..].starts_with(&format!("{} 0 obj", k + 1)), "object {}", k + 1);
         }
         // A5 trim: 148 × 210 mm.
+        let trim = &s[s.find("/TrimBox [").unwrap() + 10..];
+        let v: Vec<f64> = trim[..trim.find(']').unwrap()].split(' ').map(|x| x.parse().unwrap()).collect();
+        assert_eq!((((v[2] - v[0]) / 72.0 * 25.4).round(), ((v[3] - v[1]) / 72.0 * 25.4).round()), (148.0, 210.0));
+    }
+
+    #[test]
+    fn rgb_pdf_structure() {
+        let fake_jpeg = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9];
+        let pdf = rgb_pdf(&RgbPdfInput { jpeg: &fake_jpeg, width: 1819, height: 2551, bleed: 35, dpi: 300.0, title: "BRAILLE (a5)" });
+        let s: String = pdf.iter().map(|&b| if b.is_ascii() { b as char } else { '?' }).collect();
+        assert!(s.starts_with("%PDF-1.4"));
+        for key in ["/ColorSpace /DeviceRGB", "/Filter /DCTDecode", "/TrimBox", "/BleedBox", "0 0 0 RG", "/Title (BRAILLE \\(a5\\))"] {
+            assert!(s.contains(key), "missing {key}");
+        }
+        let start: usize = s[s.rfind("startxref\n").unwrap() + 10..].lines().next().unwrap().parse().unwrap();
+        assert!(s[start..].starts_with("xref"));
+        for (k, line) in s[start..].lines().skip(3).take(6).enumerate() {
+            let off: usize = line[..10].parse().unwrap();
+            assert!(s[off..].starts_with(&format!("{} 0 obj", k + 1)), "object {}", k + 1);
+        }
         let trim = &s[s.find("/TrimBox [").unwrap() + 10..];
         let v: Vec<f64> = trim[..trim.find(']').unwrap()].split(' ').map(|x| x.parse().unwrap()).collect();
         assert_eq!((((v[2] - v[0]) / 72.0 * 25.4).round(), ((v[3] - v[1]) / 72.0 * 25.4).round()), (148.0, 210.0));

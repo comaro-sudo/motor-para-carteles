@@ -27,6 +27,16 @@ memmap2 = "0.9.12"
 lcms2 = "6"
 flate2 = "1"
 png = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+rayon = "1"
+# Shared pixel code: the browser's drawImage shrink (docs/plans/analysis-parity-plan.md), same as the WASM build.
+flyer-imaging = { path = "../crates/flyer-imaging" }
+
+[target.'cfg(windows)'.dependencies]
+ort = { version = "2.0.0-rc.15", features = ["directml"] }
+
+[target.'cfg(not(windows))'.dependencies]
+ort = { version = "2.0.0-rc.15" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

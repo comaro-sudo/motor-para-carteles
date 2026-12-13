@@ -7,7 +7,9 @@
  * few photos at once (`mapLimit`), one per worker. Falls back to the main thread if workers can't start.
  */
 import type { Crop } from '../model/types';
-import { detectFacesHere } from './faceDetect';
+import { inTauri } from './backend';
+import { detectFacesHere, detectFacesNative } from './faceDetect';
+import { rustAb } from './rustAb';
 
 interface Slot {
   worker: Worker;
@@ -56,6 +58,13 @@ function pump() {
  * Returns [] when nothing is found or the detector can't load (crops then fall back to the old rule).
  */
 export async function detectFaces(src: CanvasImageSource, w: number, h: number): Promise<Crop[]> {
+  if (inTauri && rustAb.nativeAi) {
+    try {
+      return await detectFacesNative(src, w, h);
+    } catch (e) {
+      console.warn('native ultraface failed, falling back to web worker', e);
+    }
+  }
   if (!pool()) return detectFacesHere(src, w, h);
   // A copy for the worker (the caller keeps using its own bitmap).
   const bitmap = await createImageBitmap(src as ImageBitmapSource);

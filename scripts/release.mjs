@@ -1,4 +1,4 @@
-// Builds the Windows installers into release/ (docs/installer-plan.md §9, §10):
+// Builds the Windows installers into release/ (docs/plans/installer-plan.md §9, §10):
 //   Flyer-Engine_<version>_x64-setup.exe    Intel/AMD 64-bit (also runs on ARM PCs under emulation)
 //   Flyer-Engine_<version>_arm64-setup.exe  Windows on ARM, native
 // Each downloads WebView2 while installing, only if Windows lacks it. After installing, the app works
@@ -40,7 +40,13 @@ const made = [];
 for (const b of builds) {
   console.log(`\n== ${b.arch} (${b.target}, WebView2: ${mode.type})`);
   const override = path.join(outDir, `.tauri-${b.arch}.json`);
-  fs.writeFileSync(override, JSON.stringify({ bundle: { windows: { webviewInstallMode: mode } } }));
+  // Native AI (src-tauri/src/ai.rs) runs u2netp on the GPU through DirectML. `ort` copies this target's
+  // DirectML.dll next to the exe when it compiles; the installer must ship it beside flyer-engine.exe
+  // (without it, ai.rs falls back to the CPU). Compile first so the DLL exists before bundling.
+  execSync(`cargo build --release --target ${b.target} --manifest-path src-tauri/Cargo.toml`, { cwd: root, stdio: 'inherit' });
+  const dml = `target/${b.target}/release/DirectML.dll`;
+  if (!fs.existsSync(path.join(root, 'src-tauri', dml))) throw new Error(`${dml} missing after cargo build (ort's DirectML download)`);
+  fs.writeFileSync(override, JSON.stringify({ bundle: { windows: { webviewInstallMode: mode }, resources: { [dml]: 'DirectML.dll' } } }));
   try {
     execSync(`npx tauri build --target ${b.target} --bundles nsis --config "${override}"`, { cwd: root, stdio: 'inherit' });
   } finally {
