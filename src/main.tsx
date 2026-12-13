@@ -20,7 +20,7 @@ import { useProject } from "./store/projectStore";
 import { initImagingWasm, isImagingWasmReady, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill } from "./lib/imagingWasm";
 import { rustAb, setRustAb } from "./lib/rustAb";
 import { clearAssets, getBlob, importFolderImages, makeMirrorAsset } from "./lib/assets";
-import { exportRgbPdf, pickSourceFolder, renderThumbsBatchNative, thumbCacheAsset } from "./lib/backend";
+import { exportBatchPngsNative, exportCacheAsset, exportClearCache, exportRgbPdf, pickSourceFolder, renderThumbsBatchNative, thumbCacheAsset, writeExport } from "./lib/backend";
 import { cutoutAlpha } from "./model/effects/cutout";
 import { folds, grain, paper } from "./model/effects/grit";
 import { patchFill } from "./model/imaging/repair";
@@ -45,6 +45,7 @@ void initImagingWasm();
     wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill },
     pickSourceFolder, importFolderImages, makeMirrorAsset, mirroredFaces, clearAssets, exportRgbPdf,
     subjectFor, clearSubjectCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
+    exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport,
   },
   coversFace: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText).length > 0,
   faceOverlaps: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText),

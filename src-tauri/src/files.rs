@@ -39,6 +39,14 @@ impl ProjectState {
         self.relink_files.lock().unwrap().get(index).cloned()
     }
 
+    pub(crate) fn export_dir_path(&self) -> Option<PathBuf> {
+        self.export_dir
+            .lock()
+            .unwrap()
+            .clone()
+            .or_else(|| std::env::var("FLYER_E2E_SAVE_DIR").ok().map(PathBuf::from))
+    }
+
     #[cfg(target_os = "macos")]
     pub(crate) fn queue_open(&self, path: PathBuf) -> bool {
         if startup_file(std::iter::once(path)).map(|p| *self.queued_open.lock().unwrap() = Some(p)).is_some() {

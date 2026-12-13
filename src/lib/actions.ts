@@ -874,9 +874,41 @@ export const actions = {
       }
       const dir = await backend.pickExportDir();
       if (!dir) return;
-      for (const [i, v] of list.entries()) {
-        busy(`Exporting ${i + 1}/${list.length}…`);
-        await backend.writeExport(await renderPng(v.doc), `${exportBase(v.doc)}-${String(i + 1).padStart(2, '0')}-${layoutSlug(v)}${v.doc.artboard.presetId === 'portrait-9x16' ? '-9x16' : ''}.png`);
+      const items = list.map((v, i) => ({
+        v,
+        fileName: `${exportBase(v.doc)}-${String(i + 1).padStart(2, '0')}-${layoutSlug(v)}${v.doc.artboard.presetId === 'portrait-9x16' ? '-9x16' : ''}.png`,
+      }));
+      let remaining = items;
+      if (backend.inTauri && rustAb.nativeExport && list.length > 0) {
+        try {
+          busy(`Exporting ${list.length} flyers in parallel…`);
+          const assetIds = new Set<string>();
+          for (const { v } of items) {
+            for (const el of v.doc.elements) {
+              if (el.type === 'image' && el.visible) {
+                assetIds.add(el.assetId);
+                if (el.cutout?.maskId) assetIds.add(el.cutout.maskId);
+              }
+            }
+          }
+          await Promise.all(
+            [...assetIds].map(async (id) => {
+              const b = getBlob(id);
+              if (b && b.type !== 'image/svg+xml') await backend.exportCacheAsset(id, b);
+            }),
+          );
+          const fallbackIdx = await backend.exportBatchPngsNative(items.map((it) => ({ fileName: it.fileName, doc: it.v.doc })));
+          remaining = fallbackIdx.map((idx) => items[idx]);
+        } catch (e) {
+          console.warn('native batch PNG export failed, falling back to Konva', e);
+          remaining = items;
+        } finally {
+          await backend.exportClearCache().catch(() => {});
+        }
+      }
+      for (const [i, { v, fileName }] of remaining.entries()) {
+        busy(`Exporting ${i + 1}/${remaining.length}…`);
+        await backend.writeExport(await renderPng(v.doc), fileName);
       }
       const soft = list.filter((v) => (photoResolution(v.doc)?.scale ?? 1) < LOW_RES).length;
       notify(`Exported ${list.length} flyer${list.length > 1 ? 's' : ''} to ${dir}${soft ? ` · ⚠ ${soft} with a low-res photo (soft when printed)` : ''}`);

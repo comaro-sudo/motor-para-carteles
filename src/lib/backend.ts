@@ -392,3 +392,24 @@ export async function renderThumbsBatchNative(docs: FlyerDoc[], width = 320): Pr
     width,
   });
 }
+
+// --- Native parallel full-res batch PNG export (desktop only; src-tauri/src/thumbs.rs) ----------
+
+export async function exportCacheAsset(id: string, blob: Blob): Promise<boolean> {
+  if (!inTauri) return false;
+  return invoke<boolean>('export_cache_asset', await raw(blob), { headers: { 'x-asset-id': id } });
+}
+
+export async function exportClearCache(): Promise<void> {
+  if (!inTauri) return;
+  await invoke('export_clear_cache');
+}
+
+export async function exportBatchPngsNative(items: { fileName: string; doc: FlyerDoc }[]): Promise<number[]> {
+  return invoke<number[]>('export_batch_pngs', {
+    items: items.map((it) => ({
+      fileName: safeFileName(it.fileName),
+      doc: { artboard: it.doc.artboard, elements: it.doc.elements },
+    })),
+  });
+}

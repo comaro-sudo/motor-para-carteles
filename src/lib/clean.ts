@@ -14,6 +14,7 @@ import { getBlob, importImageFile } from './assets';
 import { detectScreenshotUi, detectTags } from '../model/imaging/repair';
 import { findText, inpaint } from './ai';
 import { canvasToBlob, get2d, makeCanvas, type AnyCanvas } from './canvas2d';
+import { runWasmKeyFlatBackground } from './imagingWasm';
 
 /** Detection runs on a copy at most this wide/tall (fast; enough for strips and the hover overlay). */
 const PROBE = 900;
@@ -110,7 +111,7 @@ export async function cleanLogo(original: Asset): Promise<Asset | null> {
   const { canvas, ctx, image } = await pixelsOf(blob);
   const bg = borderColour(image);
   if (bg.spread > 0.05) return null; // textured or photo background: not a safe automatic fix (M3)
-  const box = keyFlatBackground(image, bg.rgb);
+  const box = runWasmKeyFlatBackground(image, bg.rgb) ?? keyFlatBackground(image, bg.rgb);
   ctx.putImageData(image, 0, 0);
   const W = canvas.width;
   const H = canvas.height;

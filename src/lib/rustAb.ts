@@ -17,6 +17,10 @@ export interface RustAbFlags {
   nativeAi: boolean;
   /** Stage C: Parallel Rust gallery thumbnail renderer (`tiny-skia` + `cosmic-text` + `rayon`) in `thumbs.rs`. */
   nativeThumbs: boolean;
+  /** Stage D Track 1: WebAssembly clean-up kernels (`keyFlatBackground`, `undarken`, `keyGradient`). */
+  wasmClean: boolean;
+  /** Stage D Track 2: Parallel Rust full-resolution batch PNG export in `thumbs.rs`. */
+  nativeExport: boolean;
 }
 
 export const rustAb: RustAbFlags = {
@@ -27,6 +31,8 @@ export const rustAb: RustAbFlags = {
   nativeRgbPdf: true,
   nativeAi: true,
   nativeThumbs: true,
+  wasmClean: true,
+  nativeExport: true,
 };
 
 export function setRustAb(patch: Partial<RustAbFlags>): RustAbFlags {

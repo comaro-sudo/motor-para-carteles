@@ -535,6 +535,230 @@ pub unsafe extern "C" fn wasm_patch_fill(ptr: *mut u8, w: usize, h: usize, boxes
     code
 }
 
+// --- Clean-up & keying kernels (src/model/imaging/clean.ts & repair.ts) ----------------------------
+
+/// sRGB (0–255) → CIE Lab (D65), matching `toLab` in `src/model/imaging/clean.ts`.
+#[inline]
+fn to_lab(r: u8, g: u8, b: u8, lin_lut: &[f64; 256]) -> (f64, f64, f64) {
+    let rr = lin_lut[r as usize];
+    let gg = lin_lut[g as usize];
+    let bb = lin_lut[b as usize];
+    let f = |t: f64| if t > 216.0 / 24389.0 { t.cbrt() } else { (24389.0 / 27.0 * t + 16.0) / 116.0 };
+    let x = f((0.4124 * rr + 0.3576 * gg + 0.1805 * bb) / 0.95047);
+    let y = f(0.2126 * rr + 0.7152 * gg + 0.0722 * bb);
+    let z = f((0.0193 * rr + 0.1192 * gg + 0.9505 * bb) / 1.08883);
+    (116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z))
+}
+
+fn srgb_lin_lut() -> [f64; 256] {
+    let mut lut = [0.0f64; 256];
+    for i in 0..256 {
+        let v = i as f64 / 255.0;
+        lut[i] = if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+    }
+    lut
+}
+
+/// Undoes Instagram's 70% hover darkening in place (`undarken` in `clean.ts`).
+pub fn undarken(px: &mut Pixels, keep: Option<Crop>) {
+    let w = px.width;
+    let h = px.height;
+    const HOVER_DIM: f64 = 0.7;
+    let (kx0, ky0, kx1, ky1) = match keep {
+        Some(k) => (k.x * w as f64, k.y * h as f64, (k.x + k.w) * w as f64, (k.y + k.h) * h as f64),
+        None => (0.0, 0.0, -1.0, -1.0),
+    };
+    let has_keep = keep.is_some();
+    for y in 0..h {
+        let yf = y as f64;
+        for x in 0..w {
+            let xf = x as f64;
+            if has_keep && xf >= kx0 && xf < kx1 && yf >= ky0 && yf < ky1 {
+                continue;
+            }
+            let i = (y * w + x) * 4;
+            for c in 0..3 {
+                px.data[i + c] = js_round(px.data[i + c] as f64 / HOVER_DIM).min(255.0) as u8;
+            }
+        }
+    }
+}
+
+/// Colour key against a flat background in place (`keyFlatBackground` in `clean.ts`).
+/// Returns the trimmed content box (fractions) plus 2% padding.
+pub fn key_flat_background(px: &mut Pixels, bg: [u8; 3], inner: f64) -> Crop {
+    let w = px.width;
+    let h = px.height;
+    let lin = srgb_lin_lut();
+    let bgl = to_lab(bg[0], bg[1], bg[2], &lin);
+    let mut dist = vec![0.0f32; w * h];
+    for k in 0..(w * h) {
+        let i = k * 4;
+        let l = to_lab(px.data[i], px.data[i + 1], px.data[i + 2], &lin);
+        let dl = l.0 - bgl.0;
+        let da = l.1 - bgl.1;
+        let db = l.2 - bgl.2;
+        dist[k] = (dl * dl + da * da + db * db).sqrt() as f32;
+    }
+    let inner32 = inner as f32;
+    let is_bg = |x: isize, y: isize| -> bool {
+        x < 0 || y < 0 || x >= w as isize || y >= h as isize || dist[y as usize * w + x as usize] < inner32
+    };
+    let mut x0 = w;
+    let mut y0 = h;
+    let mut x1: isize = -1;
+    let mut y1: isize = -1;
+    let bg_f = [bg[0] as f64, bg[1] as f64, bg[2] as f64];
+    for y in 0..h {
+        for x in 0..w {
+            let k = y * w + x;
+            let i = k * 4;
+            let dk = dist[k] as f64;
+            if dk < inner {
+                px.data[i + 3] = 0;
+                continue;
+            }
+            let mut alpha = 1.0f64;
+            let xi = x as isize;
+            let yi = y as isize;
+            if is_bg(xi - 1, yi) || is_bg(xi + 1, yi) || is_bg(xi, yi - 1) || is_bg(xi, yi + 1) {
+                let mut fg = dist[k];
+                let y_lo = y.saturating_sub(2);
+                let y_hi = (y + 2).min(h - 1);
+                let x_lo = x.saturating_sub(2);
+                let x_hi = (x + 2).min(w - 1);
+                for yy in y_lo..=y_hi {
+                    let row = yy * w;
+                    for xx in x_lo..=x_hi {
+                        let d = dist[row + xx];
+                        if d > fg {
+                            fg = d;
+                        }
+                    }
+                }
+                alpha = ((dk - inner * 0.5) / (fg as f64 - inner * 0.5)).clamp(0.0, 1.0);
+            }
+            alpha *= px.data[i + 3] as f64 / 255.0;
+            if alpha <= 0.004 {
+                px.data[i + 3] = 0;
+                continue;
+            }
+            if alpha < 0.999 {
+                for c in 0..3 {
+                    let v = js_round((px.data[i + c] as f64 - (1.0 - alpha) * bg_f[c]) / alpha);
+                    px.data[i + c] = v.clamp(0.0, 255.0) as u8;
+                }
+            }
+            px.data[i + 3] = js_round(alpha * 255.0) as u8;
+            if alpha > 0.1 {
+                if x < x0 { x0 = x; }
+                if y < y0 { y0 = y; }
+                if xi > x1 { x1 = xi; }
+                if yi > y1 { y1 = yi; }
+            }
+        }
+    }
+    if x1 < 0 {
+        return Crop { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
+    }
+    let pad = 0.02 * ((x1 - x0 as isize).max(y1 - y0 as isize) as f64);
+    let bx0 = (x0 as f64 - pad).max(0.0);
+    let by0 = (y0 as f64 - pad).max(0.0);
+    let bx1 = ((x1 + 1) as f64 + pad).min(w as f64);
+    let by1 = ((y1 + 1) as f64 + pad).min(h as f64);
+    Crop {
+        x: bx0 / w as f64,
+        y: by0 / h as f64,
+        w: (bx1 - bx0) / w as f64,
+        h: (by1 - by0) / h as f64,
+    }
+}
+
+/// Smooth bilinear background key estimated from corner patches (`keyGradient` in `repair.ts`).
+pub fn key_gradient(px: &mut Pixels, softness: f64) {
+    let w = px.width;
+    let h = px.height;
+    let side = (js_round(w.min(h) as f64 * 0.03) as usize).max(2);
+    let corner = |right: bool, bottom: bool| -> [f64; 3] {
+        let mut sum = [0.0f64; 3];
+        let mut n = 0usize;
+        for y in 0..side {
+            for x in 0..side {
+                let yy = if bottom { h - 1 - y } else { y };
+                let xx = if right { w - 1 - x } else { x };
+                let i = (yy * w + xx) * 4;
+                for c in 0..3 {
+                    sum[c] += px.data[i + c] as f64;
+                }
+                n += 1;
+            }
+        }
+        [sum[0] / n as f64, sum[1] / n as f64, sum[2] / n as f64]
+    };
+    let corners = [corner(false, false), corner(true, false), corner(false, true), corner(true, true)];
+    let denom_x = w.saturating_sub(1).max(1) as f64;
+    let denom_y = h.saturating_sub(1).max(1) as f64;
+    for y in 0..h {
+        let v = y as f64 / denom_y;
+        let iv = 1.0 - v;
+        for x in 0..w {
+            let u = x as f64 / denom_x;
+            let iu = 1.0 - u;
+            let i = (y * w + x) * 4;
+            let mut bg = [0.0f64; 3];
+            let mut d2 = 0.0f64;
+            for c in 0..3 {
+                let b = iv * (iu * corners[0][c] + u * corners[1][c]) + v * (iu * corners[2][c] + u * corners[3][c]);
+                bg[c] = b;
+                let diff = px.data[i + c] as f64 - b;
+                d2 += diff * diff;
+            }
+            let a = ((d2.sqrt() - 8.0) / softness).clamp(0.0, 1.0);
+            for c in 0..3 {
+                px.data[i + c] = if a > 0.01 {
+                    to_u8_clamped((px.data[i + c] as f64 - (1.0 - a) * bg[c]) / a)
+                } else {
+                    0
+                };
+            }
+            px.data[i + 3] = js_round(px.data[i + 3] as f64 * a) as u8;
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wasm_undarken(ptr: *mut u8, w: usize, h: usize, has_keep: u32, kx: f64, ky: f64, kw: f64, kh: f64) {
+    let len = w * h * 4;
+    let data = Vec::from_raw_parts(ptr, len, len);
+    let mut px = Pixels { data, width: w, height: h };
+    let keep = (has_keep != 0).then_some(Crop { x: kx, y: ky, w: kw, h: kh });
+    undarken(&mut px, keep);
+    std::mem::forget(px.data);
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wasm_key_flat_background(ptr: *mut u8, w: usize, h: usize, r: u32, g: u32, b: u32, inner: f64, out_box: *mut f64) {
+    let len = w * h * 4;
+    let data = Vec::from_raw_parts(ptr, len, len);
+    let mut px = Pixels { data, width: w, height: h };
+    let crop = key_flat_background(&mut px, [r as u8, g as u8, b as u8], inner);
+    let out = std::slice::from_raw_parts_mut(out_box, 4);
+    out[0] = crop.x;
+    out[1] = crop.y;
+    out[2] = crop.w;
+    out[3] = crop.h;
+    std::mem::forget(px.data);
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn wasm_key_gradient(ptr: *mut u8, w: usize, h: usize, softness: f64) {
+    let len = w * h * 4;
+    let data = Vec::from_raw_parts(ptr, len, len);
+    let mut px = Pixels { data, width: w, height: h };
+    key_gradient(&mut px, softness);
+    std::mem::forget(px.data);
+}
+
 // --- Test inputs shared with src/model/__tests__/imaging.perf.test.ts ------------------------------
 
 /// The deterministic photo-like test image (`photo()` in imaging.perf.test.ts), bit for bit.

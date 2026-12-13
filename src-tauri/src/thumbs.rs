@@ -40,6 +40,8 @@ pub struct CachedImage {
 #[derive(Default)]
 pub struct ThumbState {
     assets: RwLock<HashMap<String, CachedImage>>,
+    /// Full-resolution decoded assets used transiently during parallel batch PNG export.
+    full_assets: RwLock<HashMap<String, CachedImage>>,
     /// Loaded font binaries keyed by lowercase family name (or shipped file key).
     fonts: Mutex<HashMap<String, Vec<Arc<Vec<u8>>>>>,
     shipped_loaded: Mutex<bool>,
@@ -48,6 +50,7 @@ pub struct ThumbState {
 impl ThumbState {
     pub fn clear(&self) {
         self.assets.write().unwrap().clear();
+        self.full_assets.write().unwrap().clear();
     }
 
     pub fn has_asset(&self, id: &str) -> bool {
@@ -256,6 +259,19 @@ fn decode_image_for_cache(bytes: &[u8]) -> Result<CachedImage, String> {
         img.to_rgba8()
     };
     Ok(CachedImage { rgba: Arc::new(rgba) })
+}
+
+fn decode_image_full_res(bytes: &[u8]) -> Result<CachedImage, String> {
+    let reader = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?;
+    let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
+    let orient = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut img = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    if orient != image::metadata::Orientation::NoTransforms {
+        img.apply_orientation(orient);
+    }
+    Ok(CachedImage { rgba: Arc::new(img.to_rgba8()) })
 }
 
 fn apply_hsl_shift(data: &mut [u8], sat_delta: f64, lum_delta: f64) {
@@ -704,25 +720,40 @@ fn render_text_element(
     canvas.draw_pixmap(0, 0, pm.as_ref(), &paint, tf, None);
 }
 
-fn can_render_natively(doc: &ThumbDoc) -> bool {
+fn can_render_natively(doc: &ThumbDoc, require_assets: Option<&HashMap<String, CachedImage>>) -> bool {
     for el in &doc.elements {
         match el {
             ThumbElement::Text(t) if t.visible && t.arc.unwrap_or(0.0).abs() > 1e-4 => return false,
-            ThumbElement::Image(im) if im.visible && im.tape.is_some() => return false,
+            ThumbElement::Image(im) if im.visible => {
+                if im.tape.is_some() {
+                    return false;
+                }
+                if let Some(assets) = require_assets {
+                    if !assets.contains_key(&im.asset_id) {
+                        return false;
+                    }
+                    if let Some(cut) = &im.cutout {
+                        if !assets.contains_key(&cut.mask_id) {
+                            return false;
+                        }
+                    }
+                }
+            }
             _ => {}
         }
     }
     true
 }
 
-pub fn render_thumb_jpeg(
+fn render_doc_pixmap(
     doc: &ThumbDoc,
     width: u32,
     assets: &HashMap<String, CachedImage>,
     font_system: &mut FontSystem,
     swash: &mut SwashCache,
-) -> Option<Vec<u8>> {
-    if !can_render_natively(doc) {
+    require_all_assets: bool,
+) -> Option<Pixmap> {
+    if !can_render_natively(doc, require_all_assets.then_some(assets)) {
         return None;
     }
     let ab = &doc.artboard;
@@ -738,8 +769,19 @@ pub fn render_thumb_jpeg(
             ThumbElement::Text(tx) => render_text_element(&mut canvas, tx, ab, scale, font_system, swash),
         }
     }
+    Some(canvas)
+}
 
-    let mut rgb = Vec::with_capacity((width * height * 3) as usize);
+pub fn render_thumb_jpeg(
+    doc: &ThumbDoc,
+    width: u32,
+    assets: &HashMap<String, CachedImage>,
+    font_system: &mut FontSystem,
+    swash: &mut SwashCache,
+) -> Option<Vec<u8>> {
+    let canvas = render_doc_pixmap(doc, width, assets, font_system, swash, false)?;
+    let (w, h) = (canvas.width(), canvas.height());
+    let mut rgb = Vec::with_capacity((w * h * 3) as usize);
     for p in canvas.data().chunks_exact(4) {
         rgb.push(p[0]);
         rgb.push(p[1]);
@@ -747,8 +789,35 @@ pub fn render_thumb_jpeg(
     }
     let mut jpeg = Vec::new();
     let mut enc = JpegEncoder::new_with_quality(&mut jpeg, 85);
-    enc.encode(&rgb, width, height, image::ExtendedColorType::Rgb8).ok()?;
+    enc.encode(&rgb, w, h, image::ExtendedColorType::Rgb8).ok()?;
     Some(jpeg)
+}
+
+pub fn render_full_png(
+    doc: &ThumbDoc,
+    assets: &HashMap<String, CachedImage>,
+    font_system: &mut FontSystem,
+    swash: &mut SwashCache,
+) -> Option<Vec<u8>> {
+    let width = doc.artboard.width.round().max(1.0) as u32;
+    let canvas = render_doc_pixmap(doc, width, assets, font_system, swash, true)?;
+    let (w, h) = (canvas.width(), canvas.height());
+    let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+    for p in canvas.data().chunks_exact(4) {
+        rgb.push(p[0]);
+        rgb.push(p[1]);
+        rgb.push(p[2]);
+    }
+    let mut out = Vec::with_capacity((w * h) as usize);
+    {
+        let mut enc = png::Encoder::new(&mut out, w, h);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.set_compression(png::Compression::Fast);
+        let mut writer = enc.write_header().ok()?;
+        writer.write_image_data(&rgb).ok()?;
+    }
+    Some(out)
 }
 
 // --- Font loading (shipped + system fonts from FontState) -----------------------------------
@@ -760,9 +829,21 @@ fn load_shipped_fonts(app: &AppHandle, state: &ThumbState) {
     }
     let shipped = [
         ("bebas neue", "BebasNeue-Regular.ttf"),
+        ("anton", "Anton-Regular.ttf"),
+        ("oswald", "Oswald-Bold.ttf"),
+        ("barlow condensed", "BarlowCondensed-Regular.ttf"),
+        ("barlow condensed", "BarlowCondensed-Bold.ttf"),
         ("archivo black", "ArchivoBlack-Regular.ttf"),
+        ("space grotesk", "SpaceGrotesk-Regular.ttf"),
+        ("space grotesk", "SpaceGrotesk-Bold.ttf"),
+        ("playfair display", "PlayfairDisplay-Regular.ttf"),
+        ("playfair display", "PlayfairDisplay-Bold.ttf"),
         ("zilla slab", "ZillaSlab-Regular.ttf"),
         ("zilla slab", "ZillaSlab-Bold.ttf"),
+        ("jetbrains mono", "JetBrainsMono-Regular.ttf"),
+        ("jetbrains mono", "JetBrainsMono-Bold.ttf"),
+        ("inter", "Inter-Regular.ttf"),
+        ("inter", "Inter-Bold.ttf"),
     ];
     let mut map = state.fonts.lock().unwrap();
     for (family, file) in shipped {
@@ -907,6 +988,118 @@ pub async fn render_thumbs_batch(
     .map_err(|e| e.to_string())
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportItem {
+    pub file_name: String,
+    pub doc: ThumbDoc,
+}
+
+/// Decodes and caches one asset at full resolution for batch PNG export (header `x-asset-id`).
+/// Returns `false` if the asset format isn't supported natively (e.g. SVG) so flyers using it fall back to Konva.
+#[tauri::command]
+pub async fn export_cache_asset(
+    state: tauri::State<'_, ThumbState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<bool, String> {
+    let id = request
+        .headers()
+        .get("x-asset-id")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("missing x-asset-id")?
+        .to_string();
+    if state.full_assets.read().unwrap().contains_key(&id) {
+        return Ok(true);
+    }
+    let raw = crate::files::raw_body(&request)?.to_vec();
+    let res = tauri::async_runtime::spawn_blocking(move || decode_image_full_res(&raw))
+        .await
+        .map_err(|e| e.to_string())?;
+    match res {
+        Ok(cached) => {
+            state.full_assets.write().unwrap().insert(id, cached);
+            Ok(true)
+        }
+        Err(_) => Ok(false),
+    }
+}
+
+/// Clears full-resolution cached assets after a batch export to free RAM.
+#[tauri::command]
+pub fn export_clear_cache(state: tauri::State<'_, ThumbState>) {
+    state.full_assets.write().unwrap().clear();
+}
+
+/// Renders a batch of full-resolution PNGs in parallel via `rayon` and writes them directly into the
+/// chosen export folder (`ProjectState::export_dir_path`). Returns the indices of items that need Konva fallback.
+#[tauri::command]
+pub async fn export_batch_pngs(
+    app: AppHandle,
+    state: tauri::State<'_, ThumbState>,
+    font_state: tauri::State<'_, FontState>,
+    project_state: tauri::State<'_, crate::files::ProjectState>,
+    items: Vec<ExportItem>,
+) -> Result<Vec<usize>, String> {
+    let dir = project_state.export_dir_path().ok_or("no export folder chosen")?;
+    for item in &items {
+        if !crate::files::safe_name(&item.file_name) {
+            return Err(format!("invalid file name: {}", item.file_name));
+        }
+    }
+    load_shipped_fonts(&app, &state);
+    let mut needed = HashSet::new();
+    for item in &items {
+        for el in &item.doc.elements {
+            if let ThumbElement::Text(t) = el {
+                needed.insert(t.font_family.to_lowercase());
+            }
+        }
+    }
+    ensure_system_fonts(&needed, &state, &font_state);
+    let font_blobs: Vec<Arc<Vec<u8>>> = {
+        let map = state.fonts.lock().unwrap();
+        let mut out = Vec::new();
+        for f in &needed {
+            if let Some(list) = map.get(f) {
+                out.extend(list.iter().cloned());
+            }
+        }
+        if out.is_empty() {
+            if let Some(list) = map.get("bebas neue") {
+                out.extend(list.iter().cloned());
+            }
+        }
+        out
+    };
+    let assets_snapshot: HashMap<String, CachedImage> = state.full_assets.read().unwrap().clone();
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<usize>, String> {
+        let results: Vec<Result<Option<usize>, String>> = items
+            .par_iter()
+            .enumerate()
+            .map_init(
+                || (make_font_system_from(&font_blobs), SwashCache::new()),
+                |(fsys, sw), (idx, item)| {
+                    let Some(png) = render_full_png(&item.doc, &assets_snapshot, fsys, sw) else {
+                        return Ok(Some(idx));
+                    };
+                    std::fs::write(dir.join(&item.file_name), &png).map_err(|e| e.to_string())?;
+                    Ok(None)
+                },
+            )
+            .collect();
+        let mut fallback = Vec::new();
+        for r in results {
+            if let Some(idx) = r? {
+                fallback.push(idx);
+            }
+        }
+        Ok(fallback)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -958,5 +1151,10 @@ mod tests {
         assert_eq!(&jpeg[jpeg.len() - 2..], &[0xff, 0xd9], "JPEG EOI");
         let decoded = image::load_from_memory(&jpeg).unwrap();
         assert_eq!(decoded.dimensions(), (320, 427));
+
+        let png = render_full_png(&doc, &assets, &mut fsys, &mut sw).unwrap();
+        assert_eq!(&png[0..8], &[137, 80, 78, 71, 13, 10, 26, 10], "PNG signature");
+        let decoded_png = image::load_from_memory(&png).unwrap();
+        assert_eq!(decoded_png.dimensions(), (1080, 1440));
     }
 }

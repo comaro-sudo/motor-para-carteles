@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cutoutAlpha, type MaskPixels } from '../model/effects/cutout';
 import { folds, grain, paper } from '../model/effects/grit';
-import { patchFill } from '../model/imaging/repair';
+import { keyFlatBackground, undarken } from '../model/imaging/clean';
+import { keyGradient, patchFill } from '../model/imaging/repair';
 import type { Crop } from '../model/types';
 import {
   initImagingWasm,
@@ -9,8 +10,11 @@ import {
   runWasmCutoutAlpha,
   runWasmFolds,
   runWasmGrain,
+  runWasmKeyFlatBackground,
+  runWasmKeyGradient,
   runWasmPaper,
   runWasmPatchFill,
+  runWasmUndarken,
   type PixelsLike,
 } from './imagingWasm';
 import { setRustAb } from './rustAb';
@@ -49,7 +53,7 @@ function clonePixels(p: PixelsLike): PixelsLike {
 
 describe('imagingWasm', () => {
   beforeAll(async () => {
-    setRustAb({ wasm: true, wasmGrit: true });
+    setRustAb({ wasm: true, wasmGrit: true, wasmClean: true });
     const fsMod = 'node:fs';
     const { readFileSync } = (await import(/* @vite-ignore */ fsMod)) as {
       readFileSync(path: string): Uint8Array;
@@ -123,5 +127,48 @@ describe('imagingWasm', () => {
     expect(() => runWasmPatchFill(tooBig, [{ x: 0.1, y: 0.1, w: 0.8, h: 0.8 }])).toThrow(
       'Select a smaller repair region (under 30% of the image).',
     );
+  });
+
+  it('matches TypeScript undarken bit-for-bit', () => {
+    const keep: Crop = { x: 0.3, y: 0.45, w: 0.4, h: 0.1 };
+    const tsImg = makePhoto(180, 240);
+    const wasmImg = clonePixels(tsImg);
+    undarken(tsImg, keep);
+    expect(runWasmUndarken(wasmImg, keep)).toBe(true);
+    expect(wasmImg.data).toEqual(tsImg.data);
+  });
+
+  it('matches TypeScript keyFlatBackground bit-for-bit', () => {
+    const tsImg = makePhoto(180, 240);
+    // Paint a dark border + bright centred logo shape so edges exercise decontamination.
+    for (let y = 0; y < 240; y++) {
+      for (let x = 0; x < 180; x++) {
+        const i = (y * 180 + x) * 4;
+        const inLogo = x >= 40 && x < 140 && y >= 70 && y < 170;
+        if (!inLogo) {
+          tsImg.data[i] = 12;
+          tsImg.data[i + 1] = 14;
+          tsImg.data[i + 2] = 16;
+          tsImg.data[i + 3] = 255;
+        }
+      }
+    }
+    const wasmImg = clonePixels(tsImg);
+    const tsBox = keyFlatBackground(tsImg, [12, 14, 16]);
+    const wasmBox = runWasmKeyFlatBackground(wasmImg, [12, 14, 16]);
+    expect(wasmBox).not.toBeNull();
+    expect(wasmImg.data).toEqual(tsImg.data);
+    expect(wasmBox!.x).toBeCloseTo(tsBox.x, 12);
+    expect(wasmBox!.y).toBeCloseTo(tsBox.y, 12);
+    expect(wasmBox!.w).toBeCloseTo(tsBox.w, 12);
+    expect(wasmBox!.h).toBeCloseTo(tsBox.h, 12);
+  });
+
+  it('matches TypeScript keyGradient bit-for-bit', () => {
+    const tsImg = makePhoto(180, 240);
+    const wasmImg = clonePixels(tsImg);
+    keyGradient(tsImg, 35);
+    expect(runWasmKeyGradient(wasmImg, 35)).toBe(true);
+    expect(wasmImg.data).toEqual(tsImg.data);
   });
 });

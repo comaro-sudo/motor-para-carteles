@@ -33,6 +33,9 @@ interface ImagingWasmExports {
     hi: number,
   ): void;
   wasm_patch_fill(ptr: number, w: number, h: number, boxesPtr: number, boxCount: number): number;
+  wasm_undarken(ptr: number, w: number, h: number, hasKeep: number, kx: number, ky: number, kw: number, kh: number): void;
+  wasm_key_flat_background(ptr: number, w: number, h: number, r: number, g: number, b: number, inner: number, outBox: number): void;
+  wasm_key_gradient(ptr: number, w: number, h: number, softness: number): void;
 }
 
 let wasm: ImagingWasmExports | null = null;
@@ -191,6 +194,60 @@ export function runWasmPatchFill(image: PixelsLike, boxes: Crop[]): boolean {
     return true;
   } finally {
     mod.wasm_free_f64(bptr, f64Count);
+    mod.wasm_free(ptr, len);
+  }
+}
+
+export function runWasmUndarken(image: PixelsLike, keep?: Crop): boolean {
+  if (!rustAb.wasm || !rustAb.wasmClean) return false;
+  const mod = wasm;
+  if (!mod) return false;
+  const len = image.data.byteLength;
+  if (len === 0) return true;
+  const ptr = mod.wasm_alloc(len);
+  try {
+    new Uint8Array(mod.memory.buffer, ptr, len).set(image.data);
+    mod.wasm_undarken(ptr, image.width, image.height, keep ? 1 : 0, keep?.x ?? 0, keep?.y ?? 0, keep?.w ?? 0, keep?.h ?? 0);
+    image.data.set(new Uint8Array(mod.memory.buffer, ptr, len));
+    return true;
+  } finally {
+    mod.wasm_free(ptr, len);
+  }
+}
+
+export function runWasmKeyFlatBackground(image: PixelsLike, bg: [number, number, number], inner = 8): Crop | null {
+  if (!rustAb.wasm || !rustAb.wasmClean) return null;
+  const mod = wasm;
+  if (!mod) return null;
+  const len = image.data.byteLength;
+  if (len === 0) return { x: 0, y: 0, w: 1, h: 1 };
+  const ptr = mod.wasm_alloc(len);
+  const outPtr = mod.wasm_alloc_f64(4);
+  try {
+    new Uint8Array(mod.memory.buffer, ptr, len).set(image.data);
+    mod.wasm_key_flat_background(ptr, image.width, image.height, bg[0], bg[1], bg[2], inner, outPtr);
+    image.data.set(new Uint8Array(mod.memory.buffer, ptr, len));
+    const box = new Float64Array(mod.memory.buffer, outPtr, 4);
+    return { x: box[0], y: box[1], w: box[2], h: box[3] };
+  } finally {
+    mod.wasm_free_f64(outPtr, 4);
+    mod.wasm_free(ptr, len);
+  }
+}
+
+export function runWasmKeyGradient(image: PixelsLike, softness = 35): boolean {
+  if (!rustAb.wasm || !rustAb.wasmClean) return false;
+  const mod = wasm;
+  if (!mod) return false;
+  const len = image.data.byteLength;
+  if (len === 0) return true;
+  const ptr = mod.wasm_alloc(len);
+  try {
+    new Uint8Array(mod.memory.buffer, ptr, len).set(image.data);
+    mod.wasm_key_gradient(ptr, image.width, image.height, softness);
+    image.data.set(new Uint8Array(mod.memory.buffer, ptr, len));
+    return true;
+  } finally {
     mod.wasm_free(ptr, len);
   }
 }
