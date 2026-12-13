@@ -77,44 +77,130 @@ export function repairTwin(target: Pixels, donor: Pixels, boxes: Crop[]): void {
 
 /** Exemplar fill: copy small nearby patches with the closest known boundary.
  * Works on texture; use a clean duplicate when the damaged area contains a person or lettering.
+ *
+ * Fill order: the hole pixel with the most known neighbours (ties: first in reading order), then the
+ * 7 × 7 patch around it is copied from the candidate (every 3rd position within `reach`) whose known
+ * pixels match best. Faster since 2026-12-13 (rust-ab-plan.md, Track 5) with the same result, pixel for
+ * pixel (test: patchFillReference): the next pixel comes from per-count heaps instead of rescanning the
+ * hole, candidates touching the hole are rejected with a summed-area table, and a candidate stops being
+ * scored once it can't beat the best one (the same known pixels count for every candidate of a target).
+ * Same algorithm in crates/flyer-imaging (`patch_fill`).
  */
 export function patchFill(p: Pixels, boxes: Crop[]): void {
+  const W = p.width, H = p.height;
   const mask = regionMask(p, boxes);
-  const originalMask = mask.slice();
   const radius = 3;
   let remaining = mask.reduce((a, b) => a + b, 0);
-  if (remaining > p.width * p.height * 0.3) throw new Error('Select a smaller repair region (under 30% of the image).');
-  const xMin = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) * p.width));
-  const xMax = Math.min(p.width, Math.ceil(Math.max(...boxes.map((b) => b.x + b.w)) * p.width));
-  const yMin = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) * p.height));
-  const yMax = Math.min(p.height, Math.ceil(Math.max(...boxes.map((b) => b.y + b.h)) * p.height));
-  while (remaining) {
-    let tx = -1, ty = -1, most = -1;
-    for (let y = yMin; y < yMax; y++) for (let x = xMin; x < xMax; x++) {
-      if (!mask[y * p.width + x]) continue;
-      const known = (x > 0 && !mask[y * p.width + x - 1] ? 1 : 0) + (y > 0 && !mask[(y - 1) * p.width + x] ? 1 : 0) + (x + 1 < p.width && !mask[y * p.width + x + 1] ? 1 : 0) + (y + 1 < p.height && !mask[(y + 1) * p.width + x] ? 1 : 0);
-      if (known > most) { tx = x; ty = y; most = known; }
+  if (remaining > W * H * 0.3) throw new Error('Select a smaller repair region (under 30% of the image).');
+  // Summed-area table of the original hole: a candidate patch is usable only if it holds none of it.
+  const S = new Int32Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) {
+    let row = 0;
+    for (let x = 0; x < W; x++) {
+      row += mask[y * W + x];
+      S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row;
     }
-    if (tx < 0 || most === 0) throw new Error('The mask needs some unselected surrounding texture.');
-    let bx = -1, by = -1, best = Infinity;
-    const reach = Math.max(40, Math.min(120, Math.round(Math.max(p.width, p.height) * 0.2)));
-    for (let y = Math.max(radius, ty - reach); y < Math.min(p.height - radius, ty + reach); y += 3) for (let x = Math.max(radius, tx - reach); x < Math.min(p.width - radius, tx + reach); x += 3) {
-      let error = 0, n = 0, valid = true;
-      for (let oy = -radius; oy <= radius && valid; oy++) for (let ox = -radius; ox <= radius; ox++) {
-        const sx = x + ox, sy = y + oy, dx = tx + ox, dy = ty + oy;
-        if (originalMask[sy * p.width + sx]) { valid = false; break; }
-        if (dx < 0 || dy < 0 || dx >= p.width || dy >= p.height || mask[dy * p.width + dx]) continue;
-        const a = (dy * p.width + dx) * 4, b = (sy * p.width + sx) * 4;
-        for (let c = 0; c < 3; c++) error += (p.data[a + c] - p.data[b + c]) ** 2; n++;
+  }
+  const holeIn = (x0: number, y0: number, x1: number, y1: number) => S[y1 * (W + 1) + x1] - S[y0 * (W + 1) + x1] - S[y1 * (W + 1) + x0] + S[y0 * (W + 1) + x0];
+  // Known neighbours of every hole pixel, and one min-heap of pixel indices per count (1–4).
+  const known = (i: number) => {
+    const x = i % W, y = (i - x) / W;
+    return (x > 0 && !mask[i - 1] ? 1 : 0) + (y > 0 && !mask[i - W] ? 1 : 0) + (x + 1 < W && !mask[i + 1] ? 1 : 0) + (y + 1 < H && !mask[i + W] ? 1 : 0);
+  };
+  const count = new Int8Array(W * H);
+  const heaps: number[][] = [[], [], [], [], []];
+  const push = (h: number[], v: number) => {
+    h.push(v);
+    for (let k = h.length - 1; k > 0; ) {
+      const q = (k - 1) >> 1;
+      if (h[q] <= h[k]) break;
+      [h[q], h[k]] = [h[k], h[q]];
+      k = q;
+    }
+  };
+  const pop = (h: number[]) => {
+    const top = h[0], last = h.pop()!;
+    if (h.length) {
+      h[0] = last;
+      for (let k = 0; ; ) {
+        const l = 2 * k + 1, r = l + 1;
+        let m = k;
+        if (l < h.length && h[l] < h[m]) m = l;
+        if (r < h.length && h[r] < h[m]) m = r;
+        if (m === k) break;
+        [h[m], h[k]] = [h[k], h[m]];
+        k = m;
       }
-      if (valid && n && error / n < best) { best = error / n; bx = x; by = y; }
     }
+    return top;
+  };
+  for (let i = 0; i < W * H; i++) if (mask[i]) push(heaps[(count[i] = known(i))], i);
+  const reach = Math.max(40, Math.min(120, Math.round(Math.max(W, H) * 0.2)));
+  const offsets: number[] = [];
+  // The previous target and its best source: the next target's best source is usually next to it.
+  let prevT = -1, prevB = -1;
+  const scoreAt = (tx: number, ty: number, x: number, y: number, bound: number) => {
+    let error = 0;
+    for (let k = 0; k < offsets.length && error < bound; k += 2) {
+      const a = ((ty + offsets[k + 1]) * W + tx + offsets[k]) * 4, b = ((y + offsets[k + 1]) * W + x + offsets[k]) * 4;
+      for (let c = 0; c < 3; c++) error += (p.data[a + c] - p.data[b + c]) ** 2;
+    }
+    return error;
+  };
+  while (remaining) {
+    // The hole pixel with the most known neighbours; ties: the smallest index (reading order), as before.
+    let t = -1;
+    for (let c = 4; c >= 1 && t < 0; c--) {
+      const h = heaps[c];
+      while (h.length && (!mask[h[0]] || count[h[0]] !== c)) pop(h);
+      if (h.length) t = h[0];
+    }
+    if (t < 0) throw new Error('The mask needs some unselected surrounding texture.');
+    const tx = t % W, ty = (t - tx) / W;
+    // The patch pixels already known around the target: the same for every candidate.
+    offsets.length = 0;
+    for (let oy = -radius; oy <= radius; oy++) for (let ox = -radius; ox <= radius; ox++) {
+      const dx = tx + ox, dy = ty + oy;
+      if (dx < 0 || dy < 0 || dx >= W || dy >= H || mask[dy * W + dx]) continue;
+      offsets.push(ox, oy);
+    }
+    let bx = -1, by = -1, bestErr = Infinity;
+    if (offsets.length) {
+      const gx0 = Math.max(radius, tx - reach), gx1 = Math.min(W - radius, tx + reach);
+      const gy0 = Math.max(radius, ty - reach), gy1 = Math.min(H - radius, ty + reach);
+      // A bound from the hint (the previous best moved like the target, snapped to the candidate grid):
+      // one above its error, so every candidate at least as good is still scored in scan order and the
+      // first of equal ones still wins. Errors are integers, so "+ 1" is exact.
+      if (prevT >= 0) {
+        const hx = gx0 + 3 * Math.round(((prevB % W) + (tx - (prevT % W)) - gx0) / 3);
+        const hy = gy0 + 3 * Math.round(((prevB - (prevB % W)) / W + (ty - (prevT - (prevT % W)) / W) - gy0) / 3);
+        if (hx >= gx0 && hx < gx1 && hy >= gy0 && hy < gy1 && !holeIn(hx - radius, hy - radius, hx + radius + 1, hy + radius + 1)) bestErr = scoreAt(tx, ty, hx, hy, Infinity) + 1;
+      }
+      for (let y = gy0; y < gy1; y += 3) for (let x = gx0; x < gx1; x += 3) {
+        if (holeIn(x - radius, y - radius, x + radius + 1, y + radius + 1)) continue;
+        const error = scoreAt(tx, ty, x, y, bestErr);
+        if (error < bestErr) { bestErr = error; bx = x; by = y; }
+      }
+    }
+    prevT = t;
+    prevB = by * W + bx;
     if (bx < 0) throw new Error('No clean nearby patch found. Reduce the selection or use a duplicate.');
     for (let oy = -radius; oy <= radius; oy++) for (let ox = -radius; ox <= radius; ox++) {
       const x = tx + ox, y = ty + oy;
-      if (x < 0 || y < 0 || x >= p.width || y >= p.height || !mask[y * p.width + x]) continue;
-      const i = (y * p.width + x) * 4, j = ((by + oy) * p.width + bx + ox) * 4;
-      p.data.set(p.data.subarray(j, j + 4), i); mask[y * p.width + x] = 0; remaining--;
+      if (x < 0 || y < 0 || x >= W || y >= H || !mask[y * W + x]) continue;
+      const i = y * W + x, j = ((by + oy) * W + bx + ox) * 4;
+      p.data.set(p.data.subarray(j, j + 4), i * 4);
+      mask[i] = 0;
+      remaining--;
+    }
+    // Neighbours of the filled pixels gained known neighbours: re-file them under their new count.
+    for (let oy = -radius - 1; oy <= radius + 1; oy++) for (let ox = -radius - 1; ox <= radius + 1; ox++) {
+      const x = tx + ox, y = ty + oy;
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const i = y * W + x;
+      if (!mask[i]) continue;
+      const c = known(i);
+      if (c !== count[i]) push(heaps[(count[i] = c)], i);
     }
   }
 }

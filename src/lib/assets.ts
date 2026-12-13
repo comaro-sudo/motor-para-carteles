@@ -7,8 +7,17 @@ import { detectFaces, FACE_WORKERS, mapLimit } from './faces';
 import { create } from 'zustand';
 import { rgbToHex, rgbToHsl, hslToRgb } from '../model/color';
 import { makeAsset } from '../model/doc';
-import { dHash } from '../model/imaging/clean';
+import { dHash, dHashMask } from '../model/imaging/clean';
+import { rankBuckets } from '../model/palette';
 import { GRID_H, GRID_W, type Asset, type PhotoAnalysis } from '../model/types';
+import {
+  importFolderPhotosNative,
+  inTauri,
+  makeMirrorNative,
+  takeImportedBytes,
+  type FolderImage,
+} from './backend';
+import { rustAb } from './rustAb';
 
 /** Imported photos are downscaled to this long side (plenty for 1080-wide social formats and A5 print). */
 export const MAX_SIDE = 2560;
@@ -156,6 +165,22 @@ async function mirrorBlob(original: Asset): Promise<{ blob: Blob; bmp: ImageBitm
 
 /** Makes the `<name>_mirrors` asset of a photo (pixels registered). Faces are the original's, moved to the middle third. */
 export async function makeMirrorAsset(original: Asset, mapFaces: (f: NonNullable<PhotoAnalysis['faces']>) => NonNullable<PhotoAnalysis['faces']>): Promise<Asset | null> {
+  if (inTauri && rustAb.nativeMirror && original.mime !== 'image/svg+xml') {
+    const src = getBlob(original.id);
+    if (src) {
+      try {
+        const res = await makeMirrorNative(src);
+        const blob = await takeImportedBytes(res.token, res.mime);
+        const analysis = res.analysis;
+        if (original.analysis?.faces?.length) analysis.faces = mapFaces(original.analysis.faces);
+        const asset = makeAsset({ name: `${original.name}_mirrors`, width: res.width, height: res.height, mime: res.mime, analysis, mirrorOf: original.id });
+        registerBlob(asset.id, blob);
+        return asset;
+      } catch (e) {
+        console.warn('native mirror failed, falling back to canvas', e);
+      }
+    }
+  }
   const made = await mirrorBlob(original);
   if (!made) return null;
   try {
@@ -171,6 +196,19 @@ export async function makeMirrorAsset(original: Asset, mapFaces: (f: NonNullable
 
 /** Rebuilds the pixels of an existing `_mirrors` asset from its original (e.g. its file went missing). */
 export async function rebuildMirrorPixels(mirror: Asset, original: Asset): Promise<boolean> {
+  if (inTauri && rustAb.nativeMirror && original.mime !== 'image/svg+xml') {
+    const src = getBlob(original.id);
+    if (src) {
+      try {
+        const res = await makeMirrorNative(src);
+        const blob = await takeImportedBytes(res.token, res.mime);
+        registerBlob(mirror.id, blob);
+        return true;
+      } catch (e) {
+        console.warn('native mirror rebuild failed, falling back to canvas', e);
+      }
+    }
+  }
   const made = await mirrorBlob(original);
   if (!made) return false;
   made.bmp.close();
@@ -232,7 +270,11 @@ export async function importImageFile(file: File): Promise<Asset> {
     }
     t.resize = performance.now() - tt;
     tt = performance.now();
-    const analysis = analyze(bmp, bmp.width, bmp.height);
+    // Analyse from a GPU-backed 1:1 canvas copy, not the CPU JPEG ImageBitmap directly: Edge samples
+    // CPU sources differently when shrinking (up to 3 levels on ~32 % of values), whereas a GPU-backed
+    // canvas uses plain bilinear matching Rust's `browser_resize` (user OK 2026-12-12;
+    // docs/plans/analysis-parity-plan.md → "Found 2026-12-12 (later)").
+    const analysis = analyze(...decodedPixels(bmp));
     t.analyze = performance.now() - tt;
     tt = performance.now();
     // Faces, so crops can aim for them (best effort: no faces → previous cropping rule).
@@ -244,7 +286,7 @@ export async function importImageFile(file: File): Promise<Asset> {
     }
     t.faces = performance.now() - tt;
 
-    analysis.hash = hashOf(bmp, bmp.width, bmp.height);
+    Object.assign(analysis, hashOf(bmp, bmp.width, bmp.height));
     importTimings.push(t);
     const asset = makeAsset({ name, width, height, mime: blob.type || file.type, analysis });
     registerBlob(asset.id, blob);
@@ -254,20 +296,93 @@ export async function importImageFile(file: File): Promise<Asset> {
   }
 }
 
-/** dHash of an image (near-duplicate check). */
-export function hashOf(src: CanvasImageSource, w: number, h: number): string {
+/**
+ * The bitmap's fully decoded pixels as a canvas (drawn 1:1, no resampling), with its size: what the analysis
+ * shrinks. A canvas source is sampled like plain RGBA pixels, which `browser_resize.rs` reproduces.
+ */
+function decodedPixels(bmp: ImageBitmap): [OffscreenCanvas, number, number] {
+  const c = new OffscreenCanvas(bmp.width, bmp.height);
+  c.getContext('2d')!.drawImage(bmp, 0, 0);
+  return [c, bmp.width, bmp.height];
+}
+
+/** dHash of an image (near-duplicate check) and which of its bits are reliable. */
+export function hashOf(src: CanvasImageSource, w: number, h: number): { hash: string; hashMask: string } {
   const c = new OffscreenCanvas(9, 8);
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, w, h, 0, 0, 9, 8);
   const { data } = ctx.getImageData(0, 0, 9, 8);
   const g = Array.from({ length: 72 }, (_, i) => 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]);
-  return dHash(g, 3); // 0–255 scale: differences under ~1% count as equal
+  // 0–255 scale: differences under ~1% count as equal.
+  return { hash: dHash(g, 3), hashMask: dHashMask(g, 3) };
 }
 
 export async function importImageFiles(files: FileList | File[]): Promise<Asset[]> {
   // A few at once: face detection runs in a worker pool, decoding and analysis overlap with it.
   return mapLimit([...files].filter(isImageFile), FACE_WORKERS + 1, (f) => importImageFile(f));
+}
+
+/**
+ * Imports images from a picked folder. On desktop (Tauri), raster photos are decoded, downscaled
+ * and analyzed in parallel across all CPU cores in Rust (`rayon`), then face detection runs on
+ * the downscaled bitmaps. In the browser (or for SVGs / fallback), uses `importImageFile`.
+ */
+export async function importFolderImages(files: FolderImage[]): Promise<Asset[]> {
+  if (!files.length) return [];
+  const toFile = async (f: FolderImage) => {
+    const blob = await f.read();
+    return new File([blob], f.name, { type: blob.type });
+  };
+  const raster =
+    inTauri && rustAb.nativeImport
+      ? files.filter((f) => f.index !== undefined && !/\.svg$/i.test(f.name))
+      : [];
+  if (!raster.length) {
+    return mapLimit(files, FACE_WORKERS + 1, async (f) => importImageFile(await toFile(f)));
+  }
+
+  try {
+    const t0 = performance.now();
+    const native = await importFolderPhotosNative(raster.map((f) => f.index!));
+    const nativeWall = performance.now() - t0;
+    const byIndex = new Map(native.map((r) => [r.index, r]));
+    const perPhotoNative = nativeWall / Math.max(1, native.length);
+
+    return mapLimit(files, FACE_WORKERS + 1, async (f) => {
+      const hit = f.index !== undefined ? byIndex.get(f.index) : undefined;
+      if (!hit) return importImageFile(await toFile(f));
+      const name = f.name.replace(/\.[^.]+$/, '');
+      const blob = await takeImportedBytes(hit.token, hit.mime);
+      const analysis: PhotoAnalysis = hit.analysis;
+      const tFace0 = performance.now();
+      try {
+        const bmp = await createImageBitmap(blob);
+        try {
+          const faces = await detectFaces(bmp, bmp.width, bmp.height);
+          if (faces.length) analysis.faces = faces;
+        } finally {
+          bmp.close();
+        }
+      } catch (e) {
+        console.warn('face detection failed', e);
+      }
+      importTimings.push({
+        name,
+        decode: perPhotoNative,
+        resize: 0,
+        analyze: 0,
+        faces: performance.now() - tFace0,
+        subject: 0,
+      });
+      const asset = makeAsset({ name, width: hit.width, height: hit.height, mime: hit.mime, analysis });
+      registerBlob(asset.id, blob);
+      return asset;
+    });
+  } catch (e) {
+    console.warn('native folder import failed, falling back to browser path', e);
+    return mapLimit(files, FACE_WORKERS + 1, async (f) => importImageFile(await toFile(f)));
+  }
 }
 
 // --- Analysis -------------------------------------------------------------------------
@@ -286,7 +401,7 @@ export function analyze(src: CanvasImageSource, w: number, h: number): PhotoAnal
     B = 0;
   const thirds = [0, 0, 0];
   const counts = [0, 0, 0];
-  const buckets = Array.from({ length: 12 }, () => ({ n: 0, r: 0, g: 0, b: 0 }));
+  const buckets = Array.from({ length: 12 }, (_, k) => ({ k, n: 0, r: 0, g: 0, b: 0 }));
 
   for (let i = 0; i < SAMPLE * SAMPLE; i++) {
     const r = data[i * 4],
@@ -314,10 +429,9 @@ export function analyze(src: CanvasImageSource, w: number, h: number): PhotoAnal
     }
   }
   const n = SAMPLE * SAMPLE;
-  const palette = buckets
-    .filter((b) => b.n >= n * 0.01)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 5)
+  // Most pixels first; tied counts in hue order, so a level of decoding noise can't swap them (model/palette.ts).
+  const ranked = rankBuckets(buckets, n * 0.01);
+  const palette = ranked
     .map((b) => {
       // Normalise to a usable, fairly saturated colour of that hue.
       const hsl = rgbToHsl({ r: b.r / b.n, g: b.g / b.n, b: b.b / b.n });
@@ -327,6 +441,7 @@ export function analyze(src: CanvasImageSource, w: number, h: number): PhotoAnal
   return {
     avg: rgbToHex({ r: R / n, g: G / n, b: B / n }),
     palette,
+    paletteCounts: ranked.map((b) => b.n),
     lumaTop: thirds[0] / counts[0],
     lumaMid: thirds[1] / counts[1],
     lumaBottom: thirds[2] / counts[2],

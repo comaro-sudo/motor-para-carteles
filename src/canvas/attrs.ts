@@ -10,6 +10,7 @@ import { arcPath, labelBox, starburst } from '../model/label';
 import { cutoutAlpha, type MaskPixels } from '../model/effects/cutout';
 import { TAPE_COLOR, TAPE_OPACITY, tapeStrips } from '../model/tape';
 import { measureText } from '../lib/measure';
+import { runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper } from '../lib/imagingWasm';
 
 export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
   const fontPx = el.fontSize * ab.width;
@@ -146,7 +147,8 @@ export function maskPixels(img: HTMLImageElement | null | undefined): MaskPixels
 export function Cutout(this: Konva.Node, imageData: ImageData) {
   const m = this.getAttr('cutoutMask') as MaskPixels | undefined;
   if (!m) return;
-  cutoutAlpha(imageData, m, this.getAttr('cutoutCrop') ?? { x: 0, y: 0, w: 1, h: 1 });
+  const crop = this.getAttr('cutoutCrop') ?? { x: 0, y: 0, w: 1, h: 1 };
+  if (!runWasmCutoutAlpha(imageData, m, crop)) cutoutAlpha(imageData, m, crop);
 }
 
 export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement | null, mask?: HTMLImageElement | null): Konva.ImageConfig {
@@ -308,12 +310,14 @@ export function Grit(this: Konva.Node, imageData: ImageData) {
   const scale = imageData.width / (this.width() + 2 * pad);
   const seed = this.getAttr('finishSeed') ?? 0;
   if (kind === 'grain') {
-    grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, seed);
+    if (!runWasmGrain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, seed)) {
+      grain(imageData, GRAIN_CELL * scale, GRAIN_STRENGTH, seed);
+    }
   } else if (kind === 'folds') {
-    folds(imageData, seed);
+    if (!runWasmFolds(imageData, seed)) folds(imageData, seed);
   } else if (kind === 'paper_folds') {
-    paper(imageData, seed);
-    folds(imageData, seed);
+    if (!runWasmPaper(imageData, seed)) paper(imageData, seed);
+    if (!runWasmFolds(imageData, seed)) folds(imageData, seed);
   }
 }
 

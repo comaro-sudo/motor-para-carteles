@@ -1,0 +1,196 @@
+import type { MaskPixels } from '../model/effects/cutout';
+import type { Crop } from '../model/types';
+import { rustAb } from './rustAb';
+
+export interface PixelsLike {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+interface ImagingWasmExports {
+  memory: WebAssembly.Memory;
+  wasm_alloc(len: number): number;
+  wasm_free(ptr: number, len: number): void;
+  wasm_alloc_f64(len: number): number;
+  wasm_free_f64(ptr: number, len: number): void;
+  wasm_grain(ptr: number, w: number, h: number, cellPx: number, strength: number, seed: number): void;
+  wasm_paper(ptr: number, w: number, h: number, seed: number): void;
+  wasm_folds(ptr: number, w: number, h: number, seed: number): void;
+  wasm_cutout_alpha(
+    framePtr: number,
+    w: number,
+    h: number,
+    maskPtr: number,
+    mw: number,
+    mh: number,
+    cx: number,
+    cy: number,
+    cw: number,
+    ch: number,
+    refine: number,
+    lo: number,
+    hi: number,
+  ): void;
+  wasm_patch_fill(ptr: number, w: number, h: number, boxesPtr: number, boxCount: number): number;
+}
+
+let wasm: ImagingWasmExports | null = null;
+let loading: Promise<boolean> | null = null;
+
+async function instantiateFromFetch(): Promise<WebAssembly.WebAssemblyInstantiatedSource> {
+  const url = '/wasm/flyer_imaging.wasm';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
+  if (typeof WebAssembly.instantiateStreaming === 'function') {
+    const ct = res.headers.get('content-type') ?? '';
+    if (ct.includes('application/wasm')) {
+      return WebAssembly.instantiateStreaming(res);
+    }
+  }
+  return WebAssembly.instantiate(await res.arrayBuffer());
+}
+
+/**
+ * Loads `flyer_imaging.wasm` once and caches its exports for synchronous filter calls.
+ * Pass `bytes` directly in Node/Vitest; in the browser or Web Workers it fetches `/wasm/flyer_imaging.wasm`.
+ * Returns `true` when WASM is ready, or `false` if unavailable (callers fall back to pure TypeScript).
+ */
+export function initImagingWasm(bytes?: Uint8Array | ArrayBuffer): Promise<boolean> {
+  if (wasm) return Promise.resolve(true);
+  if (bytes) {
+    const src: BufferSource = bytes instanceof Uint8Array ? new Uint8Array(bytes) : bytes;
+    return WebAssembly.instantiate(src)
+      .then((res) => {
+        const inst = 'instance' in res ? res.instance : res;
+        wasm = inst.exports as unknown as ImagingWasmExports;
+        return true;
+      })
+      .catch(() => false);
+  }
+  if (!loading) {
+    loading = instantiateFromFetch()
+      .then((res) => {
+        wasm = res.instance.exports as unknown as ImagingWasmExports;
+        return true;
+      })
+      .catch(() => {
+        loading = null;
+        return false;
+      });
+  }
+  return loading;
+}
+
+export function isImagingWasmReady(): boolean {
+  return wasm !== null;
+}
+
+function withPixelBuffer(img: PixelsLike, fn: (mod: ImagingWasmExports, ptr: number) => void): boolean {
+  if (!rustAb.wasm || !rustAb.wasmGrit) return false;
+  const mod = wasm;
+  if (!mod) return false;
+  const len = img.data.byteLength;
+  if (len === 0) return true;
+  const ptr = mod.wasm_alloc(len);
+  try {
+    new Uint8Array(mod.memory.buffer, ptr, len).set(img.data);
+    fn(mod, ptr);
+    // Re-read memory.buffer after the call in case Rust grew linear memory.
+    img.data.set(new Uint8Array(mod.memory.buffer, ptr, len));
+    return true;
+  } finally {
+    mod.wasm_free(ptr, len);
+  }
+}
+
+export function runWasmGrain(imageData: PixelsLike, cellPx: number, strength: number, seed: number): boolean {
+  return withPixelBuffer(imageData, (mod, ptr) => {
+    mod.wasm_grain(ptr, imageData.width, imageData.height, cellPx, strength, seed >>> 0);
+  });
+}
+
+export function runWasmPaper(imageData: PixelsLike, seed: number): boolean {
+  return withPixelBuffer(imageData, (mod, ptr) => {
+    mod.wasm_paper(ptr, imageData.width, imageData.height, seed >>> 0);
+  });
+}
+
+export function runWasmFolds(imageData: PixelsLike, seed: number): boolean {
+  return withPixelBuffer(imageData, (mod, ptr) => {
+    mod.wasm_folds(ptr, imageData.width, imageData.height, seed >>> 0);
+  });
+}
+
+export function runWasmCutoutAlpha(
+  frame: PixelsLike,
+  mask: MaskPixels,
+  crop: Crop,
+  refine = true,
+  lo = 0.3,
+  hi = 0.7,
+): boolean {
+  if (!rustAb.wasm) return false;
+  const mod = wasm;
+  if (!mod) return false;
+  const flen = frame.data.byteLength;
+  const mlen = mask.data.byteLength;
+  if (flen === 0 || mlen === 0) return true;
+  const fptr = mod.wasm_alloc(flen);
+  const mptr = mod.wasm_alloc(mlen);
+  try {
+    new Uint8Array(mod.memory.buffer, fptr, flen).set(frame.data);
+    new Uint8Array(mod.memory.buffer, mptr, mlen).set(mask.data);
+    mod.wasm_cutout_alpha(
+      fptr,
+      frame.width,
+      frame.height,
+      mptr,
+      mask.width,
+      mask.height,
+      crop.x,
+      crop.y,
+      crop.w,
+      crop.h,
+      refine ? 1 : 0,
+      lo,
+      hi,
+    );
+    frame.data.set(new Uint8Array(mod.memory.buffer, fptr, flen));
+    return true;
+  } finally {
+    mod.wasm_free(mptr, mlen);
+    mod.wasm_free(fptr, flen);
+  }
+}
+
+export function runWasmPatchFill(image: PixelsLike, boxes: Crop[]): boolean {
+  if (!rustAb.wasm) return false;
+  const mod = wasm;
+  if (!mod) return false;
+  if (boxes.length === 0) return true;
+  const len = image.data.byteLength;
+  if (len === 0) return true;
+  const ptr = mod.wasm_alloc(len);
+  const f64Count = boxes.length * 4;
+  const bptr = mod.wasm_alloc_f64(f64Count);
+  try {
+    new Uint8Array(mod.memory.buffer, ptr, len).set(image.data);
+    const boxView = new Float64Array(mod.memory.buffer, bptr, f64Count);
+    for (let i = 0; i < boxes.length; i++) {
+      boxView[i * 4] = boxes[i].x;
+      boxView[i * 4 + 1] = boxes[i].y;
+      boxView[i * 4 + 2] = boxes[i].w;
+      boxView[i * 4 + 3] = boxes[i].h;
+    }
+    const code = mod.wasm_patch_fill(ptr, image.width, image.height, bptr, boxes.length);
+    if (code === 1) throw new Error('Select a smaller repair region (under 30% of the image).');
+    if (code === 2) throw new Error('The mask needs some unselected surrounding texture.');
+    if (code !== 0) throw new Error('No clean nearby patch found. Reduce the selection or use a duplicate.');
+    image.data.set(new Uint8Array(mod.memory.buffer, ptr, len));
+    return true;
+  } finally {
+    mod.wasm_free_f64(bptr, f64Count);
+    mod.wasm_free(ptr, len);
+  }
+}

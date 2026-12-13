@@ -32,6 +32,12 @@ pub struct ProjectState {
     source: Mutex<Option<PathBuf>>,
 }
 
+impl ProjectState {
+    pub(crate) fn relink_path(&self, index: usize) -> Option<PathBuf> {
+        self.relink_files.lock().unwrap().get(index).cloned()
+    }
+}
+
 /// Sidecar file in the assets folder that remembers the source folder (never sent to the webview).
 pub const SOURCE_FILE: &str = ".source-folder";
 

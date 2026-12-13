@@ -1,5 +1,5 @@
 /**
- * Timings of the pixel code the Rust port plan (docs/rust-port-plan.md, Tier 1) wants to move to a
+ * Timings of the pixel code the Rust port plan (docs/plans/rust-port-plan.md, Tier 1) wants to move to a
  * Rust/WASM crate, measured before any port: `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts`
  * (PowerShell: `$env:BENCH=1; npx vitest run …`).
  * Node's V8 is the same engine family as WebView2, so these are close to what the app pays.
@@ -27,8 +27,10 @@ function bench(name: string, fn: () => void, opts: { iterations?: number } = {})
 }
 import { folds, grain, GRAIN_STRENGTH, paper } from '../effects/grit';
 import { cutoutAlpha } from '../effects/cutout';
-import { keyFlatBackground } from '../imaging/clean';
-import { patchFill } from '../imaging/repair';
+import { borderColour, flatEdgeCrop, hoverOverlay, keyFlatBackground, undarken } from '../imaging/clean';
+import { alignTwin, detectScreenshotUi, detectTags, keyGradient, patchFill, repairTwin } from '../imaging/repair';
+import { patchFillReference } from './patchFillReference';
+import { initImagingWasm, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill } from '../../lib/imagingWasm';
 
 /** A deterministic photo-like RGBA image: gradients plus noise. */
 function photo(W: number, H: number) {
@@ -94,3 +96,64 @@ describe.skipIf(!on)('clean-up (once per imported photo, 1600 × 1200)', () => {
     keyFlatBackground(p, [255, 255, 255]);
   });
 });
+
+// WebAssembly build (public/wasm/flyer_imaging.wasm, added 2026-12-12), timed the way the app calls it:
+// pixels copied into WASM memory and back included. Same inputs and baseline as above.
+describe.skipIf(!on)('WebAssembly, same cases', () => {
+  it('loads', async () => {
+    const fsMod = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsMod)) as { readFileSync(p: string): Uint8Array };
+    expect(await initImagingWasm(readFileSync('public/wasm/flyer_imaging.wasm'))).toBe(true);
+  });
+  bench('WASM grain 1080 × 1440', () => void runWasmGrain(photo(1080, 1440), 1.4, GRAIN_STRENGTH, 7));
+  bench('WASM paper + folds 1080 × 1440', () => {
+    const p = photo(1080, 1440);
+    runWasmPaper(p, 7);
+    runWasmFolds(p, 7);
+  });
+  bench('WASM cut-out alpha with refine 1080 × 1440', () => void runWasmCutoutAlpha(photo(1080, 1440), mask(), { x: 0, y: 0, w: 1, h: 1 }));
+  bench('WASM cut-out alpha with refine 270 × 360', () => void runWasmCutoutAlpha(photo(270, 360), mask(), { x: 0, y: 0, w: 1, h: 1 }));
+  bench('WASM patch fill, a 160 × 72 px tag', () => void runWasmPatchFill(photo(1600, 1200), [{ x: 0.45, y: 0.45, w: 0.1, h: 0.06 }]), { iterations: 3 });
+  it('same pixels as TypeScript', () => {
+    const a = photo(1080, 1440);
+    const b = photo(1080, 1440);
+    paper(a, 7);
+    folds(a, 7);
+    runWasmPaper(b, 7);
+    runWasmFolds(b, 7);
+    const c = photo(1600, 1200);
+    const d = photo(1600, 1200);
+    patchFill(c, [{ x: 0.45, y: 0.45, w: 0.1, h: 0.06 }]);
+    runWasmPatchFill(d, [{ x: 0.45, y: 0.45, w: 0.1, h: 0.06 }]);
+    expect([fnv(b.data), fnv(d.data)]).toEqual([fnv(a.data), fnv(c.data)]);
+  });
+});
+
+// Clean-up steps not timed before (2026-12-12, "time the un-measured clean-up steps"): which are slow
+// enough to be worth a Rust/WASM port? Same photo-like test image; the donor is the same picture.
+describe.skipIf(!on)('clean-up, not timed before (1600 × 1200)', () => {
+  const tag = [{ x: 0.45, y: 0.45, w: 0.1, h: 0.06 }];
+  bench('align duplicate (alignTwin)', () => void alignTwin(photo(1600, 1200), photo(1600, 1200), tag), { iterations: 3 });
+  bench('repair from duplicate (repairTwin)', () => repairTwin(photo(1600, 1200), photo(1600, 1200), tag), { iterations: 3 });
+  bench('remove gradient background (keyGradient)', () => keyGradient(photo(1600, 1200)));
+  bench('find tags (detectTags)', () => void detectTags(photo(1600, 1200)));
+  bench('find screenshot UI (detectScreenshotUi)', () => void detectScreenshotUi(photo(1600, 1200)));
+  bench('flat edge strips (flatEdgeCrop)', () => void flatEdgeCrop(photo(1600, 1200)));
+  bench('Instagram hover overlay (hoverOverlay)', () => void hoverOverlay(photo(1600, 1200)));
+  bench('undo hover darkening (undarken)', () => undarken(photo(1600, 1200)));
+  bench('border colour (borderColour)', () => void borderColour(photo(1600, 1200)));
+  bench('baseline: make the 1600 × 1200 test image only', () => void photo(1600, 1200));
+});
+
+// Track 5 (2026-12-13): the faster patch fill vs the old one (same pixels: patchFill.test.ts).
+describe.skipIf(!on)('patch fill, old vs new (1600 × 1200)', () => {
+  const tag = [{ x: 0.45, y: 0.45, w: 0.1, h: 0.06 }];
+  const big = [{ x: 0.3, y: 0.3, w: 0.2, h: 0.15 }];
+  bench('old TS, 160 × 72 tag', () => patchFillReference(photo(1600, 1200), tag), { iterations: 3 });
+  bench('new TS, 160 × 72 tag', () => patchFill(photo(1600, 1200), tag), { iterations: 3 });
+  bench('new WASM, 160 × 72 tag', () => void runWasmPatchFill(photo(1600, 1200), tag), { iterations: 3 });
+  bench('old TS, 320 × 180 area', () => patchFillReference(photo(1600, 1200), big), { iterations: 1 });
+  bench('new TS, 320 × 180 area', () => patchFill(photo(1600, 1200), big), { iterations: 3 });
+  bench('new WASM, 320 × 180 area', () => void runWasmPatchFill(photo(1600, 1200), big), { iterations: 3 });
+});
+

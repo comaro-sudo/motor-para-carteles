@@ -260,6 +260,47 @@ export function dHash(grey9x8: ArrayLike<number>, deadZone = 0): string {
   return hex;
 }
 
+/** How far a neighbour difference must be from the dead-zone edge for its bit to be reliable (0–255 levels). */
+export const HASH_MARGIN = 3;
+
+/**
+ * Which dHash bits are reliable (same bit order, 16 hex digits, 1 = reliable): the two neighbours are
+ * clearly more, or clearly not more, than `deadZone` apart. A bit near the edge flips with a level or two
+ * of decoding or resampling noise (hash-and-palette-ties-plan.md, part 1).
+ */
+export function dHashMask(grey9x8: ArrayLike<number>, deadZone = 0, margin = HASH_MARGIN): string {
+  let bits = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += Math.abs(grey9x8[y * 9 + x] - grey9x8[y * 9 + x + 1] - deadZone) > margin ? '1' : '0';
+  let hex = '';
+  for (let k = 0; k < 64; k += 4) hex += parseInt(bits.slice(k, k + 4), 2).toString(16);
+  return hex;
+}
+
+/** Below this many bits reliable in both photos, the hash can't tell (flat pictures): the grids decide. */
+export const MIN_RELIABLE_BITS = 32;
+
+const ones = (v: number) => {
+  let n = 0;
+  while (v) (n += v & 1), (v >>= 1);
+  return n;
+};
+
+/**
+ * Distance of two dHashes counted only over bits reliable in both, scaled to 64 bits; null when fewer
+ * than MIN_RELIABLE_BITS are reliable. Without masks (older imports) every bit counts, as `hamming`.
+ */
+export function hashDistance(a: string, b: string, maskA?: string, maskB?: string): number | null {
+  if (!maskA && !maskB) return hamming(a, b);
+  let diff = 0;
+  let reliable = 0;
+  for (let k = 0; k < Math.min(a.length, b.length); k++) {
+    const m = (maskA ? parseInt(maskA[k], 16) : 15) & (maskB ? parseInt(maskB[k], 16) : 15);
+    reliable += ones(m);
+    diff += ones((parseInt(a[k], 16) ^ parseInt(b[k], 16)) & m);
+  }
+  return reliable < MIN_RELIABLE_BITS ? null : (diff * 64) / reliable;
+}
+
 export function hamming(a: string, b: string): number {
   let n = 0;
   for (let k = 0; k < Math.min(a.length, b.length); k++) {
@@ -296,6 +337,8 @@ export function gridCorrelation(a: ArrayLike<number>, b: ArrayLike<number>): num
 
 /** Brightness grids at least this correlated (and similar shape) confirm a hash match. */
 export const DUP_GRID = 0.93;
+/** When the hash can't tell (too few reliable bits), the grids alone must be this correlated. */
+export const DUP_GRID_ALONE = 0.98;
 
 /**
  * Groups near-duplicates. `items` in pool order with a quality score; in each group the best copy
@@ -303,11 +346,14 @@ export const DUP_GRID = 0.93;
  * close hashes, a similar shape (aspect within 10%) and, when given, correlated brightness grids:
  * simple pictures with big flat areas have near-empty hashes that would otherwise all look alike.
  */
-export function duplicates<T extends { id: string; hash?: string; score: number; aspect?: number; grid?: number[] }>(items: T[]): { id: string; of: string }[] {
-  const same = (a: T, b: T) =>
-    hamming(a.hash!, b.hash!) <= DUP_BITS &&
-    (!a.aspect || !b.aspect || Math.abs(a.aspect - b.aspect) / Math.max(a.aspect, b.aspect) < 0.1) &&
-    (!a.grid || !b.grid || gridCorrelation(a.grid, b.grid) >= DUP_GRID);
+export function duplicates<T extends { id: string; hash?: string; hashMask?: string; score: number; aspect?: number; grid?: number[] }>(items: T[]): { id: string; of: string }[] {
+  const same = (a: T, b: T) => {
+    if (a.aspect && b.aspect && Math.abs(a.aspect - b.aspect) / Math.max(a.aspect, b.aspect) >= 0.1) return false;
+    const d = hashDistance(a.hash!, b.hash!, a.hashMask, b.hashMask);
+    // Too few reliable bits (a flat picture): only very similar brightness grids say it's the same picture.
+    if (d === null) return !!a.grid && !!b.grid && gridCorrelation(a.grid, b.grid) >= DUP_GRID_ALONE;
+    return d <= DUP_BITS && (!a.grid || !b.grid || gridCorrelation(a.grid, b.grid) >= DUP_GRID);
+  };
   const out: { id: string; of: string }[] = [];
   const taken = new Set<string>();
   for (const a of items) {

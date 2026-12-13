@@ -127,6 +127,7 @@ export function dupes(photos: Asset[]): { id: string; of: string }[] {
     photos.map((p) => ({
       id: p.id,
       hash: p.analysis?.hash,
+      hashMask: p.analysis?.hashMask,
       aspect: p.aspect,
       grid: p.analysis?.grid,
       score: p.width * p.height * (p.analysis?.palette?.length ? 1.3 : 1) * (1 + (p.analysis?.quality?.sharpness ?? 0) * 10) * (p.derivedFrom ? 1.05 : 1),

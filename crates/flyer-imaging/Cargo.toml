@@ -3,14 +3,19 @@ name = "flyer-imaging"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Prototype (docs/rust-port-plan.md, phase 1): pixel code ported from src/model, not used by the app yet."
+description = "Rust/WASM pixel imaging kernels (docs/plans/rust-port-plan.md, phase 1): grain, paper, folds, cutout_alpha, patch_fill."
 license = "MIT"
 
-# Standalone: not a member of src-tauri, so the app's build is untouched.
+# Standalone: compiled to wasm32-unknown-unknown for both Tauri WebView2 and browser builds.
 [workspace]
 
 [lib]
 path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
 
 [profile.release]
 opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
