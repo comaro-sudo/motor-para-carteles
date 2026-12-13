@@ -1,9 +1,21 @@
 {
-  "note": "Fonts shipped with Flyer Engine (SIL Open Font License 1.1), so flyers look the same on every PC. Source: github.com/google/fonts (ofl/). See docs/plans/installer-plan.md §6.",
+  "note": "Fonts shipped with Flyer Engine (SIL Open Font License 1.1), so flyers look the same on every OS (Windows, Linux, macOS, Android). Source: Google Fonts (github.com/google/fonts). See docs/plans/bundled-fonts-plan.md.",
   "faces": [
     { "family": "Bebas Neue", "style": "Regular", "weight": 400, "italic": false, "file": "BebasNeue-Regular.ttf", "license": "BebasNeue-OFL.txt" },
+    { "family": "Anton", "style": "Regular", "weight": 400, "italic": false, "file": "Anton-Regular.ttf", "license": "Anton-OFL.txt" },
+    { "family": "Oswald", "style": "Bold", "weight": 700, "italic": false, "file": "Oswald-Bold.ttf", "license": "Oswald-OFL.txt" },
+    { "family": "Barlow Condensed", "style": "Regular", "weight": 400, "italic": false, "file": "BarlowCondensed-Regular.ttf", "license": "BarlowCondensed-OFL.txt" },
+    { "family": "Barlow Condensed", "style": "Bold", "weight": 700, "italic": false, "file": "BarlowCondensed-Bold.ttf", "license": "BarlowCondensed-OFL.txt" },
     { "family": "Archivo Black", "style": "Regular", "weight": 400, "italic": false, "file": "ArchivoBlack-Regular.ttf", "license": "ArchivoBlack-OFL.txt" },
+    { "family": "Space Grotesk", "style": "Regular", "weight": 400, "italic": false, "file": "SpaceGrotesk-Regular.ttf", "license": "SpaceGrotesk-OFL.txt" },
+    { "family": "Space Grotesk", "style": "Bold", "weight": 700, "italic": false, "file": "SpaceGrotesk-Bold.ttf", "license": "SpaceGrotesk-OFL.txt" },
+    { "family": "Playfair Display", "style": "Regular", "weight": 400, "italic": false, "file": "PlayfairDisplay-Regular.ttf", "license": "PlayfairDisplay-OFL.txt" },
+    { "family": "Playfair Display", "style": "Bold", "weight": 700, "italic": false, "file": "PlayfairDisplay-Bold.ttf", "license": "PlayfairDisplay-OFL.txt" },
     { "family": "Zilla Slab", "style": "Regular", "weight": 400, "italic": false, "file": "ZillaSlab-Regular.ttf", "license": "ZillaSlab-OFL.txt" },
-    { "family": "Zilla Slab", "style": "Bold", "weight": 700, "italic": false, "file": "ZillaSlab-Bold.ttf", "license": "ZillaSlab-OFL.txt" }
+    { "family": "Zilla Slab", "style": "Bold", "weight": 700, "italic": false, "file": "ZillaSlab-Bold.ttf", "license": "ZillaSlab-OFL.txt" },
+    { "family": "JetBrains Mono", "style": "Regular", "weight": 400, "italic": false, "file": "JetBrainsMono-Regular.ttf", "license": "JetBrainsMono-OFL.txt" },
+    { "family": "JetBrains Mono", "style": "Bold", "weight": 700, "italic": false, "file": "JetBrainsMono-Bold.ttf", "license": "JetBrainsMono-OFL.txt" },
+    { "family": "Inter", "style": "Regular", "weight": 400, "italic": false, "file": "Inter-Regular.ttf", "license": "Inter-OFL.txt" },
+    { "family": "Inter", "style": "Bold", "weight": 700, "italic": false, "file": "Inter-Bold.ttf", "license": "Inter-OFL.txt" }
   ]
 }

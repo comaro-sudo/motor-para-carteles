@@ -35,13 +35,13 @@ interface PairSpec {
 }
 
 const SPECS: PairSpec[] = [
-  { id: 'condensed', kind: 'condensed', display: ['Bebas Neue', 'Anton', 'League Gothic', 'Oswald', 'Impact'], displayWeight: 400, meta: ['Bahnschrift', 'Arial'], metaWeight: 700 },
-  { id: 'impact-arial', kind: 'condensed', display: ['Impact', 'Haettenschweiler', 'Arial Narrow'], displayWeight: 400, meta: ['Arial'], metaWeight: 700 },
-  { id: 'heavy', kind: 'heavy', display: ['Archivo Black', 'Arial Black', 'Segoe UI Black', 'Franklin Gothic Heavy', 'Arial'], displayWeight: 900, meta: ['Arial', 'Segoe UI'], metaWeight: 700 },
-  { id: 'grotesk', kind: 'heavy', display: ['Bahnschrift', 'Franklin Gothic Medium', 'Trebuchet MS', 'Arial'], displayWeight: 700, meta: ['Bahnschrift', 'Arial'], metaWeight: 400 },
-  { id: 'serif', kind: 'serif', display: ['Georgia', 'Cambria', 'Times New Roman'], displayWeight: 400, meta: ['Georgia', 'Times New Roman'], metaWeight: 400 },
-  { id: 'serif-bold', kind: 'serif', display: ['Zilla Slab', 'Rockwell', 'Georgia', 'Times New Roman'], displayWeight: 700, meta: ['Arial', 'Segoe UI'], metaWeight: 400 },
-  { id: 'mono', kind: 'mono', display: ['Consolas', 'Courier New', 'Lucida Console'], displayWeight: 700, meta: ['Consolas', 'Courier New'], metaWeight: 400 },
+  { id: 'condensed', kind: 'condensed', display: ['Bebas Neue', 'Anton', 'League Gothic', 'Oswald', 'Impact'], displayWeight: 400, meta: ['Bahnschrift', 'Barlow Condensed', 'Inter', 'Arial'], metaWeight: 700 },
+  { id: 'impact-arial', kind: 'condensed', display: ['Impact', 'Anton', 'Oswald', 'Haettenschweiler', 'Arial Narrow'], displayWeight: 400, meta: ['Arial', 'Inter'], metaWeight: 700 },
+  { id: 'heavy', kind: 'heavy', display: ['Archivo Black', 'Arial Black', 'Segoe UI Black', 'Franklin Gothic Heavy', 'Arial'], displayWeight: 900, meta: ['Arial', 'Inter', 'Segoe UI'], metaWeight: 700 },
+  { id: 'grotesk', kind: 'heavy', display: ['Bahnschrift', 'Space Grotesk', 'Franklin Gothic Medium', 'Trebuchet MS', 'Arial'], displayWeight: 700, meta: ['Bahnschrift', 'Space Grotesk', 'Inter', 'Arial'], metaWeight: 400 },
+  { id: 'serif', kind: 'serif', display: ['Georgia', 'Playfair Display', 'Cambria', 'Times New Roman'], displayWeight: 400, meta: ['Georgia', 'Playfair Display', 'Times New Roman'], metaWeight: 400 },
+  { id: 'serif-bold', kind: 'serif', display: ['Zilla Slab', 'Playfair Display', 'Rockwell', 'Georgia', 'Times New Roman'], displayWeight: 700, meta: ['Arial', 'Inter', 'Segoe UI'], metaWeight: 400 },
+  { id: 'mono', kind: 'mono', display: ['Consolas', 'JetBrains Mono', 'Courier New', 'Lucida Console'], displayWeight: 700, meta: ['Consolas', 'JetBrains Mono', 'Courier New'], metaWeight: 400 },
 ];
 
 export interface AvailableFamily {
@@ -69,7 +69,7 @@ export function resolveFontPairs(families: AvailableFamily[]): FontPair[] {
     });
   }
   // One light sans for asides, shared by every pair.
-  const note = pick(['Segoe UI', 'Calibri', 'Helvetica Neue', 'Helvetica', 'Arial']);
+  const note = pick(['Segoe UI', 'Calibri', 'Helvetica Neue', 'Helvetica', 'Inter', 'Arial']);
   if (note) for (const p of out) p.note = { family: note.name, weight: nearest(note.weights, 400) };
   if (!out.length) {
     out.push({ id: 'fallback', kind: 'heavy', display: { family: 'Arial', weight: 700 }, meta: { family: 'Arial', weight: 400 } });
