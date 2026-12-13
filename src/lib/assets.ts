@@ -19,6 +19,7 @@ import {
   type FolderImage,
 } from './backend';
 import { rustAb } from './rustAb';
+import { canvasToBlob, get2d, makeCanvas, type AnyCanvas } from './canvas2d';
 
 /** Imported photos are downscaled to this long side (plenty for 1080-wide social formats and A5 print). */
 export const MAX_SIDE = 2560;
@@ -107,11 +108,11 @@ export async function relinkAsset(id: string, file: Blob): Promise<void> {
     try {
       const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
       if (scale < 1) {
-        const c = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
-        const ctx = c.getContext('2d')!;
+        const c = makeCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
+        const ctx = get2d(c);
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(bmp, 0, 0, c.width, c.height);
-        blob = await c.convertToBlob({ type: file.type === 'image/png' ? 'image/png' : 'image/jpeg', quality: 0.92 });
+        blob = await canvasToBlob(c, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92);
       }
     } finally {
       bmp.close();
@@ -139,8 +140,8 @@ async function mirrorBlob(original: Asset): Promise<{ blob: Blob; bmp: ImageBitm
   try {
     const w = img.width;
     const h = img.height;
-    const c = new OffscreenCanvas(w, h * 3);
-    const ctx = c.getContext('2d')!;
+    const c = makeCanvas(w, h * 3);
+    const ctx = get2d(c);
     ctx.drawImage(img, 0, h); // middle: the original
     ctx.save();
     ctx.scale(1, -1);
@@ -158,8 +159,9 @@ async function mirrorBlob(original: Asset): Promise<{ blob: Blob; bmp: ImageBitm
     };
     fade(h, 0); // top copy: dark at the very top
     fade(2 * h, 3 * h); // bottom copy: dark at the very bottom
-    const blob = await c.convertToBlob({ type: original.mime === 'image/png' ? 'image/png' : 'image/jpeg', quality: 0.9 });
-    return { blob, bmp: c.transferToImageBitmap() };
+    const blob = await canvasToBlob(c, original.mime === 'image/png' ? 'image/png' : 'image/jpeg', 0.9);
+    const bmp = 'transferToImageBitmap' in c ? c.transferToImageBitmap() : await createImageBitmap(c);
+    return { blob, bmp };
   } finally {
     img.close();
   }
@@ -263,12 +265,12 @@ export async function importImageFile(file: File): Promise<Asset> {
     if (scale < 1) {
       width = Math.round(width * scale);
       height = Math.round(height * scale);
-      const c = new OffscreenCanvas(width, height);
-      const ctx = c.getContext('2d')!;
+      const c = makeCanvas(width, height);
+      const ctx = get2d(c);
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bmp, 0, 0, width, height);
       const keepPng = file.type === 'image/png';
-      blob = await c.convertToBlob({ type: keepPng ? 'image/png' : 'image/jpeg', quality: 0.92 });
+      blob = await canvasToBlob(c, keepPng ? 'image/png' : 'image/jpeg', 0.92);
     }
     t.resize = performance.now() - tt;
     tt = performance.now();
@@ -302,16 +304,16 @@ export async function importImageFile(file: File): Promise<Asset> {
  * The bitmap's fully decoded pixels as a canvas (drawn 1:1, no resampling), with its size: what the analysis
  * shrinks. A canvas source is sampled like plain RGBA pixels, which `browser_resize.rs` reproduces.
  */
-function decodedPixels(bmp: ImageBitmap): [OffscreenCanvas, number, number] {
-  const c = new OffscreenCanvas(bmp.width, bmp.height);
-  c.getContext('2d')!.drawImage(bmp, 0, 0);
+function decodedPixels(bmp: ImageBitmap): [AnyCanvas, number, number] {
+  const c = makeCanvas(bmp.width, bmp.height);
+  get2d(c).drawImage(bmp, 0, 0);
   return [c, bmp.width, bmp.height];
 }
 
 /** dHash of an image (near-duplicate check) and which of its bits are reliable. */
 export function hashOf(src: CanvasImageSource, w: number, h: number): { hash: string; hashMask: string } {
-  const c = new OffscreenCanvas(9, 8);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const c = makeCanvas(9, 8);
+  const ctx = get2d(c, { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, w, h, 0, 0, 9, 8);
   const { data } = ctx.getImageData(0, 0, 9, 8);
@@ -393,8 +395,8 @@ const SAMPLE = 48;
 
 /** Average colour, dominant hues and luminance per third, from a 48×48 sample. */
 export function analyze(src: CanvasImageSource, w: number, h: number): PhotoAnalysis {
-  const c = new OffscreenCanvas(SAMPLE, SAMPLE);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const c = makeCanvas(SAMPLE, SAMPLE);
+  const ctx = get2d(c, { willReadFrequently: true });
   ctx.drawImage(src, 0, 0, w, h, 0, 0, SAMPLE, SAMPLE);
   const { data } = ctx.getImageData(0, 0, SAMPLE, SAMPLE);
 
@@ -458,8 +460,8 @@ const Q = 160;
 function gridAndQuality(src: CanvasImageSource, w: number, h: number): Pick<PhotoAnalysis, 'grid' | 'quality'> {
   const qw = w >= h ? Q : Math.max(8, Math.round((Q * w) / h));
   const qh = h > w ? Q : Math.max(8, Math.round((Q * h) / w));
-  const c = new OffscreenCanvas(qw, qh);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const c = makeCanvas(qw, qh);
+  const ctx = get2d(c, { willReadFrequently: true });
   ctx.drawImage(src, 0, 0, w, h, 0, 0, qw, qh);
   const { data } = ctx.getImageData(0, 0, qw, qh);
   const g = new Float32Array(qw * qh);
@@ -516,8 +518,8 @@ const SHAPE = 160;
  * and everything clearly different from it is content.
  */
 function shapeOf(src: CanvasImageSource, w: number, h: number): Pick<PhotoAnalysis, 'background' | 'content'> {
-  const c = new OffscreenCanvas(SHAPE, SHAPE);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const c = makeCanvas(SHAPE, SHAPE);
+  const ctx = get2d(c, { willReadFrequently: true });
   ctx.drawImage(src, 0, 0, w, h, 0, 0, SHAPE, SHAPE);
   const { data } = ctx.getImageData(0, 0, SHAPE, SHAPE);
   const luma = (i: number) => (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;

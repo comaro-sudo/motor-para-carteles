@@ -6,6 +6,7 @@
 import type { InferenceSession } from 'onnxruntime-web';
 import type { Crop } from '../model/types';
 import { aiUltraface } from './backend';
+import { get2d, makeCanvas } from './canvas2d';
 
 const W = 320;
 const H = 240;
@@ -100,16 +101,16 @@ function prepareFacePass(src: CanvasImageSource, w: number, h: number, pass: Pas
   const dh = h * scale;
   const ox = (W - dw) / 2;
   const oy = (H - dh) / 2;
-  const c = new OffscreenCanvas(W, H);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const c = makeCanvas(W, H);
+  const ctx = get2d(c, { willReadFrequently: true });
   let img: CanvasImageSource = src;
   let iw = w;
   let ih = h;
   while (pass.stepped && iw > dw * 2) {
     const nw = Math.round(iw / 2);
     const nh = Math.round(ih / 2);
-    const step = new OffscreenCanvas(nw, nh);
-    const sc = step.getContext('2d')!;
+    const step = makeCanvas(nw, nh);
+    const sc = get2d(step);
     sc.imageSmoothingQuality = 'high';
     sc.drawImage(img, 0, 0, iw, ih, 0, 0, nw, nh);
     img = step;

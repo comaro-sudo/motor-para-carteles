@@ -1,6 +1,6 @@
 # Plan: Flyer Engine on macOS and Linux
 
-Status: **planned 2026-11-28, no code yet.** Asked by the user ("don't write code yet, plan linux and macos ports"). The user's answers are near the end: **Linux first, macOS later (no Mac yet), macOS 14+.** Companion to `android-port-plan.md`; the shared parts (fonts, CMYK profile) are decided once for all ports.
+Status: **in progress (2026-12-13) — Phase 1 (WebKit check) and Phase 2 (Rust portability for Linux) done; ready for Phase 3 (Linux AppImage build under WSL2).** The user's answers are near the end: **Linux first, macOS later (no Mac yet), macOS 14+.** Companion to `android-port-plan.md`; the shared parts (fonts, CMYK profile) are decided once for all ports.
 
 ## Goal
 The same desktop app on a Mac and on a Linux PC: same features, same `.flyer` projects (a show moves between Windows, Mac and Linux untouched), fully offline. Unlike Android, the UI needs almost no change: these are mouse-and-keyboard desktops with big windows.
@@ -67,8 +67,8 @@ This is the part that needs hardware or a service, because **a Mac app can only 
 - `cargo test --lib` runs on each OS (fonts and print tests made OS-aware).
 
 ## Phases
-1. **WebKit check on this PC (1–2 days):** Playwright WebKit against the browser build; run generator, features, BRAILLE; fix what breaks (OffscreenCanvas in workers, font loading, measurement shifts). Benefits all three ports and Safari users of a future web version.
-2. **Rust portability (2–3 days):** font dirs per OS; CMYK profile decision (bundled profile, built-in sRGB); macOS open-file event; OS-aware Rust tests; Chrome lookup in the e2e harness. Windows behaviour unchanged.
+1. **WebKit check on this PC — DONE (2026-12-13):** Ran Playwright WebKit 27.2 against `vite preview`. Found `typeof OffscreenCanvas === 'undefined'` on WebKit builds without OffscreenCanvas (including older WebKitGTK). Added `src/lib/canvas2d.ts` (`makeCanvas`, `get2d`, `canvasToBlob`) with `HTMLCanvasElement` fallback across `assets.ts`, `clean.ts`, `actions.ts`, `faceDetect.ts`, `ai.ts`, `faces.ts` (main-thread face fallback), and `subject.ts` (graceful no-worker fallback when `OffscreenCanvas` is absent; on desktop Tauri, native Rust `ai.rs` handles all 4 ONNX models). Re-tested in WebKit 27.2: `flyer_imaging.wasm` loaded, 6 fixture photos + band logo + sponsor SVG imported, 46 flyers generated and rendered in 3.6 s (visually verified crisp), 0 overlapping text blocks, 1080×1440 PNG export, 0 page/console errors.
+2. **Rust portability — DONE for Linux (2026-12-13, `271fe09`):** Cross-platform recursive `font_dirs()` & OS-aware tests in `src-tauri/src/fonts.rs`; `#[cfg(windows)]` `windows_swop()` + built-in LittleCMS sRGB test in `src-tauri/src/print.rs`; Linux/macOS Chrome/Chromium lookup in `tests/e2e/lib.mjs`. (Remaining before macOS Phase 4: macOS `RunEvent::Opened` + bundled redistributable CMYK profile licence check.)
 3. **Linux build (1–2 days):** WSL2 Ubuntu, `npx tauri build` → AppImage + `.deb`; run it under WSLg; `tauri-driver` smoke test. Optional: test on a real Linux PC or live USB.
 4. **macOS build (2–3 days with a Mac or CI):** universal `.dmg`; menu bar + ⌘ labels; manual checklist on one Apple-silicon Mac (and Intel if available); signing + notarization if it's for other people.
 5. **Release (1 day):** release script / CI for all three; docs (`dev-guide.md`, `installer-plan.md` macOS and Linux sections).

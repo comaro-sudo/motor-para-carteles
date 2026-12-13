@@ -13,6 +13,7 @@ import type { Asset, CleanEdits, Crop } from '../model/types';
 import { getBlob, importImageFile } from './assets';
 import { detectScreenshotUi, detectTags } from '../model/imaging/repair';
 import { findText, inpaint } from './ai';
+import { canvasToBlob, get2d, makeCanvas, type AnyCanvas } from './canvas2d';
 
 /** Detection runs on a copy at most this wide/tall (fast; enough for strips and the hover overlay). */
 const PROBE = 900;
@@ -35,8 +36,8 @@ async function pixelsOf(blob: Blob, maxSide = Infinity) {
     const s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
     const w = Math.max(1, Math.round(bmp.width * s));
     const h = Math.max(1, Math.round(bmp.height * s));
-    const c = new OffscreenCanvas(w, h);
-    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    const c = makeCanvas(w, h);
+    const ctx = get2d(c, { willReadFrequently: true });
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(bmp, 0, 0, w, h);
     return { canvas: c, ctx, image: ctx.getImageData(0, 0, w, h) };
@@ -59,8 +60,8 @@ function cropPixels(img: ImageData, c: Crop): ImageData {
 const nameOf = (a: Asset, suffix: string) => `${a.name}_${suffix}`;
 
 /** Makes the cleaned asset from fixed pixels (full analysis and face detection, like any import). */
-async function derived(original: Asset, canvas: OffscreenCanvas, edits: CleanEdits, png: boolean): Promise<Asset> {
-  const blob = await canvas.convertToBlob({ type: png ? 'image/png' : 'image/jpeg', quality: 0.92 });
+async function derived(original: Asset, canvas: AnyCanvas, edits: CleanEdits, png: boolean): Promise<Asset> {
+  const blob = await canvasToBlob(canvas, png ? 'image/png' : 'image/jpeg', 0.92);
   const ext = png ? 'png' : 'jpg';
   const a = await importImageFile(new File([blob], `${nameOf(original, 'clean')}.${ext}`, { type: blob.type }));
   return { ...a, derivedFrom: original.id, edits };
@@ -92,8 +93,8 @@ export async function cleanPhoto(original: Asset): Promise<Asset | null> {
     const sy = Math.round(strip.y * H);
     const sw = Math.round(strip.w * W);
     const sh = Math.round(strip.h * H);
-    out = new OffscreenCanvas(sw, sh);
-    out.getContext('2d')!.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+    out = makeCanvas(sw, sh);
+    get2d(out).drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
   }
   // Overlay boxes in the cropped picture's coordinates.
   const inCrop = (b: Crop): Crop => (strip ? { x: (b.x - strip.x) / strip.w, y: (b.y - strip.y) / strip.h, w: b.w / strip.w, h: b.h / strip.h } : b);
@@ -115,8 +116,8 @@ export async function cleanLogo(original: Asset): Promise<Asset | null> {
   const H = canvas.height;
   const sw = Math.max(1, Math.round(box.w * W));
   const sh = Math.max(1, Math.round(box.h * H));
-  const out = new OffscreenCanvas(sw, sh);
-  out.getContext('2d')!.drawImage(canvas, Math.round(box.x * W), Math.round(box.y * H), sw, sh, 0, 0, sw, sh);
+  const out = makeCanvas(sw, sh);
+  get2d(out).drawImage(canvas, Math.round(box.x * W), Math.round(box.y * H), sw, sh, 0, 0, sw, sh);
   const hex = `#${bg.rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
   return derived(original, out, { key: hex, crop: box }, true);
 }

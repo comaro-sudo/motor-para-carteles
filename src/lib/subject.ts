@@ -8,6 +8,7 @@
  */
 import { getBlob } from './assets';
 import { aiSubjectBackend, aiSubjectMask, inTauri } from './backend';
+import { get2d, makeCanvas } from './canvas2d';
 import { rustAb } from './rustAb';
 import { maskToBytes, maskToGrid, SIZE } from './subjectMath';
 
@@ -46,6 +47,10 @@ const ready = (w: Worker, gpu: boolean) =>
 
 function getPool() {
   pool ??= (async () => {
+    if (typeof OffscreenCanvas === 'undefined') {
+      subjectStats.ep = 'none';
+      return { slots: [], ep: 'none' as SubjectBackend };
+    }
     const first = spawn();
     const ep = await ready(first, true);
     const slots: Slot[] = [{ worker: first, busy: false }];
@@ -89,8 +94,8 @@ function pump() {
 
 async function runNativeSubject(bitmap: ImageBitmap): Promise<{ grid: number[]; mask: Uint8Array }> {
   const t0 = performance.now();
-  const c = new OffscreenCanvas(SIZE, SIZE);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const c = makeCanvas(SIZE, SIZE);
+  const ctx = get2d(c, { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height, 0, 0, SIZE, SIZE);
   bitmap.close();

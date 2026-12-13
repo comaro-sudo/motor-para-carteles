@@ -5,6 +5,7 @@
 import { detectorSize, textBoxes } from '../model/imaging/textBoxes';
 import type { Crop } from '../model/types';
 import { aiMiganInpaint, aiPpocrDet, inTauri } from './backend';
+import { get2d, makeCanvas } from './canvas2d';
 import { rustAb } from './rustAb';
 
 let worker: Worker | null = null;
@@ -38,8 +39,8 @@ export async function findText(blob: Blob): Promise<Crop[]> {
   if (inTauri && rustAb.nativeAi) {
     try {
       const { w, h } = detectorSize(bitmap.width, bitmap.height);
-      const c = new OffscreenCanvas(w, h);
-      const g = c.getContext('2d', { willReadFrequently: true })!;
+      const c = makeCanvas(w, h);
+      const g = get2d(c, { willReadFrequently: true });
       g.drawImage(bitmap, 0, 0, w, h);
       bitmap.close();
       const probs = await aiPpocrDet(g.getImageData(0, 0, w, h).data, w, h);

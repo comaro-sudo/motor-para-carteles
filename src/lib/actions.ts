@@ -26,6 +26,7 @@ import * as backend from './backend';
 import { rustAb } from './rustAb';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
 import { measureText } from './measure';
+import { canvasToBlob, get2d, makeCanvas } from './canvas2d';
 
 export const BATCH_SIZE = 24;
 
@@ -324,15 +325,15 @@ export async function ensureCutouts() {
       const mask = await maskFor(id);
       if (!mask) return null;
       const side = Math.round(Math.sqrt(mask.length));
-      const c = new OffscreenCanvas(side, side);
+      const c = makeCanvas(side, side);
       const img = new ImageData(side, side);
       for (let i = 0; i < mask.length; i++) {
         const v = mask[i];
         img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
         img.data[i * 4 + 3] = 255;
       }
-      c.getContext('2d')!.putImageData(img, 0, 0);
-      const blob = await c.convertToBlob({ type: 'image/png' });
+      get2d(c).putImageData(img, 0, 0);
+      const blob = await canvasToBlob(c, 'image/png');
       const photo = useProject.getState().assets[id];
       const asset = makeAsset({ name: `${photo.name}_cutout`, width: side, height: side, mime: 'image/png', cutoutOf: id });
       registerBlob(asset.id, blob);
@@ -816,9 +817,9 @@ export const actions = {
       const doc = useDoc.getState().doc;
       const ab = doc.artboard;
       const bmp = await createImageBitmap(await renderPng(doc));
-      const c = new OffscreenCanvas(bmp.width, bmp.height);
-      c.getContext('2d')!.drawImage(bmp, 0, 0);
-      const jpeg = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.95 })).arrayBuffer());
+      const c = makeCanvas(bmp.width, bmp.height);
+      get2d(c).drawImage(bmp, 0, 0);
+      const jpeg = new Uint8Array(await (await canvasToBlob(c, 'image/jpeg', 0.95)).arrayBuffer());
       const bleed = Math.round((ab.bleed * bmp.width) / ab.width);
       const dpi = (300 * bmp.width) / ab.width;
       const title = exportBase(doc);

@@ -26,6 +26,10 @@ export const FACE_WORKERS = Math.max(1, Math.min(3, (globalThis.navigator?.hardw
 
 function pool(): Slot[] | null {
   if (slots || broken) return slots;
+  if (typeof OffscreenCanvas === 'undefined') {
+    broken = true;
+    return null;
+  }
   try {
     slots = Array.from({ length: FACE_WORKERS }, () => {
       const worker = new Worker(new URL('./faceWorker.ts', import.meta.url), { type: 'module' });
