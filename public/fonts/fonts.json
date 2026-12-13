@@ -1,5 +1,5 @@
 {
-  "note": "Fonts shipped with Flyer Engine (SIL Open Font License 1.1), so flyers look the same on every PC. Source: github.com/google/fonts (ofl/). See docs/installer-plan.md §6.",
+  "note": "Fonts shipped with Flyer Engine (SIL Open Font License 1.1), so flyers look the same on every PC. Source: github.com/google/fonts (ofl/). See docs/plans/installer-plan.md §6.",
   "faces": [
     { "family": "Bebas Neue", "style": "Regular", "weight": 400, "italic": false, "file": "BebasNeue-Regular.ttf", "license": "BebasNeue-OFL.txt" },
     { "family": "Archivo Black", "style": "Regular", "weight": 400, "italic": false, "file": "ArchivoBlack-Regular.ttf", "license": "ArchivoBlack-OFL.txt" },

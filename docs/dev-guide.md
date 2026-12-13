@@ -17,7 +17,11 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Browser only (no system fonts; save/export become downloads) | `npm run dev` → http://localhost:1420 |
 | Unit tests (model) | `npm test` (Vitest, `src/**/*.test.ts`) |
 | Type-check + web build | `npm run build` |
-| Rust tests | `cd src-tauri; cargo test --lib` |
+| Rust tests | `cd src-tauri; cargo test --lib` (app: fonts, files, print, imaging, native AI) and `cd crates/flyer-imaging; cargo test --release` (shared pixel code, its pixels checked against TS and Edge) |
+| Rebuild the WASM pixel module | `npm run build:wasm` → `public/wasm/flyer_imaging.wasm` (needs the `wasm32-unknown-unknown` Rust target; only after changing `crates/flyer-imaging` exports) |
+| Pixel-code timings | `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts` (PowerShell: `$env:BENCH=1; …`); skipped in `npm test` |
+| Rust vs TS A/B in the real app | `node scripts/bench-rust-ab.mjs` (needs the release exe; switches in `src/lib/rustAb.ts`, `window.__flyer.ab`) |
+| Set-times e2e | `npm run test:e2e:settimes` (BRAILLE, writes `output/set-times-*`) |
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
 | **Windows installers** | `npm run release` → `release\Flyer-Engine_<version>_x64-setup.exe` and `…_arm64-setup.exe` + `release\README.txt` (which one to download, SHA-256). `npm run release -- x64` (or `arm64`) builds one. Keep `version` in `package.json` and `tauri.conf.json` the same. Silent install for tests: `<setup>.exe /S`. Test the installed copy: `DESKTOP_EXE="%LOCALAPPDATA%\Flyer Enginelyer-engine.exe" npm run test:e2e:desktop`. The bundle identifier `com.flyerengine.desktop` is frozen from the first public release: never change it again. See `installer-plan.md` |
 | Restore reference repos | `.\scripts\clone-reference-repos.ps1` |
@@ -29,6 +33,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 - Fonts shipped with the app: `public/fonts/` + `fonts.json` (OFL: Bebas Neue, Archivo Black, Zilla Slab). They win over installed fonts of the same name. Licences in **About**.
 - This dev PC is **ARM64**: the x64 installer is cross-compiled (`--target x86_64-pc-windows-msvc`) and runs here under x64 emulation.
 - Offline check: `npm run test:e2e:desktop` fails on any request that leaves the app. `DESKTOP_EXE=<path>` runs it against an installed copy.
+- Native AI (`src-tauri/src/ai.rs`, `ort` crate): the first `cargo build` downloads ONNX Runtime and `DirectML.dll` into `%LOCALAPPDATA%\ort.pyke.io` (internet needed once, at build time only) and copies `DirectML.dll` next to the exe. `npm run release` ships it in the installer (beside `flyer-engine.exe`); without it the app falls back to the CPU.
 
 **Shortcut:** `Flyer Engine.lnk` in the project root points to the release exe. It's created by `scripts\make-shortcut.ps1` and git-ignored. Re-run the script if the exe moves. Rebuild the release exe (`npx tauri build --no-bundle`) after code changes, or the shortcut keeps launching the old build.
 

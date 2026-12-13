@@ -108,3 +108,13 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [x] Print PDF with bleed and crop marks (2026-11-22, done.md)
 - [x] CMYK PDF/X-1a (2026-11-22, done.md); open: one formal Acrobat Preflight check by a print shop
 - [x] QR code element (2026-11-22, done.md)
+
+**Planned (2026-12-12):** identical photo analysis in TS and Rust (needed before committing the Rust folder import, phase 2) — `analysis-parity-plan.md`; waiting for the user's answers to its 3 questions.
+
+**Open (2026-12-12):** analyse imported photos from decoded pixels so browser and Rust palettes match (`plans/analysis-parity-plan.md` → "Found 2026-12-12 (later)"); needs the user's OK (changes the analysis of new imports).
+
+**Open (2026-12-13):**
+- DirectML redistribution licence text → `public/licenses/` + About (installer-plan.md §1).
+- Stage C: Rust thumbnail renderer (`plans/rust-ab-stage-c-renderer.md`), after the commit; only with a pixel-diff check of every layout against Konva.
+- Track 5: algorithmic `patchFill` (frontier queue + early exit) A/B (`plans/rust-ab-plan.md`).
+

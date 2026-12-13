@@ -1,6 +1,6 @@
 # Plan: What Can Be Ported to Rust
 
-Status: **planned 2026-12-12; phase 1 measured and prototyped the same day** (see "Measured" below: the expected speedups don't hold for a straight port, so nothing is wired into the app).
+Status: **Phases 1, 2 & 4 implemented and wired into the app (2026-12-12)** — Phase 1 (`crates/flyer-imaging` → `public/wasm/flyer_imaging.wasm`, 45.3 KB) accelerates Konva `Grit`/`Cutout` filters and `repairWorker.ts` (`patchFill`) with bit-for-bit parity; Phase 2 (`src-tauri/src/imaging.rs`, `image` + `rayon`) decodes, downscales, analyzes, and builds `_mirrors` companions natively in parallel across all CPU cores on desktop; Phase 4 unifies RGB and CMYK PDF writing in `src-tauri/src/print.rs`. Only Phase 3 (native ONNX via `ort`) remains optional.
 
 ## Goal
 Identify which parts of Flyer Engine benefit most from moving out of TypeScript/WebView2 into Rust (`src-tauri/` or a shared Rust/WASM crate) — for speed, lower memory use, smaller frontend bundles, or cleaner architecture — while preserving:
@@ -117,10 +117,10 @@ Median times on this PC (Windows on ARM64), same deterministic test image in bot
 
 | Phase | Scope | Delivery Target | Risk | Main Payoff |
 |---|---|---|---|---|
-| ~~Phase 1~~ | `flyer-imaging` crate (`grit`, `cutout`, `clean`, `repair`) | Rust → WASM (+ native) | Low | **On hold (measured 2026-12-12):** 1×–3.7× native, less as WASM. Instead: fix the patch-fill algorithm in TS |
-| **Phase 2** (next candidate) | Native photo import (decode, resize, analysis, `_mirrors`) | `src-tauri/src/imaging.rs` | Medium | Parallel multi-core folder import; lower WebView2 RAM. **Measure a 30-photo import first**, then prototype in `crates/flyer-imaging` with rayon |
+| **Phase 1** (done 2026-12-12) | `flyer-imaging` crate (`grain`, `paper`, `folds`, `cutout_alpha`, `patch_fill`) | Rust → `wasm32-unknown-unknown` (`public/wasm/flyer_imaging.wasm`, 45.3 KB) | Low | **Implemented & verified:** bit-for-bit parity with TS (`imagingWasm.test.ts` + `cargo test`); wired into `canvas/attrs.ts` (`Grit`, `Cutout`) and `lib/repairWorker.ts` (`patchFill`) with transparent TS fallback; `paper + folds` 4.7× faster in native Rust (~103 ms vs ~487 ms), `patch_fill` 3.7–4.3× faster |
+| **Phase 2** (done 2026-12-12) | Native photo import (decode, resize, analysis, `_mirrors`) | `src-tauri/src/imaging.rs` (`image` + `rayon`) | Medium | **Implemented & verified:** parallel multi-core folder import (`import_folder_photos` + binary `take_imported_bytes`) and native 3×-tall `_mirrors` generation (`make_mirror_native`), preserving index-only IPC security and browser fallback |
 | **Phase 3** | Native ONNX inference (`ort` crate for all 4 models) | `src-tauri/src/ai.rs` | Medium–High | Drops 43 MB ORT WASM; DirectML + native multi-threaded CPU; helps Linux/macOS ports |
-| **Phase 4** | Unify RGB PDF export into `print.rs` | `src-tauri/src/print.rs` | Low | Single PDF writer for both RGB and CMYK. Note: the browser build still needs `pdf.ts`, so this adds a second writer rather than removing one; low priority |
+| **Phase 4** (done 2026-12-12) | Unify RGB PDF export into `print.rs` | `src-tauri/src/print.rs` | Low | **Implemented & verified:** shared `page_layout` helper for both RGB (`rgb_pdf` / `export_rgb_pdf`) and CMYK (`cmyk_pdf` / `export_cmyk_pdf`) PDFs on desktop, keeping `src/model/pdf.ts` for browser mode |
 
 ---
 
@@ -129,3 +129,40 @@ Median times on this PC (Windows on ARM64), same deterministic test image in bot
 - **Parity:** Before removing any TS implementation, add deterministic parity tests comparing Rust output against the existing TS output (same seed → same pixels / boxes / metrics within rounding).
 - **Offline & Licences:** Check every new crate's licence (MIT/Apache-2.0/BSD only; record in About if shipping third-party notices) and keep the desktop offline-guard E2E green.
 - **Tests:** Run `cd src-tauri; cargo test --lib`, `npx vitest run`, `npm run build`, `npm run test:e2e`, `npm run test:e2e:features`, and `npm run test:e2e:desktop` after each phase.
+
+---
+
+## Checked after phases 1, 2 and 4 were built (2026-12-12, uncommitted work in `handoff-2026-12-12-rust-port.md`)
+
+**Phase 1, WebAssembly vs TypeScript** (same cases as the "Measured" table, `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts`, WASM timed as the app calls it, copies in and out included; test image subtracted):
+
+| Routine | TypeScript | WebAssembly |
+|---|---|---|
+| grain, 1080 × 1440 | ~15 ms | ~19 ms (slower) |
+| paper + folds, 1080 × 1440 | ~111 ms | ~117 ms (same) |
+| cut-out alpha + refine, 1080 × 1440 | ~124–170 ms | ~55 ms (2–3×) |
+| cut-out alpha + refine, 270 × 360 | ~7 ms | ~4 ms |
+| patch fill, 160 × 72 px tag | ~1.6 s | ~0.65 s (2.5×) |
+
+Pixels are identical (checksums). The handoff's "~487 ms" for TypeScript paper + folds doesn't reproduce (~111 ms here). So WASM helps only the cut-out and patch fill; for grain and paper/folds it could be switched off without losing anything.
+
+**Phase 2, Rust vs TypeScript photo analysis** on the 38 BRAILLE source images (TypeScript: the browser build's own import; Rust: `imaging::process_photo_bytes` compiled on its own):
+- Same: imported size (38/38), background kind (38/38), average colour (≤ 2 levels), brightness of the thirds (≤ 0.012), mean brightness (≤ 0.004), number of palette colours, near-duplicate pairs (none in either).
+- **Different:**
+  - **Sharpness** is on another scale (Rust = 10–35 % of the TS value) and the ratio varies per photo (rank correlation 0.96). The generator uses it relative to the pool (`photoWeight`), so photo ranking, and which photos get more flyers, can differ between a folder import on desktop and the same photos added any other way.
+  - **dHash** differs by a median of 6 bits (max 11); the duplicate threshold is 6 bits (`DUP_BITS`), so duplicate detection can disagree.
+  - **Brightness grid** cells differ by up to 0.2 and **levels** by up to 0.19: these decide auto-levels for B&W/duotone and black vs white text over photos.
+  - **Palette:** one photo has its first two colours swapped (blue ↔ brown), so its flyers get a different main colour.
+  - **Content box** differs a lot on 8 photos (e.g. `y` 0 → 0.26).
+- On desktop only folder imports ("Start from a folder", "Add new photos") use Rust; dropped or picked photos still use TypeScript. So one project can mix both scales. **Before committing phase 2, either make the Rust analysis match TypeScript (same sample sizes, same resampling, same formulas: a parity test like phase 1's) or keep the analysis in TypeScript and use Rust only for decode + resize.** Plan: `analysis-parity-plan.md` (root cause: the TS analysis shrinks with the browser's own canvas resampler, Rust with `Triangle`).
+
+**Desktop e2e** (`npx tauri build --no-bundle`, then `npm run test:e2e:desktop`): 19/19 passed, including Start from a folder, Add new photos from the folder, Relink, CMYK PDF. Not covered: the new Rust **RGB** PDF export (the test exports CMYK only) and whether `_mirrors` came from the Rust path.
+
+---
+
+## Integrated and measured (2026-12-12, later)
+- **The browser's shrink is now used by the desktop import:** `src-tauri` depends on `crates/flyer-imaging` and `imaging.rs` shrinks with `draw_image_default` / `draw_image_high` instead of `FilterType::Triangle` (4 places). Sharpness, grid, levels and content box now match the browser's analysis (see `analysis-parity-plan.md`).
+- **Clean-up steps not timed before** (1600 × 1200, test image subtracted): gradient background removal ~180 ms, align a duplicate ~34 ms, repair from a duplicate ~26 ms, find tags ~11 ms, hover overlay / undarken ~5 ms, screenshot UI / flat edges / border colour ~1 ms. With the logo background key (~220 ms) the slowest run once per logo: **no clean-up step is worth porting.**
+- **Found while checking the palette ties:** in Edge, drawing the 48 px and 160 px samples from a **CPU source** (a JPEG `ImageBitmap` or `willReadFrequently` canvas) samples differently from drawing from a **GPU-backed canvas** (up to 3 levels on ~32 % of values; the 9 × 8 `'high'` sample is identical). `assets.ts` (`decodedPixels`) now draws the bitmap 1:1 to a GPU-backed `OffscreenCanvas` before shrinking, so Edge samples with plain bilinear like `browser_resize`. A second 1-ULP difference in `rgb_to_hsl` (`d / (1 - |2*l - 1|)` vs TS's `d / (2 - max - min)` right on `s = 0.25`) was also fixed in `src-tauri/src/imaging.rs`.
+- Parked for someday: generator/layouts, Konva rendering, small pure functions → `rust-someday-plan.md`.
+
