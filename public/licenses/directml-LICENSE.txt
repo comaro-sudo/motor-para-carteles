@@ -1,0 +1,12 @@
+Microsoft DirectML (DirectML.dll)
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+DirectML.dll is redistributed with Flyer Engine for Windows GPU-accelerated
+ONNX inference under the Microsoft Software License Terms for
+Microsoft.AI.DirectML:
+  https://www.nuget.org/packages/Microsoft.AI.DirectML/license
+
+ONNX Runtime (bundled statically via the `ort` crate)
+Copyright (c) Microsoft Corporation.
+Licensed under the MIT License:
+  https://github.com/microsoft/onnxruntime/blob/main/LICENSE

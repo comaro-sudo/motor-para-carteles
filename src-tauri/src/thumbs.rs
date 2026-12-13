@@ -35,9 +35,6 @@ const GRAIN_STRENGTH: f64 = 0.09;
 #[derive(Clone)]
 pub struct CachedImage {
     pub rgba: Arc<RgbaImage>,
-    /// Original natural dimensions before thumbnail-cache downscale (for crop/mask alignment).
-    pub orig_w: u32,
-    pub orig_h: u32,
 }
 
 #[derive(Default)]
@@ -106,8 +103,6 @@ pub struct ThumbText {
     pub align: String,
     #[serde(default = "one_two")]
     pub line_height: f64,
-    #[serde(default)]
-    pub letter_spacing: f64,
     #[serde(default)]
     pub stroke: String,
     #[serde(default)]
@@ -260,7 +255,7 @@ fn decode_image_for_cache(bytes: &[u8]) -> Result<CachedImage, String> {
     } else {
         img.to_rgba8()
     };
-    Ok(CachedImage { rgba: Arc::new(rgba), orig_w, orig_h })
+    Ok(CachedImage { rgba: Arc::new(rgba) })
 }
 
 fn apply_hsl_shift(data: &mut [u8], sat_delta: f64, lum_delta: f64) {
@@ -650,7 +645,8 @@ fn render_text_element(
     let pixels = pm.data_mut();
     let fill_rgb = hex_to_rgb(&el.fill);
     let has_shadow = el.shadow.unwrap_or(false);
-    let has_stroke = el.stroke_width > 0.0 && !el.stroke.is_empty();
+    let stroke_px = (el.stroke_width as f32) * font_px;
+    let has_stroke = stroke_px >= 0.35 && !el.stroke.is_empty();
     let stroke_rgb = if has_stroke { hex_to_rgb(&el.stroke) } else { [0, 0, 0] };
 
     let mut passes: Vec<(i32, i32, [u8; 3], f32)> = Vec::new();
@@ -658,8 +654,9 @@ fn render_text_element(
         passes.push((1, 2, [0, 0, 0], 0.55));
     }
     if has_stroke {
+        let sa = (stroke_px * 0.55).clamp(0.2, 1.0);
         for (ox, oy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-            passes.push((ox, oy, stroke_rgb, 1.0));
+            passes.push((ox, oy, stroke_rgb, sa));
         }
     }
     passes.push((0, 0, fill_rgb, 1.0));
@@ -925,7 +922,7 @@ mod tests {
         let mut assets = HashMap::new();
         assets.insert(
             "p1".to_string(),
-            CachedImage { rgba: Arc::new(img), orig_w: 200, orig_h: 260 },
+            CachedImage { rgba: Arc::new(img) },
         );
         let doc = ThumbDoc {
             artboard: ThumbArtboard { width: 1080.0, height: 1440.0, background: "#111111".into() },
@@ -942,7 +939,7 @@ mod tests {
                     x: 0.05, y: 0.06, w: 0.9, rotation: 0.0, opacity: 1.0, visible: true,
                     text: "BRAILLE".into(), font_family: "Bebas Neue".into(), font_weight: 400,
                     italic: false, font_size: 0.14, fill: "#ffffff".into(), align: "center".into(),
-                    line_height: 1.0, letter_spacing: 0.0, stroke: String::new(), stroke_width: 0.0,
+                    line_height: 1.0, stroke: String::new(), stroke_width: 0.0,
                     stretch: None, shadow: Some(true), label: None, arc: None,
                 }),
             ],

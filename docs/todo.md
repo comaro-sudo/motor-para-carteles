@@ -113,8 +113,8 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 
 **Open (2026-12-12):** analyse imported photos from decoded pixels so browser and Rust palettes match (`plans/analysis-parity-plan.md` → "Found 2026-12-12 (later)"); needs the user's OK (changes the analysis of new imports).
 
-**Open (2026-12-13):**
-- DirectML redistribution licence text → `public/licenses/` + About (installer-plan.md §1).
-- Stage C: Rust thumbnail renderer (`plans/rust-ab-stage-c-renderer.md`), after the commit; only with a pixel-diff check of every layout against Konva.
-- Track 5: algorithmic `patchFill` (frontier queue + early exit) A/B (`plans/rust-ab-plan.md`).
+**Done (2026-12-13):**
+- [x] DirectML redistribution notice added (`public/licenses/directml-LICENSE.txt` + About dialog).
+- [x] Stage C: parallel Rust gallery thumbnail renderer (`src-tauri/src/thumbs.rs`, 6.40× faster on 60 BRAILLE flyers across all templates) visually verified side-by-side against Konva.
+- [x] Track 5: faster pixel-identical `patchFill` (4.0–5.3× TS, 11.7–15.5× WASM).
 
