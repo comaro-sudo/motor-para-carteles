@@ -294,9 +294,16 @@ fn custom_profile_path(app: &AppHandle) -> Option<PathBuf> {
 }
 
 fn windows_swop() -> Option<PathBuf> {
-    let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
-    let p = PathBuf::from(windir).join(r"System32\spool\drivers\color\RSWOP.icm");
-    p.is_file().then_some(p)
+    #[cfg(windows)]
+    {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+        let p = PathBuf::from(windir).join(r"System32\spool\drivers\color\RSWOP.icm");
+        return p.is_file().then_some(p);
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
 }
 
 /// The profile in use: the user's, else Windows' SWOP. None when neither exists.
@@ -447,8 +454,7 @@ mod tests {
 
     #[test]
     fn rejects_rgb_profiles() {
-        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
-        let Ok(srgb) = std::fs::read(PathBuf::from(windir).join(r"System32\spool\drivers\color\sRGB Color Space Profile.icm")) else { return };
+        let srgb = Profile::new_srgb().icc().expect("built-in sRGB ICC bytes");
         assert!(check_profile(&srgb).is_err());
         assert!(check_profile(b"not a profile").is_err());
     }

@@ -18,6 +18,17 @@ export const FIXTURES = path.join(ROOT, 'tests/e2e/fixtures');
  */
 function findEdge() {
   if (process.env.EDGE_PATH) return process.env.EDGE_PATH;
+  if (process.platform === 'darwin') {
+    for (const p of [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    ]) if (fs.existsSync(p)) return p;
+  }
+  if (process.platform === 'linux') {
+    for (const p of ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'])
+      if (fs.existsSync(p)) return p;
+  }
   const app = 'C:/Program Files (x86)/Microsoft/Edge/Application';
   try {
     const versions = fs

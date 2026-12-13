@@ -31,10 +31,30 @@ pub struct FontState(pub Mutex<Option<Vec<FontInfo>>>);
 
 fn font_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
-    dirs.push(Path::new(&windir).join("Fonts"));
-    if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        dirs.push(Path::new(&local).join(r"Microsoft\Windows\Fonts"));
+    #[cfg(target_os = "windows")]
+    {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+        dirs.push(Path::new(&windir).join("Fonts"));
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            dirs.push(Path::new(&local).join(r"Microsoft\Windows\Fonts"));
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        dirs.push(PathBuf::from("/System/Library/Fonts"));
+        dirs.push(PathBuf::from("/Library/Fonts"));
+        if let Ok(home) = std::env::var("HOME") {
+            dirs.push(Path::new(&home).join("Library/Fonts"));
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        dirs.push(PathBuf::from("/usr/share/fonts"));
+        dirs.push(PathBuf::from("/usr/local/share/fonts"));
+        if let Ok(home) = std::env::var("HOME") {
+            dirs.push(Path::new(&home).join(".local/share/fonts"));
+            dirs.push(Path::new(&home).join(".fonts"));
+        }
     }
     dirs
 }
@@ -135,21 +155,32 @@ pub fn extract_face(data: &[u8], index: u32) -> Option<Vec<u8>> {
     Some(out)
 }
 
+fn walk_font_dir(dir: &Path, depth: u8, out: &mut Vec<FontInfo>) {
+    if depth == 0 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            walk_font_dir(&path, depth - 1, out);
+            continue;
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase());
+        if !matches!(ext.as_deref(), Some("ttf" | "otf" | "ttc" | "otc")) {
+            continue;
+        }
+        out.extend(parse_file(&path));
+    }
+}
+
 pub fn scan() -> Vec<FontInfo> {
     let mut out = Vec::new();
     for dir in font_dirs() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let ext = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.to_ascii_lowercase());
-            if !matches!(ext.as_deref(), Some("ttf" | "otf" | "ttc" | "otc")) {
-                continue;
-            }
-            out.extend(parse_file(&path));
-        }
+        walk_font_dir(&dir, 6, &mut out);
     }
     out.sort_by(|a, b| {
         a.family
@@ -199,8 +230,20 @@ pub async fn font_bytes(
 mod tests {
     #[test]
     fn collection_faces_become_standalone_fonts() {
-        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
-        let path = std::path::Path::new(&windir).join(r"Fonts\cambria.ttc");
+        #[cfg(target_os = "windows")]
+        let path = {
+            let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+            Some(std::path::Path::new(&windir).join(r"Fonts\cambria.ttc"))
+        };
+        #[cfg(target_os = "macos")]
+        let path = Some(std::path::PathBuf::from("/System/Library/Fonts/Helvetica.ttc"));
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        let path = super::scan()
+            .into_iter()
+            .find(|f| f.face_index > 0)
+            .map(|f| f.path);
+
+        let Some(path) = path else { return };
         let Ok(data) = std::fs::read(&path) else { return }; // not on every PC
         let n = ttf_parser::fonts_in_collection(&data).unwrap();
         assert!(n >= 2);
@@ -212,7 +255,7 @@ mod tests {
             assert_eq!(a.number_of_glyphs(), b.number_of_glyphs());
             assert_eq!(super::read_name(&a, &[ttf_parser::name_id::FAMILY]), super::read_name(&b, &[ttf_parser::name_id::FAMILY]));
         }
-        // Cambria Math (face 1) is listed by the scan now.
+        #[cfg(target_os = "windows")]
         assert!(super::scan().iter().any(|f| f.family == "Cambria Math"));
     }
 
@@ -226,6 +269,7 @@ mod tests {
     fn scan_finds_fonts() {
         let list = super::scan();
         assert!(!list.is_empty(), "no fonts found");
+        #[cfg(target_os = "windows")]
         assert!(list.iter().any(|f| f.family == "Arial"), "Arial missing");
     }
 }
