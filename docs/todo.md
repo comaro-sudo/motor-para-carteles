@@ -1,7 +1,7 @@
 # TODO
 
 ## Next up (suggested order)
-Last reconciled with the completion log and working tree: **2026-11-22**. Completed implementation details live in `done.md`.
+Last reconciled with the completion log and working tree: **2026-12-13**. Completed implementation details live in `done.md`.
 
 **Decisions (user, 2026-11-21)**: logo outline subtler (0.6 trigger, 40%, white logos only); bundle ID `com.flyerengine.desktop`; no code signing for now (accept the SmartScreen warning); clean-VM tests skipped for now; subject-detection model up to ~50 MB; image clean-up safe fixes apply automatically with Revert; work through the list in a row, one commit per item.
 
@@ -109,12 +109,15 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [x] CMYK PDF/X-1a (2026-11-22, done.md); open: one formal Acrobat Preflight check by a print shop
 - [x] QR code element (2026-11-22, done.md)
 
-**Planned (2026-12-12):** identical photo analysis in TS and Rust (needed before committing the Rust folder import, phase 2) — `analysis-parity-plan.md`; waiting for the user's answers to its 3 questions.
-
-**Open (2026-12-12):** analyse imported photos from decoded pixels so browser and Rust palettes match (`plans/analysis-parity-plan.md` → "Found 2026-12-12 (later)"); needs the user's OK (changes the analysis of new imports).
-
 **Done (2026-12-13):**
 - [x] DirectML redistribution notice added (`public/licenses/directml-LICENSE.txt` + About dialog).
 - [x] Stage C: parallel Rust gallery thumbnail renderer (`src-tauri/src/thumbs.rs`, 6.40× faster on 60 BRAILLE flyers across all templates) visually verified side-by-side against Konva.
 - [x] Track 5: faster pixel-identical `patchFill` (4.0–5.3× TS, 11.7–15.5× WASM).
+- [x] Desktop ports (`plans/desktop-ports-plan.md`): Phase 1 WebKit `HTMLCanvasElement` fallback (`canvas2d.ts`, verified in Playwright WebKit 27.2), Phase 2 Linux/macOS Rust portability (`fonts.rs`, `print.rs`, `tests/e2e/lib.mjs`), Phase 3 Linux ARM64 AppImage built & smoke-tested in WSL2, Phase 4 macOS code prep (`RunEvent::Opened`, native menu bar, `⌘` labels), Phase 5 GitHub Actions CI + cross-platform release workflows (`plans/ci-release-plan.md`), bundled CC0 CMYK ICC profile (`plans/cmyk-profile-plan.md`), and 7 additional bundled OFL font families (`plans/bundled-fonts-plan.md`).
+- [x] Photo analysis parity (`plans/analysis-parity-plan.md`): resolved via `browser_resize.rs` + decoded-pixel analysis + 1-ULP saturation fix (36/38 BRAILLE palette parity).
+
+**Still open (waiting on user input / external hardware):**
+- Android port (`plans/android-port-plan.md`): waiting on answers to its 6 design questions.
+- Print-shop check: one formal Acrobat Preflight (PDF/X-1a) check of an exported CMYK PDF.
+- Optional signing: Windows code signing and Apple Developer signing/notarization secrets for public releases.
 

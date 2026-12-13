@@ -117,6 +117,22 @@ export default function App() {
         if (res) return actions.openStartup(res.name, res.json);
         if (useProject.getState().variants.length === 0) useUi.getState().openShowDialog('create');
       });
+    // macOS: double-clicking a .flyer while the app is already open emits flyer://open-file.
+    let unlisten: (() => void) | undefined;
+    if (inTauri) {
+      void import('@tauri-apps/api/event').then(({ listen }) =>
+        listen('flyer://open-file', () => {
+          void startupProject()
+            .catch(() => null)
+            .then((res) => res && actions.openStartup(res.name, res.json));
+        }).then((fn) => {
+          unlisten = fn;
+        }),
+      );
+    }
+    return () => {
+      unlisten?.();
+    };
   }, [initFonts]);
 
   useEffect(() => {

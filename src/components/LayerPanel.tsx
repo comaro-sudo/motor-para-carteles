@@ -1,4 +1,5 @@
 import { useDoc } from '../store/docStore';
+import { modKey } from '../lib/platform';
 
 export function LayerPanel() {
   const elements = useDoc((s) => s.doc.elements);
@@ -49,10 +50,10 @@ export function LayerPanel() {
       {selectedId && (
         <div className="layer-actions">
           <button onClick={() => move(selectedId, 'top')} title="Bring to front">⤒</button>
-          <button onClick={() => move(selectedId, 1)} title="Bring forward (Ctrl+])">↑</button>
-          <button onClick={() => move(selectedId, -1)} title="Send backward (Ctrl+[)">↓</button>
+          <button onClick={() => move(selectedId, 1)} title={`Bring forward (${modKey(']')})`}>↑</button>
+          <button onClick={() => move(selectedId, -1)} title={`Send backward (${modKey('[')})`}>↓</button>
           <button onClick={() => move(selectedId, 'bottom')} title="Send to back">⤓</button>
-          <button onClick={() => duplicate(selectedId)} title="Duplicate (Ctrl+D)">⧉</button>
+          <button onClick={() => duplicate(selectedId)} title={`Duplicate (${modKey('D')})`}>⧉</button>
           <button onClick={() => remove(selectedId)} title="Delete (Del)">✕</button>
         </div>
       )}

@@ -5,6 +5,7 @@ import { useDoc } from '../store/docStore';
 import { useProject } from '../store/projectStore';
 import { linkIn } from '../model/qr';
 import { inTauri, printProfileName } from '../lib/backend';
+import { modKey } from '../lib/platform';
 import { AboutDialog } from './AboutDialog';
 
 export function Toolbar() {
@@ -29,10 +30,10 @@ export function Toolbar() {
     <header className="toolbar">
       <div className="brand">FLYER ENGINE</div>
       <div className="tb-group">
-        <button onClick={actions.newFile} title="New show (Ctrl+N)">New</button>
-        <button onClick={actions.open} title="Open (Ctrl+O)">Open</button>
-        <button onClick={() => actions.save()} title="Save (Ctrl+S)">Save</button>
-        <button onClick={() => actions.save(true)} title="Save As (Ctrl+Shift+S)">Save As</button>
+        <button onClick={actions.newFile} title={`New show (${modKey('N')})`}>New</button>
+        <button onClick={actions.open} title={`Open (${modKey('O')})`}>Open</button>
+        <button onClick={() => actions.save()} title={`Save (${modKey('S')})`}>Save</button>
+        <button onClick={() => actions.save(true)} title={`Save As (${modKey('Shift+S')})`}>Save As</button>
       </div>
       {editing && (
         <>
@@ -86,8 +87,8 @@ export function Toolbar() {
             />
           </div>
           <div className="tb-group">
-            <button onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">Undo</button>
-            <button onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Y)">Redo</button>
+            <button onClick={undo} disabled={!canUndo} title={`Undo (${modKey('Z')})`}>Undo</button>
+            <button onClick={redo} disabled={!canRedo} title={`Redo (${modKey('Y')})`}>Redo</button>
           </div>
         </>
       )}
@@ -118,13 +119,13 @@ export function Toolbar() {
                 <button disabled={!inTauri || !pdfMenu.profile} onClick={() => (setPdfMenu(null), void actions.exportPdfCmyk())} data-testid="export-pdf-cmyk" title={inTauri ? 'PDF/X-1a in CMYK through the print profile' : 'Desktop app only'}>
                   CMYK PDF{pdfMenu.profile ? ` (${pdfMenu.profile})` : ''}
                 </button>
-                <button disabled={!inTauri} onClick={() => (setPdfMenu(null), void actions.choosePrintProfile())} data-testid="print-profile" title="Your print shop's CMYK profile (.icc). Without one: Windows' US web coated (SWOP).">
+                <button disabled={!inTauri} onClick={() => (setPdfMenu(null), void actions.choosePrintProfile())} data-testid="print-profile" title="Your print shop's CMYK profile (.icc). Without one: built-in US web coated (SWOP).">
                   Print profile…
                 </button>
               </div>
             )}
           </span>
-          <button className="primary" onClick={actions.exportPng} title="Export this flyer as PNG (Ctrl+E)">
+          <button className="primary" onClick={actions.exportPng} title={`Export this flyer as PNG (${modKey('E')})`}>
             Export PNG
           </button>
         </>

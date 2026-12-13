@@ -7,7 +7,8 @@ mod thumbs;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(ai::AiState::default())
         .manage(fonts::FontState::default())
@@ -48,7 +49,30 @@ pub fn run() {
             imaging::import_folder_photos,
             imaging::take_imported_bytes,
             imaging::make_mirror_native,
-        ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        ]);
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.menu(|handle| tauri::menu::Menu::default(handle));
+    }
+
+    let app = builder
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|_app_handle, _event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = _event {
+            use tauri::{Emitter, Manager};
+            let state = _app_handle.state::<files::ProjectState>();
+            for url in urls {
+                if let Ok(path) = url.to_file_path() {
+                    if state.queue_open(path) {
+                        let _ = _app_handle.emit("flyer://open-file", ());
+                        break;
+                    }
+                }
+            }
+        }
+    });
 }

@@ -30,11 +30,21 @@ pub struct ProjectState {
     /// The folder the project was started from (P3). Kept next to the project in
     /// `<name>.assets/.source-folder`, read and written only here: the path never reaches the webview.
     source: Mutex<Option<PathBuf>>,
+    /// `.flyer` queued by an OS open-file event (macOS `RunEvent::Opened`).
+    queued_open: Mutex<Option<PathBuf>>,
 }
 
 impl ProjectState {
     pub(crate) fn relink_path(&self, index: usize) -> Option<PathBuf> {
         self.relink_files.lock().unwrap().get(index).cloned()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn queue_open(&self, path: PathBuf) -> bool {
+        if startup_file(std::iter::once(path)).map(|p| *self.queued_open.lock().unwrap() = Some(p)).is_some() {
+            return true;
+        }
+        false
     }
 }
 
@@ -264,15 +274,20 @@ pub async fn open_project(app: AppHandle, state: tauri::State<'_, ProjectState>)
     Ok(Some(OpenedProject { name, json }))
 }
 
-/// The `.flyer` the app was started with (double-click in Explorer, via the installer's file
-/// association). Read here like `open_project`: only its name and JSON go to the webview. Once per run.
+/// The `.flyer` the app was started with (double-click in Explorer/Finder, via file association).
+/// Checks OS open-file queue first (macOS `RunEvent::Opened`), then `argv` once per run.
+/// Read here like `open_project`: only its name and JSON go to the webview.
 #[tauri::command]
 pub fn startup_project(state: tauri::State<'_, ProjectState>) -> Result<Option<OpenedProject>, String> {
-    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        return Ok(None);
-    }
-    let Some(path) = startup_file(std::env::args_os().skip(1).map(PathBuf::from)) else {
+    static ARGV_TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let path = state.queued_open.lock().unwrap().take().or_else(|| {
+        if ARGV_TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            None
+        } else {
+            startup_file(std::env::args_os().skip(1).map(PathBuf::from))
+        }
+    });
+    let Some(path) = path else {
         return Ok(None);
     };
     let json = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
