@@ -15,6 +15,8 @@ export interface RustAbFlags {
   nativeRgbPdf: boolean;
   /** Phase 3: Native Rust ONNX inference via `ort` (DirectML + multi-threaded CPU) in `ai.rs`. */
   nativeAi: boolean;
+  /** Stage C: Parallel Rust gallery thumbnail renderer (`tiny-skia` + `cosmic-text` + `rayon`) in `thumbs.rs`. */
+  nativeThumbs: boolean;
 }
 
 export const rustAb: RustAbFlags = {
@@ -24,6 +26,7 @@ export const rustAb: RustAbFlags = {
   nativeMirror: false,
   nativeRgbPdf: true,
   nativeAi: true,
+  nativeThumbs: true,
 };
 
 export function setRustAb(patch: Partial<RustAbFlags>): RustAbFlags {

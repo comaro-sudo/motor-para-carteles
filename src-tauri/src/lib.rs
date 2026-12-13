@@ -3,6 +3,7 @@ mod files;
 mod fonts;
 mod imaging;
 mod print;
+mod thumbs;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -12,12 +13,16 @@ pub fn run() {
         .manage(fonts::FontState::default())
         .manage(files::ProjectState::default())
         .manage(imaging::ImportCache::default())
+        .manage(thumbs::ThumbState::default())
         .invoke_handler(tauri::generate_handler![
             ai::ai_subject_backend,
             ai::ai_subject_mask,
             ai::ai_ultraface,
             ai::ai_ppocr_det,
             ai::ai_migan_inpaint,
+            thumbs::thumb_cache_asset,
+            thumbs::thumb_clear_cache,
+            thumbs::render_thumbs_batch,
             fonts::list_fonts,
             fonts::font_bytes,
             files::export_png,

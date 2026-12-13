@@ -15,6 +15,7 @@ import {
   inTauri,
   makeMirrorNative,
   takeImportedBytes,
+  thumbClearCache,
   type FolderImage,
 } from './backend';
 import { rustAb } from './rustAb';
@@ -60,6 +61,7 @@ export function clearAssets() {
   blobs.clear();
   images.clear();
   useAssetUrls.setState({ urls: {} });
+  void thumbClearCache();
 }
 
 export function loadImageElement(src: string): Promise<HTMLImageElement> {

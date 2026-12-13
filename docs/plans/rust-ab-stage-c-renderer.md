@@ -1,7 +1,7 @@
 # Stage C A/B Plan: Parallel Rust Thumbnail Renderer vs Konva
 
 Parent plan: [rust-ab-plan.md](rust-ab-plan.md) (Track 6 / `rust-someday-plan.md` §2).
-Status: **measured 2026-12-12 — PASSED GO GATE (41×–53× faster: 802 thumbnails in 0.33–0.43 s vs Konva's 17.7 s).**
+Status: **built & verified 2026-12-13 (`src-tauri/src/thumbs.rs`, 6.40× faster in-app across 60 real BRAILLE flyers, 19/19 desktop E2E passed).**
 
 ## Goal
 Test whether rendering batch thumbnails in parallel Rust (`tiny-skia` + `cosmic-text` + `rayon`) meaningfully cuts the **17.7 s** Konva thumbnail bottleneck on an 802-flyer BRAILLE batch — **prototyping 1 template (`poster`) first** before touching the other 14 templates.
@@ -40,4 +40,4 @@ From the BRAILLE E2E timing log (`802 flyers`):
 - **138 `poster` thumbnails (PNG):** single-thread **248 ms** (1.8 ms/thumb) | `rayon` **82 ms** (0.6 ms/thumb).
 - **802 thumbnails (`rayon`):** **331 ms (0.33 s)** PNG (avg 217 KB) | **427 ms (0.43 s)** JPEG q=85 (avg 33 KB) — vs Konva's **17.7 s** (**41×–53× faster**; **19× faster** even including pre-decoding all 36 photos from disk).
 - **Visual check:** sample colour & B&W+grain thumbnails rendered cleanly with crisp `Bebas Neue` text, drop shadows, and keyed white BRAILLE logo.
-- **Verdict:** **GO (biggest single speed win in the entire app)**, best scoped to gallery thumbnails while keeping Konva for the interactive editor and full-res PNG export.
+- **Verdict:** **BUILT & VERIFIED (2026-12-13)** — wired into `src-tauri/src/thumbs.rs` (`thumb_cache_asset`, `thumb_clear_cache`, `render_thumbs_batch`) and `src/lib/actions.ts` (`pumpThumbs` in chunks of 24 behind `rustAb.nativeThumbs = true`; Konva fallback for `arc` text and tape). In-app A/B (`node scripts/bench-rust-ab.mjs`, 60 real BRAILLE flyers across all templates, 320 px JPEG, incl. IPC): **Konva 3,033 ms (50.5 ms/t) → Rust 474 ms (7.9 ms/t, 60/60 native) — 6.40× faster**. `test:e2e:desktop` **19/19 passed**.

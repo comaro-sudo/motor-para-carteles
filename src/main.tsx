@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { renderPng, renderThumbnail } from "./canvas/render";
-import { actions, batchTimings, buildEnv, ensureCutouts, openFromJson, prepTimings } from "./lib/actions";
+import { actions, batchTimings, buildEnv, ensureCutouts, openFromJson, prepTimings, thumbsIdle } from "./lib/actions";
 import { buildFlyer, cutsFaces } from "./model/generator";
 import { findText, inpaint } from "./lib/ai";
 import { importImageFile, importTimings } from "./lib/assets";
@@ -19,8 +19,8 @@ import { useDoc } from "./store/docStore";
 import { useProject } from "./store/projectStore";
 import { initImagingWasm, isImagingWasmReady, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill } from "./lib/imagingWasm";
 import { rustAb, setRustAb } from "./lib/rustAb";
-import { clearAssets, importFolderImages, makeMirrorAsset } from "./lib/assets";
-import { exportRgbPdf, pickSourceFolder } from "./lib/backend";
+import { clearAssets, getBlob, importFolderImages, makeMirrorAsset } from "./lib/assets";
+import { exportRgbPdf, pickSourceFolder, renderThumbsBatchNative, thumbCacheAsset } from "./lib/backend";
 import { cutoutAlpha } from "./model/effects/cutout";
 import { folds, grain, paper } from "./model/effects/grit";
 import { patchFill } from "./model/imaging/repair";
@@ -44,7 +44,7 @@ void initImagingWasm();
     ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf },
     wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill },
     pickSourceFolder, importFolderImages, makeMirrorAsset, mirroredFaces, clearAssets, exportRgbPdf,
-    subjectFor, clearSubjectCache,
+    subjectFor, clearSubjectCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
   },
   coversFace: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText).length > 0,
   faceOverlaps: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText),

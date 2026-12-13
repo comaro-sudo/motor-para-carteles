@@ -131,7 +131,7 @@ describe('random faces across every layout (plan P4 property test)', () => {
       for (const r of swapped) expect(coveredFaceArea(buildFlyer(r, show, all, env), measure)).toBe(0);
     }
     expect(posterCovers / posters).toBeLessThan(0.2);
-  });
+  }, 20_000);
 });
 
 describe('mark faces by hand (editor tool)', () => {

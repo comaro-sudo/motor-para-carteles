@@ -91,9 +91,80 @@ function flushThumbs() {
   useProject.setState((s) => ({ thumbs: { ...s.thumbs, ...add } }));
 }
 
+async function ensureThumbAssets(docs: FlyerDoc[]) {
+  const needed = new Set<string>();
+  for (const doc of docs) {
+    for (const el of doc.elements) {
+      if (el.type === 'image') {
+        needed.add(el.assetId);
+        if (el.cutout) needed.add(el.cutout.maskId);
+      }
+    }
+  }
+  await Promise.all(
+    [...needed].map(async (id) => {
+      const blob = getBlob(id);
+      if (!blob || blob.type === 'image/svg+xml') return;
+      try {
+        await backend.thumbCacheAsset(id, blob);
+      } catch {
+        /* missing or undecodable asset: falls back cleanly */
+      }
+    }),
+  );
+}
+
 async function pumpThumbs() {
   let last = performance.now();
   while (thumbQueue.length) {
+    if (backend.inTauri && rustAb.nativeThumbs) {
+      // Pop a chunk of up to 24 flyers and render them in parallel on Rust's rayon pool.
+      const batch: { id: string; gen: number | undefined; doc: FlyerDoc }[] = [];
+      while (thumbQueue.length && batch.length < 24) {
+        const id = thumbQueue.shift()!;
+        const gen = thumbGen.get(id);
+        const v = useProject.getState().variants.find((x) => x.id === id);
+        if (v) batch.push({ id, gen, doc: v.doc });
+      }
+      if (!batch.length) continue;
+      try {
+        await ensureThumbAssets(batch.map((b) => b.doc));
+        const urls = await backend.renderThumbsBatchNative(batch.map((b) => b.doc), 320);
+        for (let i = 0; i < batch.length; i++) {
+          const item = batch[i];
+          if (thumbGen.get(item.id) !== item.gen) continue;
+          const url = urls[i];
+          if (url) {
+            pending[item.id] = url;
+          } else {
+            // Flyer uses arc text or tape: render just this card with Konva.
+            try {
+              const konvaUrl = await renderThumbnail(item.doc);
+              if (thumbGen.get(item.id) === item.gen) pending[item.id] = konvaUrl;
+            } catch (e) {
+              console.warn('thumbnail fallback failed', e);
+            }
+          }
+        }
+        flushThumbs();
+        last = performance.now();
+        continue;
+      } catch (e) {
+        console.warn('native thumbnail batch failed, falling back to Konva', e);
+        for (const item of batch) {
+          if (thumbGen.get(item.id) !== item.gen) continue;
+          try {
+            const url = await renderThumbnail(item.doc);
+            if (thumbGen.get(item.id) === item.gen) pending[item.id] = url;
+          } catch (err) {
+            console.warn('thumbnail failed', err);
+          }
+        }
+        flushThumbs();
+        last = performance.now();
+        continue;
+      }
+    }
     const id = thumbQueue.shift()!;
     const gen = thumbGen.get(id);
     const v = useProject.getState().variants.find((x) => x.id === id);

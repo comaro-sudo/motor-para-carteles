@@ -367,3 +367,28 @@ export async function aiMiganInpaint(rgba: Uint8ClampedArray, mask: Uint8Array, 
   });
   return new Uint8ClampedArray(buf);
 }
+
+// --- Native parallel gallery thumbnails (desktop only; src-tauri/src/thumbs.rs) -----------------
+
+import type { FlyerDoc } from '../model/types';
+
+const thumbUploaded = new Set<string>();
+
+export async function thumbCacheAsset(id: string, blob: Blob): Promise<void> {
+  if (!inTauri || thumbUploaded.has(id)) return;
+  await invoke('thumb_cache_asset', await raw(blob), { headers: { 'x-asset-id': id } });
+  thumbUploaded.add(id);
+}
+
+export async function thumbClearCache(): Promise<void> {
+  thumbUploaded.clear();
+  if (!inTauri) return;
+  await invoke('thumb_clear_cache');
+}
+
+export async function renderThumbsBatchNative(docs: FlyerDoc[], width = 320): Promise<(string | null)[]> {
+  return invoke<(string | null)[]>('render_thumbs_batch', {
+    docs: docs.map((d) => ({ artboard: d.artboard, elements: d.elements })),
+    width,
+  });
+}

@@ -353,6 +353,53 @@ try {
   console.log(`  PP-OCR findText:        Web ${track4.ocrWebMs} ms (${track4.ocrA} boxes) | Rust ort ${track4.ocrRustMs} ms (${track4.ocrB} boxes) | ${(track4.ocrWebMs / track4.ocrRustMs).toFixed(2)}×`);
   console.log(`  MI-GAN inpaint 640×480: Web ${track4.inpWebMs} ms | Rust ort ${track4.inpRustMs} ms | ${(track4.inpWebMs / track4.inpRustMs).toFixed(2)}×`);
 
+  // --- Track 6: Stage C — Parallel Rust Gallery Thumbnails vs Konva -------------------------
+  console.log('\n=== Track 6: Stage C — Gallery Thumbnails (Konva vs Rust tiny-skia + rayon) ===');
+  const brailleFlyer = path.join(ROOT, 'reference/test-shows/braille/output/braille.flyer');
+  if (fs.existsSync(brailleFlyer)) {
+    const json = fs.readFileSync(brailleFlyer, 'utf8');
+    const track6 = await page.evaluate(async (projectJson) => {
+      const { ab, openFromJson, useProject, renderThumbnail } = window.__flyer;
+      await openFromJson('braille.flyer', projectJson);
+      await ab.thumbsIdle();
+      const variants = useProject.getState().variants.slice(0, 60);
+      const docs = variants.map((v) => v.doc);
+
+      // A: Konva renderThumbnail sequentially (60 real BRAILLE flyers across all templates)
+      ab.setFlags({ nativeThumbs: false });
+      const tKonva0 = performance.now();
+      let konvaBytes = 0;
+      for (const d of docs) {
+        const u = await renderThumbnail(d, 320);
+        konvaBytes += u.length;
+      }
+      const konvaMs = performance.now() - tKonva0;
+
+      // B: Rust parallel render_thumbs_batch (same 60 flyers, assets already cached by openFromJson)
+      ab.setFlags({ nativeThumbs: true });
+      const tRust0 = performance.now();
+      let rustBytes = 0;
+      let rustCount = 0;
+      for (let i = 0; i < docs.length; i += 24) {
+        const chunk = docs.slice(i, i + 24);
+        const urls = await ab.renderThumbsBatchNative(chunk, 320);
+        for (const u of urls) {
+          if (u) { rustBytes += u.length; rustCount++; }
+        }
+      }
+      const rustMs = performance.now() - tRust0;
+      return {
+        n: docs.length,
+        konvaMs: +konvaMs.toFixed(0),
+        konvaAvgKb: +(konvaBytes / docs.length / 1024).toFixed(1),
+        rustMs: +rustMs.toFixed(0),
+        rustCount,
+        rustAvgKb: +(rustBytes / Math.max(1, rustCount) / 1024).toFixed(1),
+      };
+    }, json);
+    console.log(`  60 BRAILLE flyers (320px JPEG): Konva ${track6.konvaMs} ms (${(track6.konvaMs / track6.n).toFixed(1)} ms/t, ${track6.konvaAvgKb} KB) | Rust ${track6.rustMs} ms (${(track6.rustMs / track6.n).toFixed(1)} ms/t, ${track6.rustCount}/${track6.n} native, ${track6.rustAvgKb} KB) | ${(track6.konvaMs / track6.rustMs).toFixed(2)}×`);
+  }
+
   await browser.disconnect();
 } finally {
   kill(app);
