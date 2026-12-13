@@ -94,10 +94,13 @@ const CANDIDATES: PosterOptions[] = (() => {
 function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   const ctx = inColumn(full, o.topCol); // top block
   const bctx = inColumn(full, o.bottomCol); // bottom block
+  const fullSw = writer(full).f.sw;
   const w = writer(ctx);
   const bw = writer(bctx);
   const { f, copy } = w;
   const bf = bw.f;
+  const topFull = o.topCol === 'full';
+  const botFull = o.bottomCol === 'full';
   const { show, fonts, style } = ctx;
   const { display, meta } = fonts;
   const photos: FlyerElement[] = [];
@@ -128,7 +131,7 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   const upper: { make: (yAt: number) => FlyerElement; h: number }[] = []; // headAtBottom: built bottom-up later
   if (show.ageLimit.trim()) {
     top.push(
-      w.text('ageLimit', 'meta', 'Age limit', show.ageLimit.trim().toUpperCase(), meta, f.sw * 0.035, f.sy, {
+      w.text('ageLimit', 'meta', 'Age limit', show.ageLimit.trim().toUpperCase(), meta, fullSw * 0.035, f.sy, {
         ...metaStyle,
         align: 'right',
         x: (f.sx + f.sw * 0.7) / f.W,
@@ -138,10 +141,10 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   }
   if (show.presenter.trim()) {
     const v = `${show.presenter.trim()} ${copy.presents}`.toUpperCase();
-    const px = w.fit(v, meta, TRACK, f.sw * 0.6, f.sw * 0.03, f.sw * 0.02);
+    const px = w.fit(v, meta, TRACK, topFull ? f.sw * 0.6 : f.sw * 0.95, fullSw * 0.03, fullSw * 0.02);
     if (o.headAtBottom) {
       // Moved above the lineup: sized and wrapped in the bottom block's column.
-      const bpx = bw.fit(v, meta, TRACK, bf.sw * 0.6, bf.sw * 0.03, bf.sw * 0.02);
+      const bpx = bw.fit(v, meta, TRACK, botFull ? bf.sw * 0.6 : bf.sw * 0.95, fullSw * 0.03, fullSw * 0.02);
       upper.push({ h: bpx * bw.lines(v, meta, bpx, TRACK) + f.gap * 0.6, make: (yAt) => bw.text('presenter', 'meta', 'Presenter', v, meta, bpx, yAt, bottomMeta) });
     }
     else top.push(w.text('presenter', 'meta', 'Presenter', v, meta, px, y, metaStyle));
@@ -152,10 +155,10 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   const eventOnly = !!style.hideBandName && head.bind === 'eventName';
   if ((head.bind === 'headliner' || eventOnly) && show.eventName.trim()) {
     const v = show.eventName.trim().toUpperCase();
-    const px = w.fit(v, meta, TRACK, f.sw * 0.7, f.sw * 0.06, f.sw * 0.03);
+    const px = w.fit(v, meta, TRACK, topFull ? f.sw * 0.7 : f.sw * 0.95, fullSw * 0.06, fullSw * 0.03);
     const h = px * w.lines(v, meta, px, TRACK) + f.gap * 0.6;
     if (o.headAtBottom) {
-      const bpx = bw.fit(v, meta, TRACK, bf.sw * 0.7, bf.sw * 0.06, bf.sw * 0.03);
+      const bpx = bw.fit(v, meta, TRACK, botFull ? bf.sw * 0.7 : bf.sw * 0.95, fullSw * 0.06, fullSw * 0.03);
       upper.push({ h: bpx * bw.lines(v, meta, bpx, TRACK) + f.gap * 0.6, make: (yAt) => bw.text('eventName', 'meta', 'Event name', v, meta, bpx, yAt, bottomMeta) });
     }
     else top.push(w.text('eventName', 'meta', 'Event name', v, meta, px, y, metaStyle));
@@ -196,19 +199,19 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
     y += r.h + f.gap * 0.5;
   }
   if (show.headlinerOrigin.trim() && head.bind === 'headliner' && !o.headAtBottom) {
-    const px = f.sw * 0.03;
+    const px = fullSw * 0.03;
     top.push(w.text('headlinerOrigin', 'meta', 'Main band origin', show.headlinerOrigin.trim().toUpperCase(), meta, px, y, metaStyle));
     y += px + f.gap * 0.3;
   }
   if (show.releaseNote?.trim() && !o.headAtBottom) {
     const v = show.releaseNote.trim().toUpperCase();
-    const px = w.fit(v, meta, TRACK, f.sw * 0.8, f.sw * 0.03, f.sw * 0.02);
+    const px = w.fit(v, meta, TRACK, topFull ? f.sw * 0.8 : f.sw * 0.95, fullSw * 0.03, fullSw * 0.02);
     top.push(w.text('releaseNote', 'meta', 'Release note', v, meta, px, y, metaStyle));
     y += px + f.gap * 0.4;
   }
   if (show.releaseNote?.trim() && o.headAtBottom) {
     const v = show.releaseNote.trim().toUpperCase();
-    const bpx = bw.fit(v, meta, TRACK, bf.sw * 0.8, bf.sw * 0.03, bf.sw * 0.02);
+    const bpx = bw.fit(v, meta, TRACK, botFull ? bf.sw * 0.8 : bf.sw * 0.95, fullSw * 0.03, fullSw * 0.02);
     upper.push({ h: bpx + f.gap * 0.4, make: (yAt) => bw.text('releaseNote', 'meta', 'Release note', v, meta, bpx, yAt, bottomMeta) });
   }
 
@@ -218,7 +221,7 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
 
   const small = (bind: 'tickets' | 'address', name: string, value: string) => {
     if (!value) return;
-    const px = bw.fit(value, meta, TRACK, bf.sw * 0.95, bf.sw * 0.03, bf.sw * 0.02);
+    const px = bw.fit(value, meta, TRACK, bf.sw * 0.96, fullSw * 0.03, fullSw * 0.02);
     cursor -= px * bw.lines(value, meta, px, TRACK);
     bottom.push(bw.text(bind, 'meta', name, value, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 0.5;
@@ -228,38 +231,41 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
 
   const venue = venueText(show, copy);
   if (venue) {
-    const px = bw.fit(venue, meta, TRACK, bf.sw * 0.9, bf.sw * 0.045, bf.sw * 0.025);
+    const px = bw.fit(venue, meta, TRACK, botFull ? bf.sw * 0.9 : bf.sw * 0.96, fullSw * 0.045, fullSw * 0.025);
     cursor -= px * bw.lines(venue, meta, px, TRACK);
     bottom.push(bw.text('venue', 'meta', 'Venue', venue, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 0.6;
   }
   const date = formatShowDate(show.date, ctx.locale, 'dots', show.dateStyle);
   if (date) {
-    const px = bw.fit(date, meta, TRACK, bf.sw * 0.6, bf.sw * 0.06, bf.sw * 0.03);
+    const px = bw.fit(date, meta, TRACK, botFull ? bf.sw * 0.6 : bf.sw * 0.96, fullSw * 0.06, fullSw * 0.03);
     cursor -= px;
     bottom.push(bw.text('date', 'meta', 'Date', date, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 2;
   }
   const listed = show.support.filter((a) => a.name.trim());
   const sup = supportText(show.support);
-  const supMax = (logo ? bf.sw * 0.15 : headPx / o.headScale) * 0.45;
+  const supMax = (logo ? fullSw * 0.15 : headPx / o.headScale) * 0.45;
+  const supMin = botFull ? fullSw * 0.04 : fullSw * 0.032;
+  const supW = botFull ? bf.sw * 0.8 : bf.sw * 0.96;
   if (listed.length && listed.length <= STACK_MAX) {
     // One act per line: band name, plus its city smaller in a lighter font.
-    const block = actLines(bctx, bw, listed, display, 0, { targetW: bf.sw * 0.8, maxPx: supMax, minPx: bf.sw * 0.04, align: bctx.style.align, fill: bottomFg, shadow: bottomDark });
+    const block = actLines(bctx, bw, listed, display, 0, { targetW: supW, maxPx: supMax, minPx: supMin, align: bctx.style.align, fill: bottomFg, shadow: bottomDark });
     cursor -= block.height;
     for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap * 0.5;
   } else if (sup) {
     // More acts than fit stacked: one flowing line, cities smaller (user 2026-11-27).
-    const block = actsFlow(bctx, bw, listed, display, 0, { sep: SUPPORT_SEPARATOR, maxW: bf.sw * 0.8, maxPx: supMax, minPx: bf.sw * 0.04, maxLines: 1, align: bctx.style.align, fill: bottomFg, shadow: bottomDark, lineHeight: 1.1 });
+    const block = actsFlow(bctx, bw, listed, display, 0, { sep: SUPPORT_SEPARATOR, maxW: supW, maxPx: supMax, minPx: supMin, maxLines: 1, align: bctx.style.align, fill: bottomFg, shadow: bottomDark, lineHeight: 1.1 });
     cursor -= block.height;
     for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap * 0.5;
   }
   if (listed.length && show.supportLabel.trim()) {
-    const lpx = bf.sw * 0.028;
+    const lbl = show.supportLabel.trim().toUpperCase();
+    const lpx = bw.fit(lbl, meta, TRACK, bf.sw * 0.96, fullSw * 0.028, fullSw * 0.02);
     cursor -= lpx;
-    bottom.push(bw.text('supportLabel', 'meta', 'Support label', show.supportLabel.trim().toUpperCase(), meta, lpx, cursor, bottomMeta));
+    bottom.push(bw.text('supportLabel', 'meta', 'Support label', lbl, meta, lpx, cursor, bottomMeta));
     cursor -= f.gap;
   }
   if (o.headAtBottom) {

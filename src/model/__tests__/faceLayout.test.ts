@@ -178,4 +178,37 @@ describe('stacking order', () => {
     expect(coveredFaceArea(over, measure)).toBeGreaterThan(0);
     expect(faceOverlaps(behind, measure)).toHaveLength(0);
   });
+
+  it('side-column poster keeps full readable show-info font sizes instead of shrinking by COLUMN_W', () => {
+    const { info, assets } = fixture();
+    const baseShow = {
+      ...info,
+      headliner: 'BRAILLE',
+      eventName: 'BRAILLE Y AMIGOS',
+      date: '2027-01-16',
+      venue: 'Nodriza Estudio',
+      city: 'Monterrey',
+      state: 'N.L.',
+      priceDoor: '$100 MXN',
+      supportLabel: 'Nos acompañan',
+      support: [act('Punkis'), act('Dependientes'), act('213 Quintas'), act('Imperio', 'Monclova'), act('Funeral Hymn', 'Altamira')],
+    };
+    const withFaces = (faces: Crop[]) => ({
+      ...assets,
+      p: { ...makeAsset({ width: 1080, height: 1440, analysis: { avg: '#111111', palette: [], lumaTop: 0.2, lumaMid: 0.2, lumaBottom: 0.2, faces } }), id: 'p' },
+    });
+    const recipe = { templateId: 'poster', photoId: 'p', seed: 1, style: style({ align: 'center', density: 'full' }) };
+    const fullDoc = buildFlyer(recipe, { ...baseShow, photoIds: ['p'] }, withFaces([{ x: 0.35, y: 0.35, w: 0.25, h: 0.2 }]), { ...env, locale: 'es-MX' });
+    const sideDoc = buildFlyer(recipe, { ...baseShow, photoIds: ['p'] }, withFaces([{ x: 0.62, y: 0.68, w: 0.32, h: 0.26 }]), { ...env, locale: 'es-MX' });
+    const fontSizeOf = (d: typeof fullDoc, bind: string) => {
+      const el = d.elements.find((e) => e.type === 'text' && e.bind === bind);
+      return el && el.type === 'text' ? el.fontSize : 0;
+    };
+    const sideDate = sideDoc.elements.find((e) => e.type === 'text' && e.bind === 'date');
+    expect(sideDate && sideDate.type === 'text' && sideDate.align).toBe('left');
+    for (const bind of ['date', 'venue', 'address', 'tickets', 'supportLabel']) {
+      expect(fontSizeOf(sideDoc, bind), bind).toBeGreaterThanOrEqual(fontSizeOf(fullDoc, bind) * 0.8);
+    }
+    expect(coveredFaceArea(sideDoc, measure)).toBe(0);
+  });
 });
