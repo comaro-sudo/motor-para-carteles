@@ -10,6 +10,7 @@ const OTHER = [
   { name: 'ONNX Runtime & ONNX Runtime Web', license: 'MIT', file: null },
   { name: 'Microsoft DirectML (Windows GPU acceleration)', license: 'Microsoft Redistribution', file: '/licenses/directml-LICENSE.txt' },
   { name: 'Little CMS (CMYK print PDF colour conversion)', license: 'MIT', file: '/licenses/littlecms-LICENSE.txt' },
+  { name: 'Compact ICC Profiles — CGATS001Compat-v2-micro (default CMYK profile)', license: 'CC0-1.0 (Public Domain)', file: '/licenses/compact-icc-LICENSE.txt' },
   { name: 'QR Code Generator (qrcode-generator)', license: 'MIT', file: null },
   { name: 'Tauri, React, Konva, zustand', license: 'MIT / Apache-2.0', file: null },
 ];

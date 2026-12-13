@@ -307,11 +307,24 @@ fn windows_swop() -> Option<PathBuf> {
 }
 
 /// The profile in use: the user's, else Windows' SWOP. None when neither exists.
+/// Bundled CC0 1.0 (Public Domain) US Web Coated (SWOP) / CGATS TR 001 compatible CMYK ICC v2 profile
+/// from saucecontrol/Compact-ICC-Profiles, used when no custom print profile or Windows RSWOP.icm exists.
+const BUNDLED_CMYK_ICC: &[u8] = include_bytes!("../profiles/CGATS001Compat-v2-micro.icc");
+
+pub fn bundled_profile() -> Option<PrintProfile> {
+    let name = check_profile(BUNDLED_CMYK_ICC).ok()?;
+    Some(PrintProfile { icc: BUNDLED_CMYK_ICC.to_vec(), name })
+}
+
 pub fn current_profile(app: &AppHandle) -> Option<PrintProfile> {
-    let path = custom_profile_path(app).filter(|p| p.is_file()).or_else(windows_swop)?;
-    let icc = std::fs::read(&path).ok()?;
-    let name = check_profile(&icc).ok()?;
-    Some(PrintProfile { icc, name })
+    if let Some(path) = custom_profile_path(app).filter(|p| p.is_file()).or_else(windows_swop) {
+        if let Ok(icc) = std::fs::read(&path) {
+            if let Ok(name) = check_profile(&icc) {
+                return Some(PrintProfile { icc, name });
+            }
+        }
+    }
+    bundled_profile()
 }
 
 /// Name of the print profile in use (for the export menu), or None.
@@ -432,13 +445,20 @@ fn pdf_date() -> String {
 mod tests {
     use super::*;
 
-    fn swop() -> Option<Vec<u8>> {
-        windows_swop().and_then(|p| std::fs::read(p).ok())
+    fn swop() -> Vec<u8> {
+        windows_swop().and_then(|p| std::fs::read(p).ok()).unwrap_or_else(|| BUNDLED_CMYK_ICC.to_vec())
+    }
+
+    #[test]
+    fn bundled_profile_is_valid_cmyk() {
+        let p = bundled_profile().expect("bundled CMYK profile must parse");
+        assert!(!p.name.is_empty());
+        assert_eq!(p.icc.len(), BUNDLED_CMYK_ICC.len());
     }
 
     #[test]
     fn converts_through_the_profile() {
-        let Some(icc) = swop() else { return };
+        let icc = swop();
         assert!(check_profile(&icc).is_ok());
         // white, black, red, a mid grey
         let rgba = [255, 255, 255, 255, 0, 0, 0, 255, 255, 0, 0, 255, 128, 128, 128, 255];
@@ -461,7 +481,7 @@ mod tests {
 
     #[test]
     fn pdf_x1a_structure() {
-        let icc = swop().unwrap_or_else(|| vec![0u8; 128]);
+        let icc = swop();
         let cmyk = vec![0u8; 4 * 1819 * 2551];
         let pdf = cmyk_pdf(&PdfInput { cmyk: &cmyk, width: 1819, height: 2551, bleed: 35, dpi: 300.0, icc: &icc, profile_name: "U.S. Web Coated (SWOP) v2", title: "BRAILLE (a5)", date: "D:20261122120000Z" });
         // One char per byte (binary streams become "?"), so string offsets are byte offsets.
