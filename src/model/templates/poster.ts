@@ -374,11 +374,14 @@ function textPerBox(ctx: BuildCtx, p: ImageElement | null, els: FlyerElement[]):
   }
   const verdict = new Map<string, { fill?: string; shadow?: boolean }>();
   for (const [k, b] of boxes) {
-    const slices = behindSlices(ctx, p, b);
+    const slices = behindSlices(ctx, p, b, 6);
     if (!slices.length) continue;
     const avg = slices.reduce((s, l) => s + l, 0) / slices.length;
-    const spread = Math.max(...slices) - Math.min(...slices);
-    if (spread > 0.3) verdict.set(k, { fill: '#ffffff', shadow: true });
+    const lo = Math.min(...slices);
+    const hi = Math.max(...slices);
+    const spread = hi - lo;
+    // Mixed dark + bright background (e.g. dark brick + white wall, BRAILLE 493): white + shadow reads on both.
+    if (spread > 0.22 || (lo < 0.35 && hi > 0.65)) verdict.set(k, { fill: '#ffffff', shadow: true });
     else if (avg > 0.7) verdict.set(k, { fill: '#111111', shadow: false });
     else if (avg < 0.4) verdict.set(k, { fill: '#ffffff', shadow: true });
   }

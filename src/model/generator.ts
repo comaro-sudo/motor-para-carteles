@@ -111,7 +111,7 @@ const sameColours = (a: Style, b: Style) => a.bg === b.bg && a.fg === b.fg && a.
  * The second colour version of a recipe (same layout, photo and seed, the photo's two tied main colours
  * exchanged), or undefined: photo not tied, B&W flyer, or a style the swap doesn't change.
  */
-function secondColourOf(r: Recipe, template: Template, photo: Asset | undefined, pairs: FontPair[], hasLogo: boolean, opts: { neon?: boolean; finish?: Style['finish'] }): Recipe | undefined {
+function secondColourOf(r: Recipe, template: Template, photo: Asset | undefined, pairs: FontPair[], hasLogo: boolean, opts: { neon?: boolean; duotone?: boolean; finish?: Style['finish'] }): Recipe | undefined {
   if (!topColoursTied(photo?.analysis) || r.style.treatment === 'bw') return undefined;
   const style = pickStyle(template, photo, pairs, rngFrom(r.seed), hasLogo, { ...opts, mainColor: 2 });
   if (sameColours(style, r.style)) return undefined;
@@ -133,12 +133,14 @@ export function readableAccent(base: string, bg: string, fg: string): string {
 /** Weight of Neon among a template's treatments in sampled batches (user, 2026-11-22): about 1 flyer in 10. */
 export const NEON_WEIGHT = 1;
 
-export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false, opts: { neon?: boolean; finish?: Style['finish']; mainColor?: Style['mainColor'] } = {}): Style {
+export function pickStyle(template: Template, photo: Asset | undefined, pairs: FontPair[], rng: () => number, hasLogo = false, opts: { neon?: boolean; duotone?: boolean; finish?: Style['finish']; mainColor?: Style['mainColor'] } = {}): Style {
   // Very dark photos turn near-black in B&W or duotone (dark ink): keep their own colours.
   const dark = (photo?.analysis?.quality?.mean ?? 0.3) < 0.2;
-  // Neon only in sampled batches ("Generate more", "More like this"); the first batch stays as it was.
+  // Neon only in sampled batches ("Generate more", "More like this"); first batches also omit duotone
+  // so every photo × layout gets natural colour + B&W (user, 2026-12-13; duotone stays in Generate more / Variations).
   // Saved flyers never change: their recipes store the style.
-  const weights = dark ? { color: 1 } : opts.neon ? { ...template.treatments, neon: NEON_WEIGHT } : template.treatments;
+  const baseWeights = opts.duotone === false ? { ...template.treatments, duotone: 0 } : template.treatments;
+  const weights = dark ? { color: 1 } : opts.neon ? { ...baseWeights, neon: NEON_WEIGHT } : baseWeights;
   const treatment = pickWeighted(rng, Object.values(weights).some((w) => w) ? weights : { color: 1 });
   const placement = pickOne(rng, template.placements);
   const colors = photoColors(photo, opts.mainColor);
@@ -227,11 +229,11 @@ export function planRecipes(input: PlanInput): Recipe[] {
       for (const template of firstTemplates) {
         const seed = Math.floor(rng() * 2 ** 31);
         const finish = template.id === 'poster' ? posterFinish : undefined;
-        const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { finish }) };
+        const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { finish, duotone: false }) };
         const versions = [r];
         if (input.alsoWithoutBandName) versions.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
         // Tied top colours: every colour version also with the two colours exchanged (no B&W twin of it: same look).
-        const second = input.secondColour ? versions.flatMap((v) => secondColourOf(v, template, input.assets[photoId], input.fontPairs, hasLogo, { finish }) ?? []) : [];
+        const second = input.secondColour ? versions.flatMap((v) => secondColourOf(v, template, input.assets[photoId], input.fontPairs, hasLogo, { finish, duotone: false }) ?? []) : [];
         for (const v of versions) {
           every.push(v);
           const twin = input.alsoBlackAndWhite ? deriveRecipe(v, { treatment: v.style.treatment === 'bw' ? 'color' : 'bw' }) : undefined;

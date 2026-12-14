@@ -47,7 +47,17 @@ export const lineupTemplate: Template = {
       els.push(w.text('presenter', 'meta', 'Presenter', v, meta, px, y, { align: 'center', letterSpacing: 0.15 }));
       y += px + f.gap;
     }
-    const stripH = f.sh * 0.27;
+    // Default photo strip is 0.27 of safe height; when 2+ faces span vertically (BRAILLE 411/412),
+    // grow the strip up to 0.36 so both faces fit without cutting a head.
+    let stripShare = 0.27;
+    const faces = ctx.photo?.analysis?.faces;
+    if (faces && faces.length >= 2 && ctx.photo) {
+      const y0 = Math.min(...faces.map((fc) => fc.y));
+      const y1 = Math.max(...faces.map((fc) => fc.y + fc.h));
+      const needH = (y1 - y0 + 0.08) * ctx.photo.aspect * f.sw;
+      stripShare = Math.min(0.36, Math.max(0.27, needH / f.sh));
+    }
+    const stripH = f.sh * stripShare;
     const photo = photoBox(ctx, { x: f.sx, y, w: f.sw, h: stripH });
     if (photo) {
       els.push(photo);

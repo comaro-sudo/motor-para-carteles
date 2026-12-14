@@ -22,6 +22,9 @@ Persistent record of visual design decisions and layout preferences from real sh
   - Cities (`origin`) on joined and stacked lineups stay smaller (~48% of the band name) in the lighter `note` font on the same baseline (user 2026-11-27).
 
 ## 3. Finishes, colour, and logos
+- **Mixed dark + light photo backgrounds behind text (`poster.ts` `textPerBox`):** when a text box spans both dark and bright areas (e.g. dark brick on one side, bright wall on the other — BRAILLE `493`), **white text with dark shadow + subtle black outline** always wins over black text (never let black text disappear into dark bricks).
+- **Reference benchmark — BRAILLE `661` (`punkis 4 (4)`):** gold-standard poster look (top-left event name + logo clearing the subject, big stacked 5-band lineup + full-sized date/venue/address/tickets, natural colour + film grain, per-box contrast flipping bottom-most line to black over bright skin/cloth).
+- **First batches always use natural `color` + `bw`** (user 2026-12-13, BRAILLE `637`); `duotone` (like `neon`) stays in **Generate more** and **◐ Variations** so every photo × layout always gets a natural colour flyer and a B&W twin.
 - **Film grain on posters by default** in both colour and B&W (user 2026-12-03, Option B); other layouts stay clean; no-grain remains an option in Show details, Variations, and Inspector.
 - **Band logos:** bands deliver clean digital files (PNG/JPEG on black or white); flat/gradient keying handles them. White logos over light photos get a subtle black outline (0.5% of logo height, 1–3 px, 40% opacity; user 2026-11-21).
 - **Faces & members:** never cover a face; skip layouts where a photo's crop would cut off a band member (`cutsFaces`); keep wall-poster faces filtered out via `memberFaces`.

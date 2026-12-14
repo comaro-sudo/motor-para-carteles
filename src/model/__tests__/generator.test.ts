@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoVariations, buildFlyer, planRecipes, showForDensity, type BuildEnv } from '../generator';
+import { autoVariations, buildFlyer, firstBatch, planRecipes, showForDensity, type BuildEnv } from '../generator';
 import { contrast, luminance } from '../color';
 import { TEMPLATES } from '../templates';
 import type { Asset, FlyerDoc, Recipe, Style, TextElement } from '../types';
@@ -764,4 +764,18 @@ describe('joined lineups: cities smaller than the names (user 2026-11-27)', () =
       expect(blockOverlaps(d, measure), id).toEqual([]);
     });
   }
+});
+
+describe('firstBatch treatments (user 2026-12-13)', () => {
+  it('firstBatch always uses natural color + bw (no duotone), while sampled batches still include duotone', () => {
+    const { assets, info } = fixture(fullInfo());
+    for (const seed of [1, 7, 42, 99, 12345]) {
+      const batch = firstBatch(info, assets, pairs, seed);
+      expect(batch.some((r) => r.style.treatment === 'duotone')).toBe(false);
+      expect(batch.some((r) => r.style.treatment === 'color')).toBe(true);
+      expect(batch.some((r) => r.style.treatment === 'bw')).toBe(true);
+    }
+    const more = planRecipes({ show: info, assets, fontPairs: pairs, count: 60, seed: 42, existing: [], templates: TEMPLATES.filter((t) => t.id === 'poster') });
+    expect(more.some((r) => r.style.treatment === 'duotone')).toBe(true);
+  });
 });

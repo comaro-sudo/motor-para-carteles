@@ -1,54 +1,127 @@
-# Plan: Rust ports for "maybe someday later"
+# Plan: Full Rust Engine & Headless CLI (`crates/flyer-model` + `flyer-cli`)
 
-Status: **parked 2026-12-12, no code.** Asked by the user: plan these "for MAYBE someday later". Today none of them gains anything the user would notice (measurements in `rust-port-plan.md`). Each section says what would make it worth doing (the trigger), what it would take, and how to keep the output identical.
-
----
-
-## 1. Flyer layouts and the generator in Rust
-**Today:** `src/model/` (generator, 15 templates, layout helpers, show text) is pure TypeScript, unit-tested with Vitest. Building ~900 flyers takes under 2 s; the time goes into rendering thumbnails, not layout.
-
-**Trigger:** a **command-line tool** (`flyer-cli generate ./show-folder --out ./flyers`, for scripting or a server), or an app **without a web view** (a native mobile or desktop UI), or a second engine that has to produce exactly the same flyers.
-
-**What it would take:**
-- A `crates/flyer-model` crate: types (`ShowInfo`, `Recipe`, `Style`, `FlyerDoc`, elements) with serde, so `.flyer` files load as is; the generator (`planRecipes`, `pickStyle`, `firstBatch`, twins, dark twins, second colours, face/cut checks); every template; text formatting (`showLayout.ts`, dates in es-MX / en-US).
-- **Text measuring** is the hard part: templates size text with `ctx.measure(text, family, weight)`, which today is the browser's canvas `measureText`. A Rust version needs font metrics from the font files (`ttf-parser` with kerning via `rustybuzz`), and every width must match the browser's to the pixel, or lines wrap differently.
-- Rendering the flyer to PNG (section 2), unless the CLI only writes `.flyer` files for the app to open.
-
-**Keeping it identical:** the same fixture approach as `crates/flyer-imaging`. A TS test writes `tests/fixtures/generator-parity.json` (show + seed → recipes and element geometry for every template), and the Rust test must reproduce it exactly (f64 maths, `mulberry32` seeded RNG, the same rounding). Text widths come from a recorded table first (measured in the browser), then from real font metrics once they match.
-
-**Cost:** large (2–4 weeks, most of it templates and text metrics) plus keeping two copies in step after every template change. **Alternative that's much cheaper:** a CLI that runs the existing TS through Node (no browser needed for layout; `measure` from a font-metrics library) and renders with section 2's option B.
+Status: **expanded plan (2026-12-13), parked until triggered.** Originally drafted 2026-12-12; updated after Stages B, C, and D shipped native ONNX AI, parallel Rust rendering (`tiny-skia` + `cosmic-text` + `rayon`), full-res PNG export, bundled OFL fonts, and bundled CC0 CMYK ICC profile.
 
 ---
 
-## 2. Rendering flyers to images (Konva → Rust)
-**Today:** `src/canvas/render.ts` draws a `FlyerDoc` with Konva on an offscreen canvas, the same code as the interactive editor (`ElementNode`, `attrs.ts`), so the editor and the exported PNG look the same. Effects run as Konva filters (grain, folds, cut-out: WASM since phase 1).
+## 1. What changed since 2026-12-12 (why this is ~60% smaller now)
+Back on 2026-12-12, porting flyers to Rust required building *both* a 2D renderer and the layout engine from scratch. Today, **most of the native stack already exists in `src-tauri/` and `crates/flyer-imaging`**:
 
-**Trigger:** the same as section 1 (CLI or no web view), or exports that must render where no browser engine exists, or thumbnails becoming the bottleneck again on big batches.
-
-**What it would take:**
-- **Option A, Rust 2D:** `tiny-skia` (paths, images, blend modes) + `cosmic-text` or `rustybuzz` for text shaping, letter spacing, stretch, strokes, shadows, labels, arc text; image filters (grayscale, contrast, duotone, levels, tint, saturation, luminance) ported with JS semantics; crops, rotation, masking tape, QR. Every Konva behaviour has to be matched: line wrapping at `width`, `lineHeight`, stroke drawn under the fill (`fillAfterStrokeEnabled`), shadow blur.
-- **Option B, Skia directly:** `skia-safe` (the same engine Chromium uses) gets closer to the browser's text and antialiasing, but adds ~10–20 MB and a C++ build on every platform.
-
-**Keeping it identical:** a pixel-diff test over a set of flyers (every template, effects on and off): render in the browser and in Rust, compare with a tolerance (antialiasing and font rasterising will never be bit-identical: aim for "no visible difference", e.g. ≤ 2 levels on 99.9 % of pixels, and identical text line breaks). The editor would keep Konva, so the risk is the **editor and the export drifting apart**: the reason this stays parked.
-
-**Cost:** very large (option A: weeks to match text; option B: days to wire, then the same matching work for text layout). Only together with section 1.
-
----
-
-## 3. Small pure functions: duplicate fingerprints, colour maths, PDF for the browser version
-**Today:** `dHash` / `dHashMask` / `hashDistance` / `duplicates` (model/imaging/clean.ts), colour maths (`model/color.ts`: hex/RGB/HSL, contrast, shade, textOn), `model/pdf.ts` (RGB print PDF in the browser version). Each runs in microseconds to milliseconds.
-
-**Trigger:** only as **part of** section 1 (a Rust generator needs colour maths and duplicates), or if a Rust-only import (no web view at all) needs them. Never for speed.
-
-**What it would take:** small: the fingerprint and colour helpers are ~200 lines; `rgb_to_hsl` / `hsl_to_rgb` / hex already exist in `src-tauri/src/imaging.rs` and should move into `crates/flyer-imaging` and be checked against `color.ts` (same rounding: `Math.round` ties up, f64). The browser PDF writer can't move (the browser version has no Rust); the desktop already writes RGB PDFs in Rust (`print.rs`, phase 4).
-
-**Keeping it identical:** a table test: a few hundred colours / 9 × 8 thumbnails through both, outputs compared exactly.
-
-**Cost:** about a day, and only worth it when section 1 starts.
+| Capability | Status today | Location |
+|---|---|---|
+| Pixel effects & keying (`grain`, `paper`, `folds`, `cutout_alpha`, `patch_fill`, `key_flat_background`, `key_gradient`) | **Done** | `crates/flyer-imaging` |
+| Photo decode, EXIF, downscale, `browser_resize`, full `PhotoAnalysis`, `_mirrors` | **Done** | `src-tauri/src/imaging.rs` |
+| Native ONNX AI (`ultraface`, `u2netp`, `ppocr-det`, `migan`) | **Done** | `src-tauri/src/ai.rs` |
+| Parallel 2D renderer (320 px JPEG + full-res 1080×1440 PNG) | **Done** (missing `arc` text & `tape`) | `src-tauri/src/thumbs.rs` |
+| RGB PDF 1.4 & CMYK PDF/X-1a + bundled CC0 ICC profile | **Done** | `src-tauri/src/print.rs` |
+| Bundled 16 OFL fonts + OS font scanner (`.ttf`/`.otf`/`.ttc`) | **Done** | `src-tauri/src/fonts.rs` |
+| **Generator, 15+ templates, show/date formatting, face layout** | **TypeScript only (~5,100 LOC)** | `src/model/` |
 
 ---
 
-## If one of these ever starts
-1. Re-measure first (`BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts`, batch timings in the BRAILLE e2e log): the reason to port must be visible in numbers or in a new kind of app.
-2. Fixture-based parity tests before removing any TS (as `crates/flyer-imaging` does).
-3. Keep `src/model/` as the reference until the Rust version has matched it for a full BRAILLE run (906+ flyers, same recipes, same geometry).
+## 2. Why do it? (Triggers)
+Today `src/model/` builds 804 BRAILLE flyers in **1.2–1.5 s** in V8, so speed alone is **not** a trigger. The real triggers are:
+1. **Headless CLI (`flyer-cli`):** `flyer-cli generate ./show-folder --out ./flyers --pdf-cmyk` — a single native executable with zero browser, zero Node, zero WebView2, usable in scripts, CI, or a server.
+2. **Non-webview native UI** (e.g., native Android/iOS or Rust desktop UI without a WebView).
+3. **Single source of truth via WASM:** if `crates/flyer-model` compiles to both native Rust (`flyer-cli` / `src-tauri`) *and* `flyer_model.wasm` (for the web/editor UI), TypeScript `src/model/` can eventually be retired so templates are never maintained twice.
+
+> **Cheaper alternative (if you only want a CLI, not a full Rust port):** a thin Node script that runs the existing TypeScript `src/model/` directly (using `canvas`/`skia-canvas` or `fontkit` for `measureText`) and shells out to a small Rust `flyer-render` binary (extracted from `thumbs.rs` + `print.rs`) for parallel PNG/PDF rendering. Takes ~2–3 days instead of 2–3 weeks, with zero template duplication.
+
+---
+
+## 3. Target Cargo Workspace Architecture
+
+```
+crates/
+├── flyer-imaging/   (exists)  Zero-dep pixel kernels + browser_resize (native + WASM)
+├── flyer-model/     (new)     Pure layout/generator/templates/types/serde (native + WASM)
+├── flyer-render/    (extract) tiny-skia + cosmic-text + rayon + print PDF + fonts (from src-tauri)
+└── flyer-cli/       (new)     Headless CLI: folder → analyze → ONNX → generate → PNG/PDF/.flyer
+src-tauri/           (thin)    Tauri IPC shell calling flyer-render + ai + files
+```
+
+---
+
+## 4. Exact Module Mapping (`src/model/` → `crates/flyer-model`, ~5,100 LOC)
+
+### Phase M1 — Core types, PRNG, colour, wrap & `.flyer` schema (~950 LOC, ~2 days)
+| TypeScript source | LOC | Rust module | Notes |
+|---|---:|---|---|
+| `types.ts` | 463 | `types.rs` | Serde `#[serde(rename_all = "camelCase")]`; exact `.flyer` v4 JSON round-trip |
+| `presets.ts` | 46 | `presets.rs` | 7 artboard presets (3:4, 9:16, A5, 11×17, etc.) |
+| `color.ts` | 74 | `color.rs` | Hex/RGB/HSL, contrast, shade, `textOn` (`js_round` parity) |
+| `palette.ts` | 55 | `palette.rs` | `rankBuckets`, tied top-2 colours |
+| `wrap.ts` | 37 | `wrap.rs` | Greedy word wrapping (`wrapCount`) |
+| `doc.ts` | 248 | `doc.rs` | `newDoc`, `makeAsset`, `parseProject`, `serializeProject`, v1–v4 migrations |
+
+### Phase M2 — Show copy, dates, set times, font pairs & event info (~1,080 LOC, ~2–3 days)
+| TypeScript source | LOC | Rust module | Notes |
+|---|---:|---|---|
+| `showLayout.ts` | 262 | `show_layout.rs` | `es-MX` / `en-US` copy, `formatShowDate` (all 5 date presets + ordinals), `venueText`, `priceText`, `applyShowToDoc` |
+| `eventInfo.ts` | 257 | `event_info.rs` | Plain-text folder parser (`event info.txt` → `ShowInfo`) |
+| `setTimes.ts` | 385 | `set_times.rs` | Schedule parser (glued table cells, crew rows, `runningOrderRows`, WhatsApp text) |
+| `fontPairs.ts` | 82 | `font_pairs.rs` | 7 font pairings + bundled 16 OFL family resolution |
+| `qr.ts` | 40 | `qr.rs` | QR SVG generator (`qrcode` crate) |
+| `label.ts` / `tape.ts` | 127 | `deco.rs` | Starburst/pill/box label geometry + tape strips |
+
+### Phase M3 — Geometry, faces, subjects, mirrors & photo metrics (~800 LOC, ~2 days)
+| TypeScript source | LOC | Rust module | Notes |
+|---|---:|---|---|
+| `faceLayout.ts` | 257 | `face_layout.rs` | `facesOfPhoto`, `faceRectFor` (hair-margin rule), `faceOverlaps`, `coveredFaceArea`, `blockOverlaps` |
+| `photoMetrics.ts` | 143 | `photo_metrics.rs` | `regionLuma`, `treatedLuma`, `leveledLuma`, `textColorForLuma`, `photoResolution` |
+| `mirror.ts` | 123 | `mirror.rs` | `mirrorUseful`, `mirroredFaces`, `memberFaces`, `cropCutsFaces` |
+| `subject.ts` | 83 | `subject.rs` | `subjectCovered`, `clutterOf`, `bodiesUnderFaces` |
+| `gallery.ts` | 203 | `gallery.rs` | Best-first ranking, twin grouping, filtering |
+
+### Phase M4 — Shared template helpers & core 5 templates (~1,650 LOC, ~4–5 days)
+| TypeScript source | LOC | Rust module | Notes |
+|---|---:|---|---|
+| `templates/common.ts` | 593 | `templates/common.rs` | `writer`, `fit`, `photoBox`, `logoHeadline`, `logoStrip`, `actLines`, `actsFlow`, `behindSlices`, `logoOutlineFor` |
+| `templates/poster.ts` | 489 | `templates/poster.rs` | Photo poster + `CANDIDATES` search + `tryTopLine` (all rules in `docs/design-rules.md`) |
+| `templates/house.ts` | 172 | `templates/house.rs` | House frame + dark twin |
+| `templates/editorial.ts` | 143 | `templates/editorial.rs` | Minimal editorial + dark twin |
+| `templates/lineup.ts` | 108 | `templates/lineup.rs` | Lineup strip |
+| `templates/night.ts` | 147 | `templates/night.rs` | Themed night |
+
+### Phase M5 — Extra templates, schedule templates & generator (~1,570 LOC, ~3–4 days)
+| TypeScript source | LOC | Rust module | Notes |
+|---|---:|---|---|
+| `templates/extra.ts` | 545 | `templates/extra.rs` | `admat`, `grid`, `collage`, `promo`, `centerpiece`, `cutout`, `logowall` |
+| `templates/settimes.ts` | 158 | `templates/settimes.rs` | Fan `HORARIOS` (`photo` / `plain` / `split`) |
+| `templates/runsheet.ts` | 253 | `templates/runsheet.rs` | Band `ITINERARIO` (`black` / `color`) |
+| `generator.ts` | 620 | `generator.rs` | `mulberry32` seeded PRNG, `planRecipes`, `firstBatch`, `buildFlyer`, `autoVariations`, `deriveRecipe`, `cutsFaces` |
+
+### Phase M6 — Renderer completion & `flyer-cli` (~2–3 days)
+- Extract `thumbs.rs` + `print.rs` + `fonts.rs` into `crates/flyer-render`.
+- Add the last 2 missing Konva elements to `flyer-render`: **`arc` text** (glyph placement along circular arc) and **`tape`** (semi-transparent jagged masking-tape strips).
+- Build `crates/flyer-cli`:
+  - `flyer-cli generate <folder> --out <dir> [--seed N] [--9x16] [--pdf] [--cmyk] [--save-project show.flyer]`
+  - `flyer-cli render <project.flyer> --out <dir> [--starred-only]`
+  - `flyer-cli schedule <project.flyer> --out <dir>` (`HORARIOS` + `ITINERARIO`)
+
+---
+
+## 5. The Hard Part: Text Measurement Parity (`Measure` trait)
+Templates call `ctx.measure(text, family, weight, italic)` to compute widths in `em` units. If Rust's width differs by even 3–5%, a line wraps differently or a font shrinks one step earlier.
+
+### Two-step verification strategy
+1. **Step 1 — Recorded width table (exact algorithmic parity):**
+   - A Vitest script exports `tests/fixtures/generator-parity.json` containing the BRAILLE `ShowInfo`, `Asset` analyses, seed, a lookup table of every `(text, family, weight, italic) -> width_em` measured by the browser, and the resulting 804 `FlyerDoc` JSONs.
+   - `crates/flyer-model` takes a `trait Measure` parameter. Feeding the recorded table into `flyer-model` must reproduce all **804 recipes, element positions, font sizes, and colours** identically (f64 arithmetic + identical `mulberry32` PRNG + `js_round`).
+2. **Step 2 — Real `cosmic-text` measurement (standalone CLI parity):**
+   - Implement `CosmicMeasure` using `cosmic-text` (the exact same font shaping engine already in `thumbs.rs`).
+   - Compare `CosmicMeasure` against browser `measureText` across all 16 bundled OFL fonts (Latin + Spanish accents `ÁÉÍÓÚÑ`); verify ≤ 1–2% width delta and **0** overlaps / **0** cut faces across all 804 BRAILLE flyers.
+
+---
+
+## 6. Avoiding Dual Maintenance (Decision Required Before Starting)
+If we ever start this port, pick **one** of two end-states up front:
+- **Option A — Rust replaces TS (`flyer_model.wasm`):** compile `crates/flyer-model` to WebAssembly for the React/Tauri frontend so there is only **one** copy of every template. Tradeoff: all future template tweaks happen in Rust instead of TypeScript (slower hot-reload than Vite HMR, ~2–3 s WASM rebuild).
+- **Option B — Thin Node CLI + Rust renderer (recommended if you only want a CLI):** keep `src/model/` in TypeScript (instant Vite HMR for design tweaks) and only extract `crates/flyer-render` as a standalone CLI binary that renders `.flyer` JSON → PNGs / CMYK PDFs in parallel.
+
+---
+
+## 7. Verification Gates (when un-parked)
+1. `cargo test --workspace --release` — 100% fixture parity on BRAILLE (804 flyers) with recorded `Measure` table.
+2. `flyer-cli generate reference/test-shows/braille/source --out tmp/cli-out` — completes in < 10 s end-to-end (import + ONNX + layout + parallel PNGs), **0** text overlaps, **0** cut members, visually verified against Konva output.
+3. `.flyer` saved by `flyer-cli` opens cleanly in the desktop Tauri app with zero migration errors.
