@@ -198,8 +198,64 @@ export async function makeMirrorAsset(original: Asset, mapFaces: (f: NonNullable
   }
 }
 
-/** Rebuilds the pixels of an existing `_mirrors` asset from its original (e.g. its file went missing). */
+/** The original with horizontally flipped copies on the left and right (3× as wide), as a JPEG/PNG blob. */
+async function mirrorBlobH(original: Asset): Promise<{ blob: Blob; bmp: ImageBitmap } | null> {
+  const src = getBlob(original.id);
+  if (!src) return null;
+  const img = await createImageBitmap(src);
+  try {
+    const w = img.width;
+    const h = img.height;
+    const c = makeCanvas(w * 3, h);
+    const ctx = get2d(c);
+    ctx.drawImage(img, w, 0); // middle: the original
+    ctx.save();
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, -w, 0); // left: flipped, its right edge meets the original's left edge
+    ctx.drawImage(img, -3 * w, 0); // right: flipped, its left edge meets the original's right edge
+    ctx.restore();
+    // Side reflections fade darker away from the joins so the original band stays the focus.
+    const fade = (x0: number, x1: number) => {
+      const g = ctx.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,0.5)');
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), h);
+    };
+    fade(w, 0); // left copy: dark at the far left
+    fade(2 * w, 3 * w); // right copy: dark at the far right
+    const blob = await canvasToBlob(c, original.mime === 'image/png' ? 'image/png' : 'image/jpeg', 0.9);
+    const bmp = 'transferToImageBitmap' in c ? c.transferToImageBitmap() : await createImageBitmap(c);
+    return { blob, bmp };
+  } finally {
+    img.close();
+  }
+}
+
+/** Makes the horizontal `<name>_mirrors_h` asset of a photo (3× wide, pixels registered). */
+export async function makeMirrorHAsset(original: Asset, mapFaces: (f: NonNullable<PhotoAnalysis['faces']>) => NonNullable<PhotoAnalysis['faces']>): Promise<Asset | null> {
+  const made = await mirrorBlobH(original);
+  if (!made) return null;
+  try {
+    const analysis = analyze(made.bmp, made.bmp.width, made.bmp.height);
+    if (original.analysis?.faces?.length) analysis.faces = mapFaces(original.analysis.faces);
+    const asset = makeAsset({ name: `${original.name}_mirrors_h`, width: made.bmp.width, height: made.bmp.height, mime: made.blob.type, analysis, mirrorOf: original.id, mirrorAxis: 'h' });
+    registerBlob(asset.id, made.blob);
+    return asset;
+  } finally {
+    made.bmp.close();
+  }
+}
+
+/** Rebuilds the pixels of an existing `_mirrors` / `_mirrors_h` asset from its original (e.g. its file went missing). */
 export async function rebuildMirrorPixels(mirror: Asset, original: Asset): Promise<boolean> {
+  if (mirror.mirrorAxis === 'h') {
+    const made = await mirrorBlobH(original);
+    if (!made) return false;
+    made.bmp.close();
+    registerBlob(mirror.id, made.blob);
+    return true;
+  }
   if (inTauri && rustAb.nativeMirror && original.mime !== 'image/svg+xml') {
     const src = getBlob(original.id);
     if (src) {

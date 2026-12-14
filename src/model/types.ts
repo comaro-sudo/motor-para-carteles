@@ -219,8 +219,12 @@ export interface Asset {
   src?: string;
   /** Id of this photo's `_mirrors` companion (flipped copies above and below; see model/mirror.ts). */
   mirrorId?: string;
-  /** Set on a `_mirrors` asset: the photo it was made from (it can be rebuilt from it). */
+  /** Id of this photo's horizontal `_mirrors_h` companion (flipped copies left and right for wide strips). */
+  mirrorHId?: string;
+  /** Set on a `_mirrors` / `_mirrors_h` asset: the photo it was made from (it can be rebuilt from it). */
   mirrorOf?: string;
+  /** Axis of a mirrored companion: `'v'` (default, 3× tall) or `'h'` (3× wide). */
+  mirrorAxis?: 'v' | 'h';
   /** Id of this photo's cut-out mask (320 × 320 grey PNG from u2netp: white = band). */
   cutoutId?: string;
   /** Set on a cut-out mask asset: the photo it belongs to. */

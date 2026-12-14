@@ -7,10 +7,12 @@
  */
 import type { Asset, Crop } from './types';
 import { coverCrop } from './templates/common';
-import { subjectIn } from './subject';
+import { SUBJECT_H, SUBJECT_W, subjectIn } from './subject';
 
 /** Photos less tall than this (height / width) get a `_mirrors` companion: anything flatter than the 3:4 poster frame. */
 export const MIRROR_BELOW = 1.3;
+/** Photos taller than this (height / width) can get a horizontal `_mirrors_h` companion for wide strips (`lineup`). */
+export const MIRROR_H_ABOVE = 0.65;
 
 /** Whether a photo should get a `_mirrors` companion. */
 export function needsMirror(a: Asset): boolean {
@@ -55,9 +57,67 @@ export function mirrorUseful(a: Asset, frameAspect: number): boolean {
   return needsMirror(a) && !!faces.length && !facesFit(coverCrop(a.aspect, frameAspect, faces), faces);
 }
 
-/** Faces of the original, as fractions of the mirrored image (the original is its middle third). */
+/** Faces of the original, as fractions of the vertically mirrored image (the original is its middle third). */
 export function mirroredFaces(faces: Crop[]): Crop[] {
   return faces.map((f) => ({ x: f.x, y: (f.y + 1) / 3, w: f.w, h: f.h / 3 }));
+}
+
+/** Faces of the original, as fractions of the horizontally mirrored image (the original is its middle third). */
+export function mirroredFacesH(faces: Crop[]): Crop[] {
+  return faces.map((f) => ({ x: (f.x + 1) / 3, y: f.y, w: f.w / 3, h: f.h }));
+}
+
+/** Topmost fraction (0–1) of the band in the 24×32 subject mask, or undefined if no mask / no band pixels. */
+export function subjectTop(a: Asset | undefined): number | undefined {
+  const s = a?.analysis?.subject;
+  if (!s || s.length !== SUBJECT_W * SUBJECT_H) return undefined;
+  for (let gy = 0; gy < SUBJECT_H; gy++) {
+    let rowMax = 0;
+    for (let gx = 0; gx < SUBJECT_W; gx++) {
+      const v = s[gy * SUBJECT_W + gx];
+      if (v > rowMax) rowMax = v;
+    }
+    if (rowMax >= 0.45) return gy / SUBJECT_H;
+  }
+  return undefined;
+}
+
+/**
+ * True when a wide frame (`frameAspect`, e.g. `lineup` strip ≈ 0.37) cropping `a` vertically would
+ * chop off either a detected band face OR the top of the band in the subject mask (e.g. a tilted /
+ * hair-covered head that UltraFace missed, like the guitarist in BRAILLE 409–412 `dependientes.jpg`).
+ */
+export function wideCropCutsBand(a: Asset, frameAspect: number, crop: Crop): boolean {
+  if (frameAspect >= a.aspect * 0.92) return false;
+  const faces = memberFaces(a.analysis?.faces, a);
+  if (faces.length >= 2 && !facesFit(crop, faces)) return true;
+  const top = subjectTop(a);
+  if (top !== undefined && crop.y > top + 0.05) return true;
+  return false;
+}
+
+/** Worth making a 3×-wide `_mirrors_h` companion for wide frames (`lineup` strip ≈ 0.37). */
+export function wideMirrorUseful(a: Asset, wideFrameAspect = 0.37): boolean {
+  if (a.mirrorOf || a.mime === 'image/svg+xml' || a.aspect <= MIRROR_H_ABOVE) return false;
+  const faces = memberFaces(a.analysis?.faces, a);
+  const crop = coverCrop(a.aspect, wideFrameAspect, faces);
+  return wideCropCutsBand(a, wideFrameAspect, crop);
+}
+
+/**
+ * Crop of the horizontally mirrored image (3× wide) for a wide frame of `frameAspect` (h/w):
+ * keeps 100% of the original photo's vertical height in view (`y = 0, h = 1`), centred on the
+ * original in the middle third, with faded mirrored wings filling the left and right edges.
+ */
+export function mirrorCropH(photoAspect: number, frameAspect: number): Crop {
+  const mirrorAspect = photoAspect / 3;
+  if (mirrorAspect >= frameAspect) {
+    // Still slightly taller than the frame even at 3× width: best centred full-width crop.
+    const h = frameAspect / mirrorAspect;
+    return { x: 0, y: (1 - h) * 0.35, w: 1, h };
+  }
+  const w = Math.min(1, mirrorAspect / frameAspect);
+  return { x: (1 - w) / 2, y: 0, w, h: 1 };
 }
 
 /** The faces a crop must show: like `coverCrop`, every face at least a quarter the size of the biggest. */
@@ -119,5 +179,6 @@ export function cropCutsFaces(el: { assetId: string; crop?: Crop }, assets: Reco
   if (!a || !original) return false;
   const faces = memberFaces(original.analysis?.faces, original);
   if (faces.length < 2) return false;
-  return !facesFit(el.crop ?? { x: 0, y: 0, w: 1, h: 1 }, a.mirrorOf ? mirroredFaces(faces) : faces);
+  const mapped = a.mirrorOf ? (a.mirrorAxis === 'h' ? mirroredFacesH(faces) : mirroredFaces(faces)) : faces;
+  return !facesFit(el.crop ?? { x: 0, y: 0, w: 1, h: 1 }, mapped);
 }

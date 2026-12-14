@@ -4,7 +4,7 @@
  */
 import { luminance } from '../color';
 import { wrapCount } from '../wrap';
-import { facesFit, inOriginal, memberFaces, mirrorCrop } from '../mirror';
+import { facesFit, inOriginal, memberFaces, mirrorCrop, mirrorCropH, wideCropCutsBand } from '../mirror';
 import { makeImage, makeText } from '../doc';
 import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
 import { knownFinish, seedOf } from '../effects/grit';
@@ -183,9 +183,10 @@ export function photoBox(
   const faces = memberFaces(photo.analysis?.faces, photo);
   let src = photo;
   let crop = coverCrop(photo.aspect, frameAspect, faces, cropOpts);
-  // Too square for this frame to show every member: use the `_mirrors` companion at full width.
+  // Too square for this tall frame to show every member: use the vertical `_mirrors` companion at full width.
   const mirror = photo.mirrorId ? ctx.assets[photo.mirrorId] : undefined;
-  if (mirror && faces?.length && !facesFit(crop, faces)) {
+  const mirrorH = photo.mirrorHId ? ctx.assets[photo.mirrorHId] : undefined;
+  if (mirror && frameAspect > photo.aspect && faces?.length && !facesFit(crop, faces)) {
     const m = mirrorCrop(photo.aspect, frameAspect, faces, cropOpts.faceY);
     // Fits inside the original after all (a wide strip at full width): no mirrored pixels needed.
     const plain = inOriginal(m);
@@ -194,6 +195,11 @@ export function photoBox(
       src = mirror;
       crop = m;
     }
+  } else if (mirrorH && frameAspect < photo.aspect && wideCropCutsBand(photo, frameAspect, crop)) {
+    // Too tall/square for a wide frame (`lineup` strip): use the 3×-wide `_mirrors_h` companion so
+    // 100% of the vertical band stays in view (including heads UltraFace missed, BRAILLE 409–412).
+    src = mirrorH;
+    crop = mirrorCropH(photo.aspect, frameAspect);
   }
   return makeImage(src, {
     name: 'Main photo',

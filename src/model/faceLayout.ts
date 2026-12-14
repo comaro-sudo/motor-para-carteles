@@ -211,8 +211,12 @@ export function faceBoxes(doc: FlyerDoc): FaceBox[] {
     const fw = el.w * W;
     const fh = fw * el.aspect;
     faces.forEach((f0, index) => {
-      // In the mirrored image the original is the middle third.
-      const f = a.mirrorOf ? { x: f0.x, y: (f0.y + 1) / 3, w: f0.w, h: f0.h / 3 } : f0;
+      // In the mirrored image the original is the middle third (vertical or horizontal).
+      const f = a.mirrorOf
+        ? a.mirrorAxis === 'h'
+          ? { x: (f0.x + 1) / 3, y: f0.y, w: f0.w / 3, h: f0.h }
+          : { x: f0.x, y: (f0.y + 1) / 3, w: f0.w, h: f0.h / 3 }
+        : f0;
       const rect = { x: fx + ((f.x - crop.x) / crop.w) * fw, y: fy + ((f.y - crop.y) / crop.h) * fh, w: (f.w / crop.w) * fw, h: (f.h / crop.h) * fh };
       if (rect.x + rect.w < fx || rect.y + rect.h < fy || rect.x > fx + fw || rect.y > fy + fh) return;
       out.push({ assetId: original.id, index, rect });
@@ -244,7 +248,9 @@ export function boxToFace(doc: FlyerDoc, box: Rect): { assetId: string; face: Cr
     if (cx < fx || cx > fx + fw || cy < fy || cy > fy + fh) continue;
     const crop = el.crop ?? { x: 0, y: 0, w: 1, h: 1 };
     let f: Crop = { x: crop.x + ((box.x - fx) / fw) * crop.w, y: crop.y + ((box.y - fy) / fh) * crop.h, w: (box.w / fw) * crop.w, h: (box.h / fh) * crop.h };
-    if (a.mirrorOf) f = { x: f.x, y: f.y * 3 - 1, w: f.w, h: f.h * 3 };
+    if (a.mirrorOf) {
+      f = a.mirrorAxis === 'h' ? { x: f.x * 3 - 1, y: f.y, w: f.w * 3, h: f.h } : { x: f.x, y: f.y * 3 - 1, w: f.w, h: f.h * 3 };
+    }
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     const x0 = clamp(f.x);
     const y0 = clamp(f.y);

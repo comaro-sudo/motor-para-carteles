@@ -14,8 +14,8 @@ import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '..
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
-import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
-import { mirroredFaces, mirrorUseful } from '../model/mirror';
+import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, makeMirrorHAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
+import { mirroredFaces, mirroredFacesH, mirrorUseful, wideMirrorUseful } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { maskFor, subjectFor } from './subject';
 import { qrSvg } from '../model/qr';
@@ -355,18 +355,36 @@ async function ensureMirrors(minAspect = 0) {
   let changed = false;
   // Up to 4 at a time: encoding the 3×-tall images is the slow part and runs off the main thread.
   const one = async (id: string) => {
-    const photo = next[id];
-    if (!photo || !mirrorUseful(photo, tallest) || !hasPixels(id)) return;
-    const existing = photo.mirrorId ? next[photo.mirrorId] : undefined;
-    if (existing) {
-      if (!hasPixels(existing.id)) await rebuildMirrorPixels(existing, photo);
-      return;
+    let photo = next[id];
+    if (!photo || !hasPixels(id)) return;
+    if (mirrorUseful(photo, tallest)) {
+      const existing = photo.mirrorId ? next[photo.mirrorId] : undefined;
+      if (existing) {
+        if (!hasPixels(existing.id)) await rebuildMirrorPixels(existing, photo);
+      } else {
+        const m = await makeMirrorAsset(photo, mirroredFaces);
+        if (m) {
+          next[m.id] = m;
+          photo = { ...photo, mirrorId: m.id };
+          next[id] = photo;
+          changed = true;
+        }
+      }
     }
-    const m = await makeMirrorAsset(photo, mirroredFaces);
-    if (!m) return;
-    next[m.id] = m;
-    next[id] = { ...photo, mirrorId: m.id };
-    changed = true;
+    if (wideMirrorUseful(photo)) {
+      const existingH = photo.mirrorHId ? next[photo.mirrorHId] : undefined;
+      if (existingH) {
+        if (!hasPixels(existingH.id)) await rebuildMirrorPixels(existingH, photo);
+      } else {
+        const mh = await makeMirrorHAsset(photo, mirroredFacesH);
+        if (mh) {
+          next[mh.id] = mh;
+          photo = { ...photo, mirrorHId: mh.id };
+          next[id] = photo;
+          changed = true;
+        }
+      }
+    }
   };
   const ids = [...show.photoIds];
   const ab = artboardFromPreset(useProject.getState().presetId);
@@ -617,6 +635,8 @@ export const actions = {
       const next = { ...assets, [assetId]: { ...a, analysis: { ...a.analysis, faces: sorted, facesManual: true } } };
       const m = a.mirrorId ? next[a.mirrorId] : undefined;
       if (m?.analysis) next[m.id] = { ...m, analysis: { ...m.analysis, faces: mirroredFaces(sorted) } };
+      const mh = a.mirrorHId ? next[a.mirrorHId] : undefined;
+      if (mh?.analysis) next[mh.id] = { ...mh, analysis: { ...mh.analysis, faces: mirroredFacesH(sorted) } };
       useProject.setState({ assets: next, dirty: true });
       busy('Updating flyers…');
       await rebuildAll(await buildEnv());
