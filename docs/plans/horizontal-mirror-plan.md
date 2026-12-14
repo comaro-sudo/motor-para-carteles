@@ -12,7 +12,8 @@ Symmetric horizontal companion **`<name>_mirrors_h`** (3× as wide: original in 
    - `Asset.mirrorHId?: string`, `Asset.mirrorAxis?: 'v' | 'h'` (default `'v'` for backward compatibility).
    - `subjectTop(a)`: finds the topmost row of the band in `a.analysis.subject` (`24×32` mask, `SUBJECT_W × SUBJECT_H`).
    - `wideMirrorUseful(a, frameAspect = 0.37)`: true for non-mirror raster photos with `aspect > 0.65` when a wide crop either cuts off a detected face (`!facesFit`) **or** cuts off the top of the band's subject mask (`crop.y > subjectTop + 0.05`).
-   - `mirrorCropH(photoAspect, frameAspect)`: full vertical height (`y = 0, h = 1`), horizontally centered on the original (`w = min(1, (photoAspect / 3) / frameAspect)`), so 100% of the vertical band stays in view while faded mirrored wings fill the left/right edges.
+   - `mirrorCropH(photoAspect, frameAspect, faces?, subTop?)`: zooms in vertically to just the band's vertical span (`faces` + `subTop` with margin) rather than full height, and shifts horizontally away from faces near the left/right edges so only narrow mirrored wall/background fills the edges and **no duplicated faces** appear (matching the vertical `_mirrors` zoom style in `I-liked-these-the-best/old but gold/02-poster-color-full-logo(1).png`).
+   - `lineup.ts`: grows the photo strip up to `0.36` of safe height when 2+ faces OR `subjectTop` + a face span vertically (`> 0.30`), minimizing horizontal mirror overhang.
 2. **Pixels (`src/lib/assets.ts`):**
    - `mirrorBlobH(original)`: draws `3w × h` canvas with original at `x = w`, horizontally flipped copies at `0..w` and `2w..3w`, and horizontal dark fade gradients (`0 → 0.5` alpha) away from the joins.
 3. **Wiring (`src/lib/actions.ts`, `src/model/templates/common.ts`, `src/model/faceLayout.ts`):**

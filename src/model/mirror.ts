@@ -106,18 +106,54 @@ export function wideMirrorUseful(a: Asset, wideFrameAspect = 0.37): boolean {
 
 /**
  * Crop of the horizontally mirrored image (3× wide) for a wide frame of `frameAspect` (h/w):
- * keeps 100% of the original photo's vertical height in view (`y = 0, h = 1`), centred on the
- * original in the middle third, with faded mirrored wings filling the left and right edges.
+ * zooms in vertically to just the band (faces + `subTop` with margin) rather than the full photo
+ * height, so the mirrored wings stay narrow and don't show duplicated faces (BRAILLE 409–412).
+ * Shifts horizontally away from faces near the left/right edges so mirrored copies stay off-frame.
  */
-export function mirrorCropH(photoAspect: number, frameAspect: number): Crop {
+export function mirrorCropH(photoAspect: number, frameAspect: number, faces?: Crop[], subTop?: number): Crop {
   const mirrorAspect = photoAspect / 3;
-  if (mirrorAspect >= frameAspect) {
-    // Still slightly taller than the frame even at 3× width: best centred full-width crop.
-    const h = frameAspect / mirrorAspect;
-    return { x: 0, y: (1 - h) * 0.35, w: 1, h };
+  const main = faces?.length ? mainFaces(faces) : [];
+  let yTop: number;
+  let yBot: number;
+  if (main.length) {
+    const faceTop = Math.min(...main.map((f) => f.y));
+    const faceBot = Math.max(...main.map((f) => f.y + f.h));
+    yTop = Math.max(0, Math.min(faceTop - 0.06, subTop !== undefined ? subTop - 0.04 : 1));
+    yBot = Math.min(1, faceBot + 0.08);
+  } else if (subTop !== undefined) {
+    yTop = Math.max(0, subTop - 0.04);
+    yBot = Math.min(1, yTop + 0.58);
+  } else {
+    yTop = 0.05;
+    yBot = 0.7;
   }
-  const w = Math.min(1, mirrorAspect / frameAspect);
-  return { x: (1 - w) / 2, y: 0, w, h: 1 };
+  const minH = frameAspect / photoAspect;
+  let h = Math.min(1, Math.max(yBot - yTop, minH));
+  let w = h * (mirrorAspect / frameAspect);
+  if (w > 1) {
+    w = 1;
+    h = Math.min(1, frameAspect / mirrorAspect);
+  }
+  const y = Math.max(0, Math.min(1 - h, yTop));
+  const extra = Math.max(0, w - 1 / 3);
+  let x = (1 - w) / 2;
+  if (main.length && extra > 0) {
+    const leftRoom = Math.max(0, Math.min(...main.map((f) => f.x)) - 0.02) / 3;
+    const rightRoom = Math.max(0, 1 - Math.max(...main.map((f) => f.x + f.w)) - 0.02) / 3;
+    let addLeft = extra / 2;
+    let addRight = extra / 2;
+    if (addRight > rightRoom) {
+      const shift = Math.min(addRight - rightRoom, Math.max(0, leftRoom - addLeft));
+      addRight -= shift;
+      addLeft += shift;
+    } else if (addLeft > leftRoom) {
+      const shift = Math.min(addLeft - leftRoom, Math.max(0, rightRoom - addRight));
+      addLeft -= shift;
+      addRight += shift;
+    }
+    x = Math.max(0, Math.min(1 - w, 1 / 3 - addLeft));
+  }
+  return { x, y, w, h };
 }
 
 /** The faces a crop must show: like `coverCrop`, every face at least a quarter the size of the biggest. */

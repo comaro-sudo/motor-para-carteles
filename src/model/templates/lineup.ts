@@ -11,6 +11,7 @@
  *   NODRIZA ESTUDIO             (bold, stretched)
  *   address · tickets · logos
  */
+import { subjectTop } from '../mirror';
 import { addressText, cityText, formatShowDate, headlineOf, ticketsText, timeText, venueName } from '../showLayout';
 import type { FlyerElement } from '../types';
 import { bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
@@ -47,15 +48,19 @@ export const lineupTemplate: Template = {
       els.push(w.text('presenter', 'meta', 'Presenter', v, meta, px, y, { align: 'center', letterSpacing: 0.15 }));
       y += px + f.gap;
     }
-    // Default photo strip is 0.27 of safe height; when 2+ faces span vertically (BRAILLE 411/412),
-    // grow the strip up to 0.36 so both faces fit without cutting a head.
+    // Default photo strip is 0.27 of safe height; when faces (or the band's subject top + a face,
+    // BRAILLE 409–412) span vertically, grow the strip up to 0.36 so both faces fit cleanly with
+    // minimal horizontal mirror overhang (no duplicated faces/bodies at the edges).
     let stripShare = 0.27;
     const faces = ctx.photo?.analysis?.faces;
-    if (faces && faces.length >= 2 && ctx.photo) {
-      const y0 = Math.min(...faces.map((fc) => fc.y));
+    if (faces && faces.length >= 1 && ctx.photo) {
+      const subTop = subjectTop(ctx.photo);
+      const y0 = Math.min(...faces.map((fc) => fc.y), ...(subTop !== undefined ? [subTop] : []));
       const y1 = Math.max(...faces.map((fc) => fc.y + fc.h));
-      const needH = (y1 - y0 + 0.08) * ctx.photo.aspect * f.sw;
-      stripShare = Math.min(0.36, Math.max(0.27, needH / f.sh));
+      if (faces.length >= 2 || (subTop !== undefined && y1 - y0 > 0.3)) {
+        const needH = (y1 - y0 + 0.08) * ctx.photo.aspect * f.sw;
+        stripShare = Math.min(0.36, Math.max(0.27, needH / f.sh));
+      }
     }
     const stripH = f.sh * stripShare;
     const photo = photoBox(ctx, { x: f.sx, y, w: f.sw, h: stripH });

@@ -143,9 +143,10 @@ describe('crops that cut off a band member (skipped in batches; user 2026-11-24)
     expect(cutsFaces({ assets, elements: [{ ...makeImage(photo, { bind: 'mainPhoto', crop: { x: 0, y: 0.1, w: 1, h: 0.3 } }), assetId: 'tall' }] })).toBe(true);
   });
 
-  it('horizontal _mirrors_h expands a square photo sideways so wide strips keep the full band height (BRAILLE 409-412)', async () => {
-    const { wideMirrorUseful, mirrorCropH, mirroredFacesH, facesFit } = await import('../mirror');
+  it('horizontal _mirrors_h zooms into the band so wide strips show both faces without extra mirrored faces (BRAILLE 409-412)', async () => {
+    const { wideMirrorUseful, mirrorCropH, mirroredFacesH, facesFit, subjectTop } = await import('../mirror');
     const drummer = { x: 0.774, y: 0.523, w: 0.077, h: 0.092 };
+    const guitarist = { x: 0.35, y: 0.24, w: 0.1, h: 0.12 };
     // Subject mask reaches up to y=0.19 (guitarist's head, missed by UltraFace).
     const subject = Array.from({ length: 24 * 32 }, (_, i) => {
       const y = Math.floor(i / 24) / 32;
@@ -154,10 +155,13 @@ describe('crops that cut off a band member (skipped in batches; user 2026-11-24)
     const photo: Asset = { ...makeAsset({ width: 716, height: 716, analysis: { faces: [drummer], subject } as Asset['analysis'] }), id: 'dep', mirrorHId: 'deph' };
     const mirrorH: Asset = { ...makeAsset({ width: 716 * 3, height: 716 }), id: 'deph', mirrorOf: 'dep', mirrorAxis: 'h' };
     expect(wideMirrorUseful(photo, 0.37)).toBe(true);
-    const crop = mirrorCropH(1.0, 0.37);
-    expect(crop.y).toBe(0);
-    expect(crop.h).toBe(1);
-    expect(facesFit(crop, mirroredFacesH([drummer, { x: 0.35, y: 0.24, w: 0.1, h: 0.12 }]))).toBe(true);
+    const crop = mirrorCropH(1.0, 0.37, [drummer], subjectTop(photo));
+    // Zoomed in vertically (not full height) so the mirrored wings stay narrow.
+    expect(crop.h).toBeLessThan(0.7);
+    expect(crop.w).toBeLessThan(0.6);
+    // Both original faces fit, while the mirrored drummer on the right (x ≈ 0.716) stays off-frame.
+    expect(facesFit(crop, mirroredFacesH([drummer, guitarist]))).toBe(true);
+    expect(crop.x + crop.w).toBeLessThan(2 / 3 + (1 - (drummer.x + drummer.w)) / 3);
     const ctx = {
       artboard: { presetId: 'ig-3x4', width: 1080, height: 1440, bleed: 0, safe: { top: 54, right: 54, bottom: 54, left: 54 }, background: '#000' },
       show: {} as BuildCtx['show'],
@@ -171,7 +175,7 @@ describe('crops that cut off a band member (skipped in batches; user 2026-11-24)
     };
     const el = photoBox(ctx, { x: 54, y: 54, w: 972, h: 360 })!;
     expect(el.assetId).toBe('deph');
-    expect(el.crop?.y).toBe(0);
-    expect(el.crop?.h).toBe(1);
+    expect(el.crop!.h).toBeLessThan(0.7);
+    expect(facesFit(el.crop!, mirroredFacesH([drummer, guitarist]))).toBe(true);
   });
 });

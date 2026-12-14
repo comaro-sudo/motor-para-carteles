@@ -9,9 +9,10 @@ Findings and design rules from reviewing `411`, `412`, `493`, `637`, and `661` i
 - **Can both faces fit in `lineup`?**
   - `dependientes.jpg` is square (`716×716`). The guitarist's face sits at `y ≈ 0.24..0.38` (top of hair `0.19`) and the drummer's face sits at `y ≈ 0.47..0.60`.
   - The vertical span covering both faces (eyes/nose/mouth) is `~0.36` (`y = 0.22..0.58`), which is right at the limit of `lineup`'s wide photo strip (`aspect ≈ 0.36`).
-  - **How to get both faces:**
-    1. Use **Mark faces…** in the app (or Show details → Photos) to add the guitarist's face box on `dependientes.jpg`.
-    2. In `lineup.ts`, if both faces fit within the strip (or by allowing the `lineup` photo strip to grow slightly taller, e.g. up to `0.42` height when faces span vertically), centering the crop at their midpoint (`y ≈ 0.40`) keeps **both** faces visible instead of skipping the photo or cutting one off.
+  - **Solved automatically (2026-12-13, see `docs/plans/horizontal-mirror-plan.md`):**
+    1. `wideCropCutsBand()` detects when a wide strip would chop off either detected faces OR the top of the `u2netp` subject mask (`subjectTop`), so even when UltraFace misses the guitarist's hair-covered head, the engine knows he is there.
+    2. `lineup.ts` grows the photo strip up to `0.36` of safe height when 2+ faces OR `subjectTop` + a face span vertically (`> 0.30`).
+    3. `mirrorCropH()` uses the 3×-wide `_mirrors_h` companion **zoomed in vertically** to just the band's vertical span and shifted horizontally away from edge faces (matching `I-liked-these-the-best/old but gold/02-poster-color-full-logo(1).png`), so **both** faces show big and clear with **zero** duplicated faces at the edges — no manual face marking required.
 
 ## 2. `493` (`213quintas` B&W poster) — "I think BRAILLE Y AMIGOS should be white here."
 - **What happened:** Behind `BRAILLE Y AMIGOS`, the left half (`BRAILLE`) sits over dark brick (`luma ≈ 0.18`) while the right half (`AMIGOS`) sits over bright white graffiti wall (`luma ≈ 0.88`).

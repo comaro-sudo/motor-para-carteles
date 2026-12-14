@@ -4,7 +4,7 @@
  */
 import { luminance } from '../color';
 import { wrapCount } from '../wrap';
-import { facesFit, inOriginal, memberFaces, mirrorCrop, mirrorCropH, wideCropCutsBand } from '../mirror';
+import { facesFit, inOriginal, memberFaces, mirrorCrop, mirrorCropH, subjectTop, wideCropCutsBand } from '../mirror';
 import { makeImage, makeText } from '../doc';
 import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
 import { knownFinish, seedOf } from '../effects/grit';
@@ -196,10 +196,10 @@ export function photoBox(
       crop = m;
     }
   } else if (mirrorH && frameAspect < photo.aspect && wideCropCutsBand(photo, frameAspect, crop)) {
-    // Too tall/square for a wide frame (`lineup` strip): use the 3×-wide `_mirrors_h` companion so
-    // 100% of the vertical band stays in view (including heads UltraFace missed, BRAILLE 409–412).
+    // Too tall/square for a wide frame (`lineup` strip): use the 3×-wide `_mirrors_h` companion
+    // zoomed into just the band's vertical span so both faces show without duplicated mirror faces (BRAILLE 409–412).
     src = mirrorH;
-    crop = mirrorCropH(photo.aspect, frameAspect);
+    crop = mirrorCropH(photo.aspect, frameAspect, faces, subjectTop(photo));
   }
   return makeImage(src, {
     name: 'Main photo',
