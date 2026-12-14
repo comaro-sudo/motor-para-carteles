@@ -81,7 +81,7 @@ export const editorialTemplate: Template = {
       const label = show.supportLabel.trim() || (copy.with === 'W/' ? 'with' : 'con');
       const oneLine = `${label} ${acts.join(' · ')}`;
       if (oneLine.length <= 48) {
-        const block = actsFlow(ctx, w, show.support, display, y, { label, sep: ' · ', maxW: f.sw * 0.8, maxPx: smallPx, minPx: f.sw * 0.022, maxLines: 1, align: 'center', lineHeight: 1.3 });
+        const block = actsFlow(ctx, w, show.support, display, y, { label, sep: ' · ', maxW: f.sw * 0.84, maxPx: smallPx, minPx: f.sw * 0.028, maxLines: 2, align: 'center', lineHeight: 1.25 });
         top.push(...block.elements);
         y += block.height;
       } else {

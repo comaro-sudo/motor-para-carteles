@@ -152,7 +152,7 @@ export const houseTemplate: Template = {
     if (supportActs(show.support).length) {
       const label = show.supportLabel.trim() ? show.supportLabel.trim().toUpperCase() : copy.with;
       // Names and their (smaller) cities as separate pieces on a flowing line.
-      const block = actsFlow(ctx, w, show.support, display, 0, { label, sep: ', ', upper: true, maxW: f.sw * 0.85, maxPx: f.sw * 0.065, minPx: f.sw * 0.035, maxLines: 1, align: 'center', fill: style.accent, letterSpacing: 0.02, lineHeight: 1 });
+      const block = actsFlow(ctx, w, show.support, display, 0, { label, sep: ', ', upper: true, maxW: f.sw * 0.88, maxPx: f.sw * 0.065, minPx: f.sw * 0.038, maxLines: 2, align: 'center', fill: style.accent, letterSpacing: 0.02, lineHeight: 1.05 });
       // A 3+ line lineup needs a little more air above the date line (BRAILLE house flyers).
       if (block.lines >= 3) cursor -= f.gap * 0.5;
       cursor -= block.height;

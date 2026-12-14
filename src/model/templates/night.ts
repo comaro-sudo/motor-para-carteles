@@ -92,7 +92,7 @@ export const nightTemplate: Template = {
     if (supportActs(show.support).length) {
       const label = show.supportLabel.trim() || (copy.with === 'W/' ? 'with' : 'con');
       // Names and their (smaller) cities as separate pieces on a flowing line.
-      const block = actsFlow(ctx, w, show.support, meta, 0, { label, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.04, minPx: f.sw * 0.022, maxLines: 1, align: 'center', letterSpacing: 0.02, lineHeight: 1.05 });
+      const block = actsFlow(ctx, w, show.support, meta, 0, { label, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.044, minPx: f.sw * 0.028, maxLines: 2, align: 'center', letterSpacing: 0.02, lineHeight: 1.08 });
       cursor -= block.height;
       for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
       cursor -= f.gap * 0.6;

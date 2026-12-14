@@ -79,7 +79,7 @@ function details(ctx: BuildCtx, w: Writer, bottom: number, opts: { accentDate?: 
     cursor -= f.gap * 0.6;
   }
   if (opts.support !== false && supportActs(show.support).length) {
-    const block = actsFlow(ctx, w, show.support, fonts.meta, 0, { label: show.supportLabel.trim() || copy.with, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.038, minPx: f.sw * 0.022, maxLines: 1, align: 'center', letterSpacing: 0.02, lineHeight: 1.05 });
+    const block = actsFlow(ctx, w, show.support, fonts.meta, 0, { label: show.supportLabel.trim() || copy.with, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.04, minPx: f.sw * 0.026, maxLines: 2, align: 'center', letterSpacing: 0.02, lineHeight: 1.08 });
     cursor -= block.height;
     for (const el of block.elements) out.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap;
@@ -292,7 +292,7 @@ export const admatTemplate: Template = {
       cursor -= f.gap;
     }
     if (stops.length && supportActs(show.support).length) {
-      const block = actsFlow(ctx, w, show.support, fonts.meta, 0, { label: show.supportLabel.trim() || copy.with, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.034, minPx: f.sw * 0.02, maxLines: 1, align: 'center', letterSpacing: 0.02, lineHeight: 1.05 });
+      const block = actsFlow(ctx, w, show.support, fonts.meta, 0, { label: show.supportLabel.trim() || copy.with, sep: ' · ', upper: true, maxW: f.sw * 0.9, maxPx: f.sw * 0.036, minPx: f.sw * 0.024, maxLines: 2, align: 'center', letterSpacing: 0.02, lineHeight: 1.08 });
       cursor -= block.height;
       for (const el of block.elements) els.push({ ...el, y: el.y + cursor / f.H });
       cursor -= f.gap;

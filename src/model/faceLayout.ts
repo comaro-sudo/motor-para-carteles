@@ -123,6 +123,19 @@ function facesByLayer(doc: FlyerDoc): { rect: Rect; layer: number }[] {
   return doc.elements.flatMap((e, layer) => (e.type === 'image' && e.visible ? facesOfPhoto(e, doc.assets[e.assetId], W, H).map((rect) => ({ rect, layer })) : []));
 }
 
+/**
+ * A thin top-bar `eventName` / `presenter` may graze hair at the top edge of a face box
+ * (docs/design-rules.md §1, BRAILLE 257/258), as long as it stays clear of the actual face.
+ * Trims the +30% top hair margin (30 / 140 ≈ 0.215 of the padded height) for those elements only.
+ */
+function faceRectFor(el: FlyerElement, rect: Rect): Rect {
+  if (el.type === 'text' && (el.bind === 'eventName' || el.bind === 'presenter') && el.y < 0.12) {
+    const hair = rect.h * 0.215;
+    return { x: rect.x, y: rect.y + hair, w: rect.w, h: Math.max(0, rect.h - hair) };
+  }
+  return rect;
+}
+
 export function faceOverlaps(doc: FlyerDoc, measure: Measure): FaceOverlap[] {
   const faces = facesByLayer(doc);
   if (!faces.length) return [];
@@ -133,8 +146,9 @@ export function faceOverlaps(doc: FlyerDoc, measure: Measure): FaceOverlap[] {
     let total = 0;
     for (const f of faces) {
       if (layer < f.layer) continue; // drawn under the photo (text behind a cut-out band)
-      covered += intersection(rect, f.rect);
-      total += area(f.rect);
+      const fr = faceRectFor(el, f.rect);
+      covered += intersection(rect, fr);
+      total += area(fr);
     }
     if (covered > 0) out.push({ elementId: el.id, share: covered / total });
   }
@@ -148,7 +162,7 @@ export function coveredFaceArea(doc: FlyerDoc, measure: Measure): number {
   let s = 0;
   for (const { el, rect } of blockBoxes(doc, measure)) {
     const layer = doc.elements.indexOf(el);
-    for (const f of faces) if (layer > f.layer) s += intersection(rect, f.rect);
+    for (const f of faces) if (layer > f.layer) s += intersection(rect, faceRectFor(el, f.rect));
   }
   return s;
 }

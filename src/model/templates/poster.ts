@@ -63,7 +63,7 @@ const penalty = (o: PosterOptions) =>
   (1 - o.headScale) * 3 +
   (o.zoom - 1) * 4 +
   Math.abs(o.faceY - 0.4) * 2 +
-  (o.topCol !== 'full' ? 0.7 : 0) +
+  (o.topCol !== 'full' ? 0.45 : 0) +
   (o.bottomCol !== 'full' ? 0.7 : 0);
 
 const COLUMNS: Column[] = ['full', 'left', 'right'];
@@ -139,30 +139,87 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
       }),
     );
   }
+  const clearsFaces = (el: FlyerElement) =>
+    !p || coveredFaceArea({ artboard: full.artboard, show: full.show, assets: full.assets, elements: [p, el] }, full.measure) === 0;
+
+  /**
+   * Places a thin top-bar line (`presenter`, `eventName`) at the top even when `headAtBottom` moves
+   * the big headline/logo down (docs/design-rules.md §1, BRAILLE 183/184 & 051/052), trying
+   * full → left → right → compact top-left corner (wraps cleanly in narrow sky/wall corners) →
+   * compact top-right corner, and only falling back to `upper` (bottom block) if every top slot hits a face.
+   */
+  const tryTopLine = (
+    bind: 'presenter' | 'eventName',
+    name: string,
+    v: string,
+    maxScale: number,
+    minScale: number,
+    fullFitShare: number,
+  ): { placed: boolean; h: number } => {
+    const ab = full.artboard;
+    const baseSw = ab.width - 2 * ab.bleed - ab.safe.left - ab.safe.right;
+    const makeCtx = (col: Column, widthShare: number, align: 'left' | 'center' | 'right'): BuildCtx => {
+      if (col === 'full') return full;
+      const cut = baseSw * (1 - widthShare);
+      const safe = col === 'left' ? { ...ab.safe, right: ab.safe.right + cut } : { ...ab.safe, left: ab.safe.left + cut };
+      return { ...full, artboard: { ...ab, safe }, style: { ...full.style, align: align === 'right' ? 'center' : align } };
+    };
+    const attempts: { tc: BuildCtx; isFull: boolean; align?: 'left' | 'center' | 'right'; allowWrap?: boolean }[] = o.headAtBottom
+      ? [
+          { tc: full, isFull: true },
+          { tc: inColumn(full, 'left'), isFull: false },
+          { tc: inColumn(full, 'right'), isFull: false },
+          { tc: makeCtx('left', 0.32, 'left'), isFull: false, align: 'left', allowWrap: true },
+          { tc: makeCtx('left', 0.26, 'left'), isFull: false, align: 'left', allowWrap: true },
+          { tc: makeCtx('right', 0.32, 'right'), isFull: false, align: 'right', allowWrap: true },
+          { tc: makeCtx('right', 0.26, 'right'), isFull: false, align: 'right', allowWrap: true },
+        ]
+      : [{ tc: ctx, isFull: topFull }];
+    for (const a of attempts) {
+      const tw = writer(a.tc);
+      const tf = tw.f;
+      const track = a.allowWrap ? 0.04 : TRACK;
+      const px = a.allowWrap
+        ? tw.fit(v.split(/\s+/).reduce((longest, word) => (word.length > longest.length ? word : longest), v), meta, track, tf.sw * 0.98, fullSw * maxScale, fullSw * minScale)
+        : tw.fit(v, meta, track, a.isFull ? tf.sw * fullFitShare : tf.sw * 0.95, fullSw * maxScale, fullSw * minScale);
+      const tfg = behind(0.03, 0.22, tf);
+      const el = tw.text(bind, 'meta', name, v, meta, px, y, {
+        letterSpacing: track,
+        shadow: tfg !== '#111111',
+        fill: tfg,
+        ...(a.align ? { align: a.align } : {}),
+      });
+      if (!o.headAtBottom || clearsFaces(el)) {
+        top.push(el);
+        return { placed: true, h: px * tw.lines(v, meta, px, track) + f.gap * 0.6 };
+      }
+    }
+    return { placed: false, h: 0 };
+  };
+
   if (show.presenter.trim()) {
     const v = `${show.presenter.trim()} ${copy.presents}`.toUpperCase();
-    const px = w.fit(v, meta, TRACK, topFull ? f.sw * 0.6 : f.sw * 0.95, fullSw * 0.03, fullSw * 0.02);
-    if (o.headAtBottom) {
-      // Moved above the lineup: sized and wrapped in the bottom block's column.
+    const res = tryTopLine('presenter', 'Presenter', v, 0.03, 0.02, 0.6);
+    if (res.placed) {
+      y += res.h;
+    } else {
       const bpx = bw.fit(v, meta, TRACK, botFull ? bf.sw * 0.6 : bf.sw * 0.95, fullSw * 0.03, fullSw * 0.02);
       upper.push({ h: bpx * bw.lines(v, meta, bpx, TRACK) + f.gap * 0.6, make: (yAt) => bw.text('presenter', 'meta', 'Presenter', v, meta, bpx, yAt, bottomMeta) });
     }
-    else top.push(w.text('presenter', 'meta', 'Presenter', v, meta, px, y, metaStyle));
-    y += px + f.gap * 0.6;
   }
   const head = headlineOf(show);
   // Band name hidden: the event name stays the small tracked line on top, nothing big under it (user's BRAILLE v3).
   const eventOnly = !!style.hideBandName && head.bind === 'eventName';
   if ((head.bind === 'headliner' || eventOnly) && show.eventName.trim()) {
     const v = show.eventName.trim().toUpperCase();
-    const px = w.fit(v, meta, TRACK, topFull ? f.sw * 0.7 : f.sw * 0.95, fullSw * 0.06, fullSw * 0.03);
-    const h = px * w.lines(v, meta, px, TRACK) + f.gap * 0.6;
-    if (o.headAtBottom) {
-      const bpx = bw.fit(v, meta, TRACK, botFull ? bf.sw * 0.7 : bf.sw * 0.95, fullSw * 0.06, fullSw * 0.03);
+    // Learned from BRAILLE 051/052 & 257/258 (docs/design-rules.md §1): keep eventName >= 0.044 * fullSw so it never looks tiny in a top corner.
+    const res = tryTopLine('eventName', 'Event name', v, 0.06, 0.044, 0.7);
+    if (res.placed) {
+      y += res.h;
+    } else {
+      const bpx = bw.fit(v, meta, TRACK, botFull ? bf.sw * 0.7 : bf.sw * 0.95, fullSw * 0.06, fullSw * 0.044);
       upper.push({ h: bpx * bw.lines(v, meta, bpx, TRACK) + f.gap * 0.6, make: (yAt) => bw.text('eventName', 'meta', 'Event name', v, meta, bpx, yAt, bottomMeta) });
     }
-    else top.push(w.text('eventName', 'meta', 'Event name', v, meta, px, y, metaStyle));
-    y += h;
   }
 
   // The headline (logo or text), sized by headScale; placed on top, or later above the lineup.
@@ -221,7 +278,7 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
 
   const small = (bind: 'tickets' | 'address', name: string, value: string) => {
     if (!value) return;
-    const px = bw.fit(value, meta, TRACK, bf.sw * 0.96, fullSw * 0.03, fullSw * 0.02);
+    const px = bw.fit(value, meta, TRACK, bf.sw * 0.96, fullSw * 0.032, fullSw * 0.022);
     cursor -= px * bw.lines(value, meta, px, TRACK);
     bottom.push(bw.text(bind, 'meta', name, value, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 0.5;
@@ -231,14 +288,14 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
 
   const venue = venueText(show, copy);
   if (venue) {
-    const px = bw.fit(venue, meta, TRACK, botFull ? bf.sw * 0.9 : bf.sw * 0.96, fullSw * 0.045, fullSw * 0.025);
+    const px = bw.fit(venue, meta, TRACK, botFull ? bf.sw * 0.9 : bf.sw * 0.96, fullSw * 0.048, fullSw * 0.028);
     cursor -= px * bw.lines(venue, meta, px, TRACK);
     bottom.push(bw.text('venue', 'meta', 'Venue', venue, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 0.6;
   }
   const date = formatShowDate(show.date, ctx.locale, 'dots', show.dateStyle);
   if (date) {
-    const px = bw.fit(date, meta, TRACK, botFull ? bf.sw * 0.6 : bf.sw * 0.96, fullSw * 0.06, fullSw * 0.03);
+    const px = bw.fit(date, meta, TRACK, botFull ? bf.sw * 0.65 : bf.sw * 0.96, fullSw * 0.062, fullSw * 0.034);
     cursor -= px;
     bottom.push(bw.text('date', 'meta', 'Date', date, meta, px, cursor, bottomMeta));
     cursor -= f.gap * 2;
@@ -246,24 +303,25 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   const listed = show.support.filter((a) => a.name.trim());
   const sup = supportText(show.support);
   const supMax = (logo ? fullSw * 0.15 : headPx / o.headScale) * 0.45;
-  const supMin = botFull ? fullSw * 0.04 : fullSw * 0.032;
-  const supW = botFull ? bf.sw * 0.8 : bf.sw * 0.96;
-  if (listed.length && listed.length <= STACK_MAX) {
+  const supMin = botFull ? fullSw * 0.044 : fullSw * 0.036;
+  const supW = botFull ? bf.sw * 0.85 : bf.sw * 0.96;
+  // Learned from I-liked-these-the-best (01/16/51): stack up to 5 acts big and bold; 6+ flows on 2 lines.
+  if (listed.length && listed.length <= Math.max(STACK_MAX, 5)) {
     // One act per line: band name, plus its city smaller in a lighter font.
     const block = actLines(bctx, bw, listed, display, 0, { targetW: supW, maxPx: supMax, minPx: supMin, align: bctx.style.align, fill: bottomFg, shadow: bottomDark });
     cursor -= block.height;
     for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap * 0.5;
   } else if (sup) {
-    // More acts than fit stacked: one flowing line, cities smaller (user 2026-11-27).
-    const block = actsFlow(bctx, bw, listed, display, 0, { sep: SUPPORT_SEPARATOR, maxW: supW, maxPx: supMax, minPx: supMin, maxLines: 1, align: bctx.style.align, fill: bottomFg, shadow: bottomDark, lineHeight: 1.1 });
+    // More acts than fit stacked: flowing lines, cities smaller (user 2026-11-27).
+    const block = actsFlow(bctx, bw, listed, display, 0, { sep: SUPPORT_SEPARATOR, maxW: supW, maxPx: supMax, minPx: supMin, maxLines: 2, align: bctx.style.align, fill: bottomFg, shadow: bottomDark, lineHeight: 1.1 });
     cursor -= block.height;
     for (const el of block.elements) bottom.push({ ...el, y: el.y + cursor / f.H });
     cursor -= f.gap * 0.5;
   }
   if (listed.length && show.supportLabel.trim()) {
     const lbl = show.supportLabel.trim().toUpperCase();
-    const lpx = bw.fit(lbl, meta, TRACK, bf.sw * 0.96, fullSw * 0.028, fullSw * 0.02);
+    const lpx = bw.fit(lbl, meta, TRACK, bf.sw * 0.96, fullSw * 0.03, fullSw * 0.022);
     cursor -= lpx;
     bottom.push(bw.text('supportLabel', 'meta', 'Support label', lbl, meta, lpx, cursor, bottomMeta));
     cursor -= f.gap;
@@ -390,13 +448,13 @@ export const posterTemplate: Template = {
     // when the photo has a subject mask: the least-change one unless another covers clearly less of it.
     const docOf = (r: TemplateResult) => ({ artboard: ctx.artboard, show: ctx.show, assets: ctx.assets, elements: r.elements });
     const hasMask = !!ctx.photo.analysis?.subject;
-    const clear: { r: TemplateResult; subj: number }[] = [];
+    const clear: { r: TemplateResult; o: PosterOptions; subj: number }[] = [];
     for (const o of CANDIDATES) {
       const r = layout(ctx, o);
       const a = covered(r);
       if (a === 0) {
         if (!hasMask && !grid) return r;
-        clear.push({ r, subj: hasMask ? subjectCovered(docOf(r), ctx.measure) : 0 });
+        clear.push({ r, o, subj: hasMask ? subjectCovered(docOf(r), ctx.measure) : 0 });
         if (clear.length >= SUBJECT_CHOICES) break;
         continue;
       }
@@ -406,8 +464,12 @@ export const posterTemplate: Template = {
       }
     }
     if (clear.length) {
+      // Learned from BRAILLE 257/258 (docs/design-rules.md §1): when a thin top-center eventName
+      // already clears every face, don't push it off-center just to avoid grazing hair in the subject mask.
+      const keepTopCentered = !!ctx.style.hideBandName && clear[0].o.topCol === 'full' && !clear[0].o.headAtBottom;
+      const pool = keepTopCentered ? clear.filter((c) => c.o.topCol === 'full' && !c.o.headAtBottom) : clear;
       if (hasMask) {
-        const least = clear.reduce((p, q) => (q.subj < p.subj ? q : p));
+        const least = pool.reduce((p, q) => (q.subj < p.subj ? q : p));
         if (least.subj < clear[0].subj * 0.7) return least.r;
       }
       if (grid) {
@@ -417,7 +479,7 @@ export const posterTemplate: Template = {
           const h = head.type === 'text' ? head.fontSize : head.aspect ? head.w * head.aspect : 0.1;
           return regionCalmness(grid, { x: head.x, y: head.y, w: head.w, h });
         };
-        const calmest = clear.reduce((p, q) => (headlineCalm(q.r) < headlineCalm(p.r) ? q : p));
+        const calmest = pool.reduce((p, q) => (headlineCalm(q.r) < headlineCalm(p.r) ? q : p));
         if (headlineCalm(calmest.r) < headlineCalm(clear[0].r) - 0.08) return calmest.r;
       }
       return clear[0].r;

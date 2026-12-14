@@ -10,6 +10,7 @@
 | `dev-guide.md` | Build, test, release, troubleshooting |
 | `make-new-flyers.md` | PowerShell commands to make a new batch of test flyers |
 | `flyer-research.md` | What real flyers look like (140 studied) |
+| `design-rules.md` | Learned visual & layout rules from real show reviews (event-name placement, text sizes, finishes) |
 | `plans/` | One file per feature or port plan (`*-plan.md`): planned, built, on hold or rejected, with the user's answers |
 | `handoffs/` | Finished handoffs between agents/sessions (history) |
 | `handoff-*.md` (here) | The current handoff (today `handoff-2026-12-13-rust-ab-and-ai.md`); move it to `handoffs/` once its work is done |

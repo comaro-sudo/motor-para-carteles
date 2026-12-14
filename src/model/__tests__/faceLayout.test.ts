@@ -211,4 +211,54 @@ describe('stacking order', () => {
     }
     expect(coveredFaceArea(sideDoc, measure)).toBe(0);
   });
+
+  it('keeps eventName at the top even when headAtBottom moves the band logo down (BRAILLE 183/184) and prefers top-left when top-right has a face (BRAILLE 51/52)', () => {
+    const { info, assets } = fixture();
+    const baseShow = { ...info, headliner: 'BRAILLE', eventName: 'BRAILLE Y AMIGOS', photoIds: ['p'] };
+    const withFaces = (faces: Crop[]) => ({
+      ...assets,
+      p: { ...makeAsset({ width: 1080, height: 1440, analysis: { avg: '#222222', palette: [], lumaTop: 0.3, lumaMid: 0.3, lumaBottom: 0.3, faces } }), id: 'p' },
+    });
+    // Case 1 (BRAILLE 183/184): faces across the upper-middle (y=0.18..0.34), empty wall at very top (y=0..0.15).
+    const doc183 = buildFlyer(
+      { templateId: 'poster', photoId: 'p', seed: 1, style: style({ align: 'center', density: 'minimal' }) },
+      baseShow,
+      withFaces([
+        { x: 0.14, y: 0.19, w: 0.14, h: 0.14 },
+        { x: 0.44, y: 0.17, w: 0.14, h: 0.14 },
+        { x: 0.74, y: 0.16, w: 0.14, h: 0.14 },
+      ]),
+      { ...env, locale: 'es-MX' },
+    );
+    const ev183 = doc183.elements.find((e) => e.type === 'text' && e.bind === 'eventName');
+    expect(ev183 && ev183.y).toBeLessThan(0.15);
+    expect(coveredFaceArea(doc183, measure)).toBe(0);
+
+    // Case 2 (BRAILLE 51/52): big face in top-right (x=0.62..0.92, y=0.02..0.24), open sky in top-left.
+    const doc51 = buildFlyer(
+      { templateId: 'poster', photoId: 'p', seed: 1, style: style({ align: 'center', density: 'full', hideBandName: true }) },
+      baseShow,
+      withFaces([
+        { x: 0.62, y: 0.02, w: 0.28, h: 0.22 },
+        { x: 0.18, y: 0.52, w: 0.22, h: 0.2 },
+      ]),
+      { ...env, locale: 'es-MX' },
+    );
+    const ev51 = doc51.elements.find((e) => e.type === 'text' && e.bind === 'eventName');
+    expect(ev51 && ev51.y).toBeLessThan(0.15);
+    expect(ev51 && ev51.type === 'text' && ev51.align).toBe('left');
+    expect(coveredFaceArea(doc51, measure)).toBe(0);
+
+    // Case 3 (BRAILLE 257/258): vocalist's raw face starts at y=0.109 (only hair is above it) → eventName stays top-center.
+    const doc257 = buildFlyer(
+      { templateId: 'poster', photoId: 'p', seed: 1, style: style({ align: 'center', density: 'minimal', hideBandName: true }) },
+      baseShow,
+      withFaces([{ x: 0.251, y: 0.109, w: 0.153, h: 0.217 }]),
+      { ...env, locale: 'es-MX' },
+    );
+    const ev257 = doc257.elements.find((e) => e.type === 'text' && e.bind === 'eventName');
+    expect(ev257 && ev257.y).toBeLessThan(0.12);
+    expect(ev257 && ev257.type === 'text' && ev257.align).toBe('center');
+    expect(coveredFaceArea(doc257, measure)).toBe(0);
+  });
 });
