@@ -215,6 +215,8 @@ pub struct ThumbImage {
     pub cutout: Option<ThumbCutout>,
     #[serde(default)]
     pub tape: Option<serde_json::Value>,
+    #[serde(default)]
+    pub mirror_pad: Option<bool>,
 }
 
 fn one() -> f64 { 1.0 }
@@ -399,22 +401,74 @@ fn render_image_element(
     let pad_node = el.outline.as_ref().map(|o| (o.width * node_w).ceil() + 2.0).unwrap_or(0.0);
     let pad_px = (pad_node * scale).round() as u32;
 
-    // Crop from cached RGBA (coordinates are fractional 0..1).
+    // Crop from cached RGBA (coordinates are fractional 0..1, or outside 0..1 with virtual 3×3 mirror_pad).
     let src = &cached.rgba;
     let (sw, sh) = src.dimensions();
-    let crop = el.crop.as_ref().map(|c| {
-        let cx = (c.x * sw as f64).round().clamp(0.0, (sw - 1) as f64) as u32;
-        let cy = (c.y * sh as f64).round().clamp(0.0, (sh - 1) as f64) as u32;
-        let cw = (c.w * sw as f64).round().max(1.0).min((sw - cx) as f64) as u32;
-        let ch = (c.h * sh as f64).round().max(1.0).min((sh - cy) as f64) as u32;
-        (cx, cy, cw, ch)
-    });
-    let cropped = if let Some((cx, cy, cw, ch)) = crop {
-        image::imageops::crop_imm(src.as_ref(), cx, cy, cw, ch).to_image()
+    let use_mirror_3x3 = el.mirror_pad.unwrap_or(false)
+        && el.crop.as_ref().map(|c| {
+            let eps = 1e-4;
+            c.x < -eps || c.y < -eps || c.x + c.w > 1.0 + eps || c.y + c.h > 1.0 + eps
+        }).unwrap_or(false);
+    let resized = if use_mirror_3x3 {
+        let c = el.crop.as_ref().unwrap();
+        let mut out = image::RgbaImage::new(dst_w, dst_h);
+        let sw_f = sw as f64;
+        let sh_f = sh as f64;
+        let max_x = (sw - 1) as f64;
+        let max_y = (sh - 1) as f64;
+        let raw = src.as_raw();
+        let stride = (sw * 4) as usize;
+        let mirror_coord = |t: f64| -> f64 {
+            let m = if t < 0.0 { -t } else if t > 1.0 { 2.0 - t } else { t };
+            m.clamp(0.0, 1.0)
+        };
+        for dy in 0..dst_h {
+            let v = c.y + ((dy as f64 + 0.5) / dst_h as f64) * c.h;
+            let mv = mirror_coord(v);
+            let dy_out = if v < 0.0 { -v } else if v > 1.0 { v - 1.0 } else { 0.0 };
+            let sy = (mv * sh_f - 0.5).clamp(0.0, max_y);
+            let y0 = sy.floor() as usize;
+            let y1 = (y0 + 1).min((sh - 1) as usize);
+            let fy = sy - y0 as f64;
+            for dx in 0..dst_w {
+                let u = c.x + ((dx as f64 + 0.5) / dst_w as f64) * c.w;
+                let mu = mirror_coord(u);
+                let dx_out = if u < 0.0 { -u } else if u > 1.0 { u - 1.0 } else { 0.0 };
+                let sx = (mu * sw_f - 0.5).clamp(0.0, max_x);
+                let x0 = sx.floor() as usize;
+                let x1 = (x0 + 1).min((sw - 1) as usize);
+                let fx = sx - x0 as f64;
+                let i00 = y0 * stride + x0 * 4;
+                let i10 = y0 * stride + x1 * 4;
+                let i01 = y1 * stride + x0 * 4;
+                let i11 = y1 * stride + x1 * 4;
+                let fade = 1.0 - (dx_out.max(dy_out).min(1.0) * 0.5);
+                let mut px = [0u8; 4];
+                for ch in 0..4 {
+                    let top = raw[i00 + ch] as f64 * (1.0 - fx) + raw[i10 + ch] as f64 * fx;
+                    let bot = raw[i01 + ch] as f64 * (1.0 - fx) + raw[i11 + ch] as f64 * fx;
+                    let val = top * (1.0 - fy) + bot * fy;
+                    px[ch] = if ch < 3 { (val * fade).round().clamp(0.0, 255.0) as u8 } else { val.round().clamp(0.0, 255.0) as u8 };
+                }
+                out.put_pixel(dx, dy, image::Rgba(px));
+            }
+        }
+        out
     } else {
-        (**src).clone()
+        let crop = el.crop.as_ref().map(|c| {
+            let cx = (c.x * sw as f64).round().clamp(0.0, (sw - 1) as f64) as u32;
+            let cy = (c.y * sh as f64).round().clamp(0.0, (sh - 1) as f64) as u32;
+            let cw = (c.w * sw as f64).round().max(1.0).min((sw - cx) as f64) as u32;
+            let ch = (c.h * sh as f64).round().max(1.0).min((sh - cy) as f64) as u32;
+            (cx, cy, cw, ch)
+        });
+        let cropped = if let Some((cx, cy, cw, ch)) = crop {
+            image::imageops::crop_imm(src.as_ref(), cx, cy, cw, ch).to_image()
+        } else {
+            (**src).clone()
+        };
+        image::imageops::resize(&cropped, dst_w, dst_h, FilterType::Triangle)
     };
-    let resized = image::imageops::resize(&cropped, dst_w, dst_h, FilterType::Triangle);
 
     let full_w = dst_w + 2 * pad_px;
     let full_h = dst_h + 2 * pad_px;
@@ -1126,7 +1180,7 @@ mod tests {
                     crop: None, grayscale: Some(true), levels: None, contrast: Some(12.0),
                     saturation: None, luminance: None,
                     finish: Some(ThumbFinish { kind: "grain".into(), seed: 7 }),
-                    duotone: None, tint: None, outline: None, cutout: None, tape: None,
+                    duotone: None, tint: None, outline: None, cutout: None, tape: None, mirror_pad: None,
                 }),
                 ThumbElement::Text(ThumbText {
                     x: 0.05, y: 0.06, w: 0.9, rotation: 0.0, opacity: 1.0, visible: true,

@@ -104,6 +104,90 @@ export function wideMirrorUseful(a: Asset, wideFrameAspect = 0.37): boolean {
   return wideCropCutsBand(a, wideFrameAspect, crop);
 }
 
+/** Folds a normalized coordinate in [-1, 2] back into [0, 1] across the 0 and 1 mirror seams. */
+export function mirrorCoord(t: number): number {
+  const m = t < 0 ? -t : t > 1 ? 2 - t : t;
+  return Math.max(0, Math.min(1, m));
+}
+
+/** True when `crop` extends outside the original [0, 1]×[0, 1] photo (needs virtual 3×3 mirror). */
+export function cropNeedsMirror(c: Crop | undefined): boolean {
+  if (!c) return false;
+  const eps = 1e-4;
+  return c.x < -eps || c.y < -eps || c.x + c.w > 1 + eps || c.y + c.h > 1 + eps;
+}
+
+/**
+ * Unified virtual 3×3 mirror crop in original photo coordinates ([0, 1]×[0, 1] is the original,
+ * [-1, 0] and [1, 2] are seamlessly flipped neighbor tiles). Keeps the band zoomed in and stays
+ * inside face-free rooms in all 4 directions so no duplicated faces appear (mirror-3x3-plan.md).
+ */
+export function mirrorCrop3x3(
+  photoAspect: number,
+  frameAspect: number,
+  faces?: Crop[],
+  subTop?: number,
+  faceY = 0.4,
+): Crop {
+  const main = faces?.length ? mainFaces(faces) : [];
+  if (frameAspect >= photoAspect) {
+    // Tall frame (poster / 9:16): keep full width, extend vertically into top headroom + bottom reflection.
+    let h = frameAspect / photoAspect;
+    if (h >= 3) {
+      // Extreme aspect ratio: cover-crop the 3×-tall strip.
+      const c = coverCrop(photoAspect * 3, frameAspect, main.length ? mirroredFaces(main) : undefined, { faceY });
+      return { x: c.x, y: c.y * 3 - 1, w: c.w, h: c.h * 3 };
+    }
+    const top = main.length ? Math.min(...main.map((f) => f.y)) : (subTop ?? 0.25);
+    const faceH = main[0]?.h ?? 0;
+    const headroom = Math.min(1, Math.max(0, top - faceH * 0.6));
+    const y = Math.max(-1, Math.min(0, Math.max(1 - h, -headroom)));
+    return { x: 0, y, w: 1, h };
+  }
+  // Wide frame (lineup / house): zoom in vertically to the band, extend horizontally into face-free wings.
+  let yTop: number;
+  let yBot: number;
+  if (main.length) {
+    const faceTop = Math.min(...main.map((f) => f.y));
+    const faceBot = Math.max(...main.map((f) => f.y + f.h));
+    yTop = Math.max(0, Math.min(faceTop - 0.06, subTop !== undefined ? subTop - 0.04 : 1));
+    yBot = Math.min(1, faceBot + 0.08);
+  } else if (subTop !== undefined) {
+    yTop = Math.max(0, subTop - 0.04);
+    yBot = Math.min(1, yTop + 0.58);
+  } else {
+    yTop = 0.05;
+    yBot = 0.7;
+  }
+  const minH = frameAspect / photoAspect;
+  let h = Math.min(1, Math.max(yBot - yTop, minH));
+  let w = h * (photoAspect / frameAspect);
+  if (w > 3) {
+    w = 3;
+    h = Math.min(1, (3 * frameAspect) / photoAspect);
+  }
+  const y = Math.max(0, Math.min(1 - h, yTop));
+  const extraX = Math.max(0, w - 1);
+  let x = (1 - w) / 2;
+  if (main.length && extraX > 0) {
+    const leftRoom = Math.max(0, Math.min(...main.map((f) => f.x)) - 0.02);
+    const rightRoom = Math.max(0, 1 - Math.max(...main.map((f) => f.x + f.w)) - 0.02);
+    let addLeft = extraX / 2;
+    let addRight = extraX / 2;
+    if (addRight > rightRoom) {
+      const shift = Math.min(addRight - rightRoom, Math.max(0, leftRoom - addLeft));
+      addRight -= shift;
+      addLeft += shift;
+    } else if (addLeft > leftRoom) {
+      const shift = Math.min(addLeft - leftRoom, Math.max(0, rightRoom - addRight));
+      addLeft -= shift;
+      addRight += shift;
+    }
+    x = Math.max(-1, Math.min(2 - w, -addLeft));
+  }
+  return { x, y, w, h };
+}
+
 /**
  * Crop of the horizontally mirrored image (3× wide) for a wide frame of `frameAspect` (h/w):
  * zooms in vertically to just the band (faces + `subTop` with margin) rather than the full photo

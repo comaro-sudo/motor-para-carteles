@@ -141,6 +141,8 @@ export interface ImageElement extends BaseElement {
   cutout?: { maskId: string };
   /** Masking-tape strips over these corners (model/tape.ts); seeded torn ends and angles. */
   tape?: { corners: TapeCorner[]; seed: number };
+  /** Virtual 3×3 seamless mirror fill when `crop` extends outside [0, 1]×[0, 1] (docs/plans/mirror-3x3-plan.md). */
+  mirrorPad?: boolean;
 }
 
 export type TapeCorner = 'tl' | 'tr' | 'bl' | 'br';

@@ -14,14 +14,13 @@ import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '..
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
-import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, makeMirrorAsset, makeMirrorHAsset, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
-import { mirroredFaces, mirroredFacesH, mirrorUseful, wideMirrorUseful } from '../model/mirror';
+import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
+import { mirroredFaces, mirroredFacesH } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { maskFor, subjectFor } from './subject';
 import { qrSvg } from '../model/qr';
 import { printPdf } from '../model/pdf';
 import { saveBrandKit } from './brandKits';
-import { artboardFromPreset } from '../model/presets';
 import * as backend from './backend';
 import { rustAb } from './rustAb';
 import { ensureFamily, familyWeights, useFonts, whenFontsReady } from './fonts';
@@ -349,50 +348,19 @@ export async function ensureCutouts() {
   useProject.setState({ assets: next });
 }
 
-async function ensureMirrors(minAspect = 0) {
+async function ensureMirrors(_minAspect = 0) {
+  // Virtual 3×3 mirroring (docs/plans/mirror-3x3-plan.md) renders mirrored edges directly from the
+  // original photo at full resolution — no new `_mirrors` / `_mirrors_h` blobs need to be baked.
+  // Only repair existing legacy companions from older `.flyer` projects if their pixels are missing.
   const { show, assets } = useProject.getState();
-  const next = { ...assets };
-  let changed = false;
-  // Up to 4 at a time: encoding the 3×-tall images is the slow part and runs off the main thread.
-  const one = async (id: string) => {
-    let photo = next[id];
-    if (!photo || !hasPixels(id)) return;
-    if (mirrorUseful(photo, tallest)) {
-      const existing = photo.mirrorId ? next[photo.mirrorId] : undefined;
-      if (existing) {
-        if (!hasPixels(existing.id)) await rebuildMirrorPixels(existing, photo);
-      } else {
-        const m = await makeMirrorAsset(photo, mirroredFaces);
-        if (m) {
-          next[m.id] = m;
-          photo = { ...photo, mirrorId: m.id };
-          next[id] = photo;
-          changed = true;
-        }
-      }
+  for (const id of show.photoIds) {
+    const photo = assets[id];
+    if (!photo || !hasPixels(id)) continue;
+    for (const mid of [photo.mirrorId, photo.mirrorHId]) {
+      const existing = mid ? assets[mid] : undefined;
+      if (existing && !hasPixels(existing.id)) await rebuildMirrorPixels(existing, photo);
     }
-    if (wideMirrorUseful(photo)) {
-      const existingH = photo.mirrorHId ? next[photo.mirrorHId] : undefined;
-      if (existingH) {
-        if (!hasPixels(existingH.id)) await rebuildMirrorPixels(existingH, photo);
-      } else {
-        const mh = await makeMirrorHAsset(photo, mirroredFacesH);
-        if (mh) {
-          next[mh.id] = mh;
-          photo = { ...photo, mirrorHId: mh.id };
-          next[id] = photo;
-          changed = true;
-        }
-      }
-    }
-  };
-  const ids = [...show.photoIds];
-  const ab = artboardFromPreset(useProject.getState().presetId);
-  const tallest = Math.max(ab.height / ab.width, show.batch?.portrait916 ? 1920 / 1080 : 0, minAspect);
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    while (ids.length) await one(ids.shift()!);
-  }));
-  if (changed) useProject.setState({ assets: next });
+  }
 }
 
 /** `_mirrors` assets that lost their pixels but whose original is there: rebuilt instead of reported missing. */

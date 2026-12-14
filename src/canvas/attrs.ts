@@ -5,7 +5,8 @@
 import Konva from 'konva';
 import { hexToRgb } from '../model/color';
 import { folds, grain, GRAIN_CELL, GRAIN_STRENGTH, paper } from '../model/effects/grit';
-import type { Artboard, ImageElement, TextElement } from '../model/types';
+import type { Artboard, Crop, ImageElement, TextElement } from '../model/types';
+import { cropNeedsMirror } from '../model/mirror';
 import { arcPath, labelBox, starburst } from '../model/label';
 import { cutoutAlpha, type MaskPixels } from '../model/effects/cutout';
 import { TAPE_COLOR, TAPE_OPACITY, tapeStrips } from '../model/tape';
@@ -151,12 +152,100 @@ export function Cutout(this: Konva.Node, imageData: ImageData) {
   if (!runWasmCutoutAlpha(imageData, m, crop)) cutoutAlpha(imageData, m, crop);
 }
 
+const mirror3x3Cache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
+
+/**
+ * Renders a virtual 3×3 seamless mirrored crop onto a cached canvas at native target resolution
+ * (docs/plans/mirror-3x3-plan.md). Tiles outside [0, 1]×[0, 1] are flipped seamlessly across the
+ * 0/1 seams and subtly darkened away from the joins (`0 → 0.5` alpha).
+ */
+export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW: number, dstH: number): HTMLCanvasElement {
+  const cw = Math.max(1, Math.round(dstW));
+  const ch = Math.max(1, Math.round(dstH));
+  const key = `${cw}x${ch}:${crop.x.toFixed(4)},${crop.y.toFixed(4)},${crop.w.toFixed(4)},${crop.h.toFixed(4)}`;
+  let map = mirror3x3Cache.get(img);
+  if (!map) {
+    map = new Map();
+    mirror3x3Cache.set(img, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  const g = c.getContext('2d')!;
+  const tw = cw / crop.w;
+  const th = ch / crop.h;
+
+  for (let ty = -1; ty <= 1; ty++) {
+    if (ty + 1 <= crop.y || ty >= crop.y + crop.h) continue;
+    for (let tx = -1; tx <= 1; tx++) {
+      if (tx + 1 <= crop.x || tx >= crop.x + crop.w) continue;
+      const dx = ((tx - crop.x) / crop.w) * cw;
+      const dy = ((ty - crop.y) / crop.h) * ch;
+      const flipX = tx !== 0;
+      const flipY = ty !== 0;
+      g.save();
+      g.translate(dx + (flipX ? tw : 0), dy + (flipY ? th : 0));
+      g.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      g.drawImage(img, 0, 0, tw, th);
+      g.restore();
+    }
+  }
+
+  // Subtle darkening away from the [0, 1]×[0, 1] seams (0 → 0.5 alpha across one tile width/height).
+  const px = (u: number) => ((u - crop.x) / crop.w) * cw;
+  const py = (v: number) => ((v - crop.y) / crop.h) * ch;
+  if (crop.y < 0) {
+    const y0 = py(0);
+    const grad = g.createLinearGradient(0, y0, 0, py(-1));
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, cw, Math.min(ch, y0));
+  }
+  if (crop.y + crop.h > 1) {
+    const y1 = py(1);
+    const grad = g.createLinearGradient(0, y1, 0, py(2));
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = grad;
+    g.fillRect(0, Math.max(0, y1), cw, ch - Math.max(0, y1));
+  }
+  if (crop.x < 0) {
+    const x0 = px(0);
+    const grad = g.createLinearGradient(x0, 0, px(-1), 0);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, Math.min(cw, x0), ch);
+  }
+  if (crop.x + crop.w > 1) {
+    const x1 = px(1);
+    const grad = g.createLinearGradient(x1, 0, px(2), 0);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = grad;
+    g.fillRect(Math.max(0, x1), 0, cw - Math.max(0, x1), ch);
+  }
+
+  if (map.size >= 8) map.clear();
+  map.set(key, c);
+  return c;
+}
+
 export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement | null, mask?: HTMLImageElement | null): Konva.ImageConfig {
   const w = el.w * ab.width;
+  const h = w * el.aspect;
   const nw = img?.naturalWidth || 0;
   const nh = img?.naturalHeight || 0;
+  const useMirror3x3 = !!(el.mirrorPad && el.crop && img && nw && nh && cropNeedsMirror(el.crop));
+  const drawnImage: CanvasImageSource | undefined = useMirror3x3
+    ? renderMirrored3x3Canvas(img!, el.crop!, w, h)
+    : (img ?? undefined);
   const crop =
-    el.crop && nw && nh
+    !useMirror3x3 && el.crop && nw && nh
       ? { x: el.crop.x * nw, y: el.crop.y * nh, width: el.crop.w * nw, height: el.crop.h * nh }
       : undefined;
   return {
@@ -166,9 +255,9 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
     rotation: el.rotation,
     opacity: el.opacity,
     visible: el.visible,
-    image: img ?? undefined,
+    image: drawnImage,
     width: w,
-    height: w * el.aspect,
+    height: h,
     crop,
     filters: imageFilters(el),
     contrast: el.contrast ?? 0,

@@ -58,23 +58,22 @@ describe('_mirrors photos', () => {
     expect(strip.y).toBeGreaterThanOrEqual(1 / 3);
   });
 
-  it('photoBox uses the _mirrors asset only when the faces do not fit', () => {
-    const photo: Asset = { ...makeAsset({ width: 1440, height: 1440, analysis: { faces: FOUR } as Asset['analysis'] }), id: 'p', mirrorId: 'm' };
-    const mirror: Asset = { ...makeAsset({ width: 1440, height: 4320 }), id: 'm', mirrorOf: 'p' };
+  it('photoBox enables virtual 3×3 mirrorPad only when the faces do not fit', () => {
+    const photo: Asset = { ...makeAsset({ width: 1440, height: 1440, analysis: { faces: FOUR } as Asset['analysis'] }), id: 'p' };
     const ctx = {
       artboard: { width: 1080, height: 1440 },
       photo,
-      assets: { p: photo, m: mirror },
+      assets: { p: photo },
       style: { treatment: 'color' },
     } as unknown as BuildCtx;
     const tall = photoBox(ctx, { x: 0, y: 0, w: 1080, h: 1440 })!;
-    expect(tall.assetId).toBe('m');
-    // A wide strip shows everyone from the original itself.
+    expect(tall.assetId).toBe('p');
+    expect(tall.mirrorPad).toBe(true);
+    expect(tall.crop!.y).toBeLessThan(0);
+    // A wide strip shows everyone from the original itself (no mirror padding needed).
     const strip = photoBox(ctx, { x: 0, y: 0, w: 1080, h: 400 })!;
     expect(strip.assetId).toBe('p');
-    // No companion → the original, as before.
-    const without = photoBox({ ...ctx, photo: { ...photo, mirrorId: undefined } } as BuildCtx, { x: 0, y: 0, w: 1080, h: 1440 })!;
-    expect(without.assetId).toBe('p');
+    expect(strip.mirrorPad).toBeUndefined();
   });
 });
 
@@ -143,8 +142,8 @@ describe('crops that cut off a band member (skipped in batches; user 2026-11-24)
     expect(cutsFaces({ assets, elements: [{ ...makeImage(photo, { bind: 'mainPhoto', crop: { x: 0, y: 0.1, w: 1, h: 0.3 } }), assetId: 'tall' }] })).toBe(true);
   });
 
-  it('horizontal _mirrors_h zooms into the band so wide strips show both faces without extra mirrored faces (BRAILLE 409-412)', async () => {
-    const { wideMirrorUseful, mirrorCropH, mirroredFacesH, facesFit, subjectTop } = await import('../mirror');
+  it('virtual 3×3 mirrorPad zooms into the band on wide strips without needing a pre-baked companion (BRAILLE 409-412)', async () => {
+    const { wideMirrorUseful, mirrorCrop3x3, cropNeedsMirror, facesFit, subjectTop } = await import('../mirror');
     const drummer = { x: 0.774, y: 0.523, w: 0.077, h: 0.092 };
     const guitarist = { x: 0.35, y: 0.24, w: 0.1, h: 0.12 };
     // Subject mask reaches up to y=0.19 (guitarist's head, missed by UltraFace).
@@ -152,20 +151,20 @@ describe('crops that cut off a band member (skipped in batches; user 2026-11-24)
       const y = Math.floor(i / 24) / 32;
       return y >= 0.19 ? 0.9 : 0;
     });
-    const photo: Asset = { ...makeAsset({ width: 716, height: 716, analysis: { faces: [drummer], subject } as Asset['analysis'] }), id: 'dep', mirrorHId: 'deph' };
-    const mirrorH: Asset = { ...makeAsset({ width: 716 * 3, height: 716 }), id: 'deph', mirrorOf: 'dep', mirrorAxis: 'h' };
+    const photo: Asset = { ...makeAsset({ width: 716, height: 716, analysis: { faces: [drummer], subject } as Asset['analysis'] }), id: 'dep' };
     expect(wideMirrorUseful(photo, 0.37)).toBe(true);
-    const crop = mirrorCropH(1.0, 0.37, [drummer], subjectTop(photo));
+    const crop = mirrorCrop3x3(1.0, 0.37, [drummer], subjectTop(photo));
+    expect(cropNeedsMirror(crop)).toBe(true);
     // Zoomed in vertically (not full height) so the mirrored wings stay narrow.
     expect(crop.h).toBeLessThan(0.7);
-    expect(crop.w).toBeLessThan(0.6);
-    // Both original faces fit, while the mirrored drummer on the right (x ≈ 0.716) stays off-frame.
-    expect(facesFit(crop, mirroredFacesH([drummer, guitarist]))).toBe(true);
-    expect(crop.x + crop.w).toBeLessThan(2 / 3 + (1 - (drummer.x + drummer.w)) / 3);
+    expect(crop.w).toBeLessThan(1.6);
+    // Both original faces fit, while the mirrored drummer on the right stays off-frame.
+    expect(facesFit(crop, [drummer, guitarist])).toBe(true);
+    expect(crop.x + crop.w).toBeLessThan(1 + (1 - (drummer.x + drummer.w)));
     const ctx = {
       artboard: { presetId: 'ig-3x4', width: 1080, height: 1440, bleed: 0, safe: { top: 54, right: 54, bottom: 54, left: 54 }, background: '#000' },
       show: {} as BuildCtx['show'],
-      assets: { dep: photo, deph: mirrorH },
+      assets: { dep: photo },
       photo,
       fonts: {} as BuildCtx['fonts'],
       style: { treatment: 'color', placement: 'inset', bg: '#000', fg: '#fff', accent: '#fff', duotone: ['#000', '#fff'], fontPairId: 'c', align: 'center', density: 'minimal' } as BuildCtx['style'],
@@ -174,8 +173,21 @@ describe('crops that cut off a band member (skipped in batches; user 2026-11-24)
       measure: () => 1,
     };
     const el = photoBox(ctx, { x: 54, y: 54, w: 972, h: 360 })!;
-    expect(el.assetId).toBe('deph');
+    expect(el.assetId).toBe('dep');
+    expect(el.mirrorPad).toBe(true);
     expect(el.crop!.h).toBeLessThan(0.7);
-    expect(facesFit(el.crop!, mirroredFacesH([drummer, guitarist]))).toBe(true);
+    expect(facesFit(el.crop!, [drummer, guitarist])).toBe(true);
+    // Tall frame (poster 4:3) with edge-to-edge faces also uses virtual 3×3 mirrorPad directly on original photo.
+    const band = [
+      { x: 0.05, y: 0.3, w: 0.1, h: 0.1 },
+      { x: 0.85, y: 0.3, w: 0.1, h: 0.1 },
+    ];
+    const tallCrop = mirrorCrop3x3(1.0, 4 / 3, band);
+    expect(cropNeedsMirror(tallCrop)).toBe(true);
+    expect(tallCrop.x).toBe(0);
+    expect(tallCrop.w).toBe(1);
+    expect(tallCrop.y).toBeLessThan(0);
+    expect(tallCrop.y + tallCrop.h).toBeGreaterThan(1);
+    expect(facesFit(tallCrop, band)).toBe(true);
   });
 });

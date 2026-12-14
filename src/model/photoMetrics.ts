@@ -4,12 +4,14 @@
  * - a weight per photo and frame shape, for ranking photos
  */
 import { hexToHsl } from './color';
+import { mirrorCoord } from './mirror';
 import { clutterOf } from './subject';
 import { GRID_H, GRID_W, type Asset, type Crop, type FlyerDoc, type ImageElement, type Levels, type PhotoAnalysis, type Style } from './types';
 
 /**
  * Average brightness of `region` (fractions of the frame) of a photo shown with `crop`.
- * Uses the brightness grid; falls back to the per-third values for older assets.
+ * Uses the brightness grid; supports virtual 3×3 mirror crops extending outside [0, 1]×[0, 1]
+ * (folding coordinates across the 0/1 seams and applying the edge-darken curve).
  */
 export function regionLuma(a: PhotoAnalysis | undefined, crop: Crop | undefined, region: Crop): number | undefined {
   if (!a) return undefined;
@@ -19,25 +21,45 @@ export function regionLuma(a: PhotoAnalysis | undefined, crop: Crop | undefined,
   const sx1 = sx0 + region.w * c.w;
   const sy1 = sy0 + region.h * c.h;
   if (a.grid?.length === GRID_W * GRID_H) {
+    // Fast path when fully inside [0, 1]×[0, 1]: exact same cell averaging as before.
+    if (sx0 >= 0 && sy0 >= 0 && sx1 <= 1 && sy1 <= 1) {
+      let sum = 0;
+      let n = 0;
+      for (let gy = 0; gy < GRID_H; gy++) {
+        const cy = (gy + 0.5) / GRID_H;
+        if (cy < sy0 || cy > sy1) continue;
+        for (let gx = 0; gx < GRID_W; gx++) {
+          const cx = (gx + 0.5) / GRID_W;
+          if (cx < sx0 || cx > sx1) continue;
+          sum += a.grid[gy * GRID_W + gx];
+          n++;
+        }
+      }
+      if (n) return sum / n;
+      const gx = Math.max(0, Math.min(GRID_W - 1, Math.floor(((sx0 + sx1) / 2) * GRID_W)));
+      const gy = Math.max(0, Math.min(GRID_H - 1, Math.floor(((sy0 + sy1) / 2) * GRID_H)));
+      return a.grid[gy * GRID_W + gx];
+    }
+    // Virtual 3×3 mirrored region: sample 4×4 points across the region, folding outside [0, 1].
     let sum = 0;
-    let n = 0;
-    for (let gy = 0; gy < GRID_H; gy++) {
-      const cy = (gy + 0.5) / GRID_H;
-      if (cy < sy0 || cy > sy1) continue;
-      for (let gx = 0; gx < GRID_W; gx++) {
-        const cx = (gx + 0.5) / GRID_W;
-        if (cx < sx0 || cx > sx1) continue;
-        sum += a.grid[gy * GRID_W + gx];
-        n++;
+    const steps = 4;
+    for (let iy = 0; iy < steps; iy++) {
+      const v = sy0 + ((iy + 0.5) / steps) * (sy1 - sy0);
+      const mv = mirrorCoord(v);
+      const dyOut = v < 0 ? -v : v > 1 ? v - 1 : 0;
+      const gy = Math.min(GRID_H - 1, Math.floor(mv * GRID_H));
+      for (let ix = 0; ix < steps; ix++) {
+        const u = sx0 + ((ix + 0.5) / steps) * (sx1 - sx0);
+        const mu = mirrorCoord(u);
+        const dxOut = u < 0 ? -u : u > 1 ? u - 1 : 0;
+        const gx = Math.min(GRID_W - 1, Math.floor(mu * GRID_W));
+        const fade = Math.min(1, Math.max(dxOut, dyOut)) * 0.5;
+        sum += a.grid[gy * GRID_W + gx] * (1 - fade);
       }
     }
-    if (n) return sum / n;
-    // Region smaller than a cell: use the cell under its centre.
-    const gx = Math.min(GRID_W - 1, Math.floor(((sx0 + sx1) / 2) * GRID_W));
-    const gy = Math.min(GRID_H - 1, Math.floor(((sy0 + sy1) / 2) * GRID_H));
-    return a.grid[gy * GRID_W + gx];
+    return sum / (steps * steps);
   }
-  const mid = (sy0 + sy1) / 2;
+  const mid = mirrorCoord((sy0 + sy1) / 2);
   return mid < 1 / 3 ? a.lumaTop : mid < 2 / 3 ? a.lumaMid : a.lumaBottom;
 }
 

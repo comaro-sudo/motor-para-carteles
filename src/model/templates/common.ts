@@ -4,7 +4,7 @@
  */
 import { luminance } from '../color';
 import { wrapCount } from '../wrap';
-import { facesFit, inOriginal, memberFaces, mirrorCrop, mirrorCropH, subjectTop, wideCropCutsBand } from '../mirror';
+import { cropNeedsMirror, facesFit, memberFaces, mirrorCrop3x3, subjectTop, wideCropCutsBand } from '../mirror';
 import { makeImage, makeText } from '../doc';
 import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
 import { knownFinish, seedOf } from '../effects/grit';
@@ -181,27 +181,19 @@ export function photoBox(
   if (!photo) return null;
   const frameAspect = box.h / box.w;
   const faces = memberFaces(photo.analysis?.faces, photo);
-  let src = photo;
   let crop = coverCrop(photo.aspect, frameAspect, faces, cropOpts);
-  // Too square for this tall frame to show every member: use the vertical `_mirrors` companion at full width.
-  const mirror = photo.mirrorId ? ctx.assets[photo.mirrorId] : undefined;
-  const mirrorH = photo.mirrorHId ? ctx.assets[photo.mirrorHId] : undefined;
-  if (mirror && frameAspect > photo.aspect && faces?.length && !facesFit(crop, faces)) {
-    const m = mirrorCrop(photo.aspect, frameAspect, faces, cropOpts.faceY);
-    // Fits inside the original after all (a wide strip at full width): no mirrored pixels needed.
-    const plain = inOriginal(m);
-    if (plain) crop = plain;
-    else {
-      src = mirror;
-      crop = m;
-    }
-  } else if (mirrorH && frameAspect < photo.aspect && wideCropCutsBand(photo, frameAspect, crop)) {
-    // Too tall/square for a wide frame (`lineup` strip): use the 3×-wide `_mirrors_h` companion
-    // zoomed into just the band's vertical span so both faces show without duplicated mirror faces (BRAILLE 409–412).
-    src = mirrorH;
-    crop = mirrorCropH(photo.aspect, frameAspect, faces, subjectTop(photo));
+  let mirrorPad = false;
+  // Virtual 3×3 seamless mirror fill (docs/plans/mirror-3x3-plan.md): keeps the original full-res
+  // photo asset and extends `crop` slightly outside [0, 1]×[0, 1] only when `coverCrop` would chop
+  // off a band member (tall frame) or cut off faces / the top of the band's subject mask (wide frame).
+  if (
+    (frameAspect > photo.aspect && faces?.length && !facesFit(crop, faces)) ||
+    (frameAspect < photo.aspect && wideCropCutsBand(photo, frameAspect, crop))
+  ) {
+    crop = mirrorCrop3x3(photo.aspect, frameAspect, faces, subjectTop(photo), cropOpts.faceY);
+    mirrorPad = cropNeedsMirror(crop);
   }
-  return makeImage(src, {
+  return makeImage(photo, {
     name: 'Main photo',
     bind,
     x: box.x / ab.width,
@@ -209,6 +201,7 @@ export function photoBox(
     w: box.w / ab.width,
     aspect: frameAspect,
     crop,
+    ...(mirrorPad ? { mirrorPad: true } : {}),
     ...treatmentAttrs(style, photo),
   });
 }
