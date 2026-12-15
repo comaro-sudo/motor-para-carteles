@@ -8,6 +8,10 @@ cd C:\proyectos\Motor-para-Carteles
 
 ## A new batch of BRAILLE flyers (different every time)
 
+**For now these runs make colour flyers only, with no B&W twins** (user, 2026-12-14: quicker). To get the B&W twins too, set `$env:BW = 1` before the command (then `Remove-Item Env:BW`).
+
+**And without the editorial layout** (user, 2026-12-14: "too indie, this is a punk and metal show"). `$env:EDITORIAL = 1` brings it back.
+
 ```powershell
 $env:FLYER_SEED = Get-Random -Minimum 1 -Maximum 2000000000
 "Seed: $env:FLYER_SEED"

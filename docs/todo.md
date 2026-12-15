@@ -15,6 +15,81 @@ Last reconciled with the completion log and working tree: **2026-12-13**. Comple
 
 **Done (2026-12-12):** set-times image for fans (`set-times-plan.md`) and running-order image for the bands (`band-schedule-plan.md`, "ITINERARIO" + Copy as text) — both built and verified (`done.md` 2026-12-12).
 
+**Planned (2026-12-14):** the engine learns from the faces the user picks (`plans/face-learning-plan.md`).
+- Recognise the same members across a show's photos (local face fingerprints).
+- A member/other guess model refitted from the user's labels.
+- Detector sensitivity tuned to what the user draws or removes.
+- User answered yes to all 4 (fingerprints local per show; learning across shows with Reset; auto after 5 confirmations; BRAILLE marks as the first examples).
+- **Step 1 built** (labels recorded, About → what was learned + Reset).
+- **Step 2 built** (the learned member guess; switches on by itself once it beats the rules with ≥ 5 checked photos / 30 faces).
+- To feed it: the user marks a few BRAILLE photos in "Band faces…".
+- **Step 3 built** (near misses kept; detector threshold learned from drawn and removed faces; new imports use it).
+- Step 4 feasibility done: SFace (Apache-2.0, int8 9.9 MB) recognises most BRAILLE members across photos, even without alignment. There are some mix-ups (glasses, stage light).
+- **Step 4 built** (same people across a show's photos; small int8 SFace + YuNet; background fingerprints; pre-marks in the dialog; automatic after 5 kept guesses).
+- Open: the desktop native ONNX path for YuNet / SFace (web workers work meanwhile); the installer grows by about 10 MB.
+
+**Built (2026-12-14): Faces dialog + ask before dropping + the "check faces" tag + held-back flyers saved in the project** (see `done.md`). Was planned: (`plans/band-faces-plan.md` §3.3b; user: "ask the user to select band member faces before dropping photos or flyers").
+- Face-related drops are held back.
+- A "Check faces" bar after the first batch opens the Faces dialog photo by photo; held-back flyers are rebuilt with the user's faces.
+- "Skip them" drops them as today.
+
+**Planned (2026-12-14):** find every band member, so flyers aren't dropped so easily (`plans/face-detection-plan.md`; user: "don't drop those that easily").
+- Planned layers:
+  - stop dropping; keep text off the faceless parts of the band;
+  - a member-count ground truth;
+  - tiled detection;
+  - a pose model for heads (members looking down);
+  - YuNet only if needed.
+- Waiting for 4 answers.
+
+**Planned (2026-12-14):** find faces at a mirrored edge before mirroring them (`plans/edge-faces-plan.md`; BRAILLE 225 punkis 2, an undetected face copied by the mirror).
+- A second face search on the photo's edge strips; its faces are only hidden in mirrors.
+- Waiting for 3 answers.
+
+**For a while (user, 2026-12-14): no editorial layout for BRAILLE** ("too indie for a punk/metal show").
+- Show details → "Layouts in batches" (`show.batch.skipLayouts`).
+- The review run unticks it; `EDITORIAL=1` brings it back.
+
+**For a while (user, 2026-12-14): no B&W renders in BRAILLE review runs.**
+- `npm run test:e2e:braille` unticks "Colour + B&W twin"; `BW=1` brings them back.
+- The app's own default is unchanged.
+
+**Done (2026-12-14):** the 2-line joined lineup on photo posters (see `done.md`). Open: re-time the batch build on a quiet machine.
+
+**Was planned (2026-12-14):** bring back the 2-line joined lineup on photo posters (`plans/joined-lineup-plan.md`).
+- A prototype is uncommitted in `poster.ts`: 16 of 168 BRAILLE posters switch.
+- Sheets are in `review-2026-12-14-lineup-after/`.
+- User answered:
+  - the column or the joined lines, whichever doesn't hide a member's face, only when it helps;
+  - small fine-print joined lines;
+  - other layouts unchanged;
+  - keep the prototype.
+- Next, after the go-ahead: build the small size (plan §0 "Remaining work").
+
+**Was planned, now built (2026-12-13/14):** hide every mirrored face, not just the floor ones: `plans/hide-all-copies-plan.md`. Waiting for answers to 4 questions; preview sheets come before any wiring.
+
+**Done and wired (2026-12-13):** mirror guards (see `done.md`, `design-rules.md` §4). The notes below are kept for the record.
+
+**Was: built, not wired (2026-12-13):** mirror guards — `plans/mirror-guards-plan.md`.
+- Today 17 of the 36 mirrored BRAILLE frames show a copy of a face.
+- `safeMirrorCrop3x3` and its tests are done. Before/after sheets are in `reference/test-shows/braille/output/mirror-guards-preview/`.
+- User: face copies in the floor reflection get blurred instead of refused (`blurFloor`). With that, 4 frames keep a blurred mirror and 12 are refused.
+- The user asked for "artsy" options. There are style × strength samples (blur, glitch, pixel sort, ripple, mosaic, VHS) in `mirror-guards-preview/styles-*`; User decided:
+- **light VHS is the default**;
+- medium VHS and blur are ◐ Variations;
+- the blur should be even softer than light. User picked option B (radius 0.035, feather 0.2).
+
+Only the zoom question is still open. Pictures are in `mirror-guards-preview/zoom-*.png` (9 cases). Found: dependientes 2 at zoom 1.3 today keeps a crop that cuts a member.
+- Waiting for the user to review the sheets and answer the zoom question. Then wire it into `photoBox` and add the blur to the Canvas2D and Rust renderers.
+
+**Planned (2026-12-13):** pick the band's real faces in the interface — `plans/band-faces-plan.md`. A Faces dialog on the whole photo (members vs other faces), `memberFaces` trusts the user's choice, and a "check faces" badge. User answers:
+- the dialog goes in the Photos panel plus the editor;
+- the mirror also guards crowd faces;
+- text ignores crowd faces;
+- yes to the "check faces" tag.
+
+Ready to build when asked.
+
 **Remaining, suggested order**
 - All active roadmap features completed and verified.
 - Declined / not needed (user decision 2026-11-22): textured logo background extraction (bands deliver clean digital files: PNG/JPEG on black or white, which flat/gradient keying already handles).

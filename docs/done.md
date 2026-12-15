@@ -341,4 +341,98 @@
 - [x] **Stage D — Clean-up WASM kernels & full-res parallel batch PNG export** (`plans/rust-ab-stage-d-plan.md`):
   - Ported `keyFlatBackground`, `keyGradient`, and `undarken` to `crates/flyer-imaging` (`public/wasm/flyer_imaging.wasm`, 60.0 KB), verified bit-for-bit identical in `imagingWasm.test.ts` (9/9). Quiet-machine A/B (`1600×1200` / `2000×1500`): `keyFlatBackground` **9.03–9.92× faster** (1,399–2,020 ms → 155–204 ms) and `keyGradient` **11.40–12.76× faster** (336–513 ms → 29–40 ms) → enabled by default (`rustAb.wasmClean = true`); `undarken` was 0.88–1.04× (tie) → kept on TypeScript.
   - Extended `src-tauri/src/thumbs.rs` with full-resolution parallel batch PNG export (`export_cache_asset`, `export_batch_pngs`, `export_clear_cache`, plus all 16 bundled OFL fonts), wired into `actions.exportStarred` behind `rustAb.nativeExport = true` with automatic Konva fallback for SVGs/`arc`/`tape`. In-app A/B on 24 × `1080×1440` flyers: **1,553 ms (Konva render only) → 392 ms (Rust full upload+decode+render+PNG+disk, 0/24 fallback) — 3.96× faster**, visually verified side-by-side.
+- [x] **3×3 mirror review and guard code (not switched on yet)** (`plans/mirror-guards-plan.md`):
+  - Found 4 ways `mirrorCrop3x3` shows a copy of a face, plus a crop that leaves the 3×3 grid.
+  - Built `safeMirrorCrop3x3`, `mirrorShowsCopies`, `floorBlurBoxes` and `cropCutsBand`. Face copies in the floor reflection are blurred (user's choice); any other copy refuses, and the batch then skips that photo for that layout (user: yes).
+  - 20 unit tests (`mirrorGuards.test.ts`, including a 4,000-case random test).
+  - Preview tooling: `mirrorGuards.preview.test.ts` plus `scripts/mirror-preview.py`.
+  - BRAILLE: 17 of 36 mirrored frames show a copy today. With the guards: 4 blurred, 12 refused, 1 needs no mirror; 196 unchanged.
+  - Not in `photoBox` yet: waiting for the user's look at the sheets, the zoom question, and the renderer blur.
+- [x] **Mirror guards wired into the engine** (user: "yes" to skipping unsafe photos and to light VHS, plus VHS+ and soft blur as variations; zoom: today's look when safe, else zoom in less). The rules are in `design-rules.md` §4.
+  - `photoBox` uses `cropCutsBand`, then `safeMirrorCrop3x3`, then `fittingZoom`. The trigger fix catches cut members in photos almost as tall as the frame (dependientes 2).
+  - `ImageElement.mirrorFaces` and `Style.mirrorFaces`; "Mirrored faces" row in the ◐ menu.
+  - `effects/mirrorFaces.ts` and the Rust `mirror_faces` give identical pixels (checksums in `imaging.perf.test.ts` and `cargo test`).
+  - Tests: 333 unit tests (6 new for the wiring), `cargo test` (crate 4/4, src-tauri 23/23), `npm run build`, `npm run test:e2e`, and `npm run test:e2e:braille` all pass.
+  - BRAILLE: 828 flyers, 84 mirrored, 16 with VHS floor faces, 32 combinations skipped, no member cut, no text overlaps.
+- [x] **BRAILLE review fixes (user, 2026-12-13)**; the rules are in `design-rules.md` §3–4.
+  - Faces counted as members down to 15% of the biggest (029–034 now mirror the third member in; 041–044 dropped).
+  - No sideways mirror without detected faces (171–174, 291–294, 433–436, 631–634: plain crop from just above the band).
+  - A poster zoom never cuts the band's outline (395/396 keep the guitarist; 691 zooms less); the zoomed-out mirror still comes first (738/762 unchanged).
+  - Per-line white text over mid-grey (515).
+  - 607 can't be fixed automatically (face not detected).
+  - Before/after pairs: `reference/test-shows/braille/output/review-2026-12-13-after/` (the originals are in `…-before/`).
+  - BRAILLE: 824 flyers, no member cut, no overlaps, 6 still cover a face (IMPERIO crowd, punkis 4 (4)). 337 unit tests, build and `test:e2e` pass.
+- [x] **BRAILLE review fixes, round 2 (user, 2026-12-13)**; the rules are in `design-rules.md` §4.11–17.
+  - `memberFaces` trusts similar-size faces when the mask missed the band (639/642 fixed, 652 dropped).
+  - No narrow strip for no-face photos with a wide, tall outline (429, 629 dropped).
+  - No narrow strip when most of the band has no face (603 dropped).
+  - Close-ups need room for the mouth (689 dropped; 706/707 unchanged).
+  - New "zoomed in" poster versions (`Style.zoomIn`, 28 in BRAILLE; 736 → #695, 760 → #723).
+  - Pairs: `reference/test-shows/braille/output/review-2026-12-13b-after/`.
+  - BRAILLE: 795 flyers, no member cut, no overlaps, 10 still cover a face.
+  - Tests: 343 unit, `test:e2e`, `test:e2e:braille`, build. The BRAILLE count check now counts zoomed-in posters.
+- [x] **Zoomed-in posters that cover a face are dropped** (user: 461/463). The 4 IMPERIO zoomed-in posters are gone: 24 zoomed-in posters, 791 flyers, 6 still covering a face (was 10). Unit tests, `test:e2e` and `test:e2e:braille` pass.
+- [x] **Big column or 2 joined lines on photo posters (user, 2026-12-14)**: whichever doesn't hide a member's face. The column is the default; the joined lines are big, up to 2 lines (`poster.ts` option `flow`).
+  - User review: 483–488 work better joined; 511/512/708/709 work both ways.
+  - Plan: `plans/joined-lineup-plan.md`. Test in `faceLayout.test.ts`.
+- [x] **"Layouts in batches" in Show details** (user, 2026-12-14: no editorial for a punk/metal show).
+  - `show.batch.skipLayouts`, honoured by `planRecipes` in every batch mode; locked layouts are still allowed.
+  - Unit test in `mirrorGuards.test.ts`.
+  - BRAILLE run without editorial: 325 flyers (posters 84, house 121, night 74, lineup 46), 1 covering a face. `test:e2e` passes (one flaky "file not found" page error on the first try, clean on the re-run).
+- [x] **Faces dialog + ask before dropping** (user, 2026-12-14: "ask the user to select band member faces before dropping photos or flyers"; `plans/band-faces-plan.md`).
+  - The whole photo with member / other faces.
+  - The first batch holds back face-related drops and asks with a bar; saving a photo's faces rebuilds its held-back flyers.
+  - Manual faces are trusted (no guessing rules); mirrors hide crowd copies.
+  - BRAILLE: 48 flyers of 13 photos held back. The e2e covers bar → dialog → save (4 flyers came back).
+  - 353 unit tests, both e2e, build pass.
+- [x] **"Check faces" tag + held-back flyers saved in the project** (`plans/band-faces-plan.md` §3.3; user said yes to the tag).
+  - `facesUnsure` flags 13 of 36 BRAILLE photos (crowd, faceless band, mixed sizes).
+  - The gallery chip "Check faces (N)"; the dialog says why.
+  - `ProjectFile.heldBack` keeps held-back flyers across save / open.
+  - 368 unit tests and both e2e pass.
+- [x] **Face learning, step 4: the same people across a show's photos** (user: small int8 SFace + YuNet alignment).
+  - Models are added with their licences.
+  - Fingerprints are computed in the face workers in the background after a batch (one YuNet run per photo).
+  - The Faces dialog pre-marks faces that look like someone marked in another photo, labelled "= …photo". After 5 kept guesses, `memberFaces` applies matches by itself.
+  - BRAILLE: all 12 WhatsApp faces matched across the 3 photos; background job about 25 s.
+  - 366 unit tests, build, both e2e pass.
+- [x] **Face learning, step 3: detector sensitivity.**
+  - Near misses (scores 0.5–0.75) are kept at import; labels carry scores.
+  - The threshold is learned from the user's drawn and removed faces (0.6–0.85, after 5 corrections) and used for new imports.
+  - BRAILLE faces unchanged on all 38 photos. The near misses include two missing punkis 3 members and the dark guitarist.
+  - 361 unit tests and the BRAILLE e2e pass.
+- [x] **Face learning, step 2: the learned member guess** (`model/memberModel.ts`).
+  - Logistic regression on the user's labels, checked photo by photo against the built-in rules.
+  - Used by `memberFaces` only once it's better, with ≥ 5 photos and ≥ 30 faces; status in About.
+  - 360 unit tests, build, both e2e pass. Waiting for real labels from the user's Faces-dialog saves.
+- [x] **Face learning, step 1: every Faces-dialog save is recorded as labelled examples** (`plans/face-learning-plan.md`; user said yes to all 4 questions).
+  - Stored in the project (`detectedFaces`, `faceLabels`) and on this PC (local storage, box numbers only).
+  - About shows what was learned, with Reset.
+  - 356 unit tests and both e2e pass.
+- [x] **Planned: the engine learns from the user's face picks** (`plans/face-learning-plan.md`).
+- [x] **Review fixes (user, 2026-12-14)**:
+  - hidden copies are clipped to their tile, so the real face is never scrambled (017–020, 227/228, 231/232);
+  - full-bleed posters of photos with undetected members are dropped (233–236, punkis 3; IMPERIO's posters too).
+  - BRAILLE: 326 flyers, 1 covering a face; 351 unit tests and both e2e pass.
+  - Known limit: an undetected face at the photo's edge is still mirrored unhidden (punkis 2, 225).
+- [x] **Without B&W twins, every flyer is colour** (user, 2026-12-14: "where are the colour versions of 196 to 199… you are still rendering B&W").
+  - Before: the style picker sometimes picks B&W as a flyer's base look (59 of 325 in BRAILLE). Its colour twin was then never made, and second-colour versions re-picked B&W.
+  - Now: with twins off, `planRecipes` turns those picks to colour, and `secondColourOf` keeps the base flyer's look.
+  - BRAILLE: 332 colour, 0 B&W. The finishes review set shows the colour poster only while twins are off.
+- [x] **BRAILLE review runs without B&W twins for now** (user: "to make things quicker"). `BW=1 npm run test:e2e:braille` brings them back.
+  - BRAILLE: 463 flyers, 1 covering a face, no member cut, no overlaps. 347 unit tests and `test:e2e` pass.
+- [x] **Hide every mirrored face, built (2026-12-14, finished from another session).**
+  - Every face copy outside the centre tile is hidden with the flyer's style (light VHS default), not only the floor ones.
+  - Side mirrors are capped at 35% per side (`MAX_SIDE_MIRROR`).
+  - `copyBoxes(…, 'all')` and `safeMirrorCrop3x3(…, { hideCopies: 'all' })` are used by `photoBox`.
+  - Brings back 24 skipped flyers, including punkis 4 (2)'s 5-member lineup (652): 819 flyers, 64 skipped.
+  - Verified: type check, 346 unit tests, crate 4/4 and src-tauri 23/23 Rust tests, build, `test:e2e`, `test:e2e:braille` (no member cut, no overlaps, 6 still covering a face).
+- [x] **Planned: hide every mirrored face** (`plans/hide-all-copies-plan.md`, 4 questions).
+- [x] **Rule: always talk to the user in English** (CLAUDE.md, memory).
+- [x] **Planned: pick the band's real faces** (`plans/band-faces-plan.md`). User answers:
+  - a Faces dialog in the Photos panel plus the editor;
+  - the mirror guards crowd faces too;
+  - text ignores crowd faces;
+  - a "check faces" tag.
+- [x] **Docs:** `generator.md` now describes the virtual 3×3 mirror (the `_mirrors` section is marked as older projects only); new command in `dev-guide.md`; script in `architecture.md`.
 

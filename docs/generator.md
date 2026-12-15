@@ -38,7 +38,7 @@ Style  { treatment: 'color'|'bw'|'duotone', placement: 'full'|'inset', bg, fg, a
 |---|---|---|
 | Template (sampled batches) | weighted by `template.preference` (learned from the user's favourites: poster 3, house 1.6, lineup 1.2, night 0.6, editorial 0.3), fair-shared |
 | Template (first batch) | poster, house, editorial, lineup, night (+ admat with tour dates; grid, collage, promo, centerpiece in sampled batches only, `inFirstBatch: false`) | Round-robin across the templates that **apply** to the show (`template.applies`: lineup needs support acts, night needs an event name), random start |
-| Photo crop | — | `coverCrop` aims for the **detected faces** (`analysis.faces`, found at import by a local ONNX face detector); without faces: upper-middle / centre. **Too square for the frame** (the faces don't all fit): the frame uses the photo's `_mirrors` companion at full width (see below) |
+| Photo crop | — | `coverCrop` aims for the **detected faces** (`analysis.faces`, found at import by a local ONNX face detector); without faces: upper-middle / centre. **The normal crop would cut a member off**: the frame borrows a mirrored edge of the same photo (virtual 3×3 mirror, `mirrorPad`; see below) |
 | Photo | any pool photo | **Weighted fair share** per template: `photoWeight` (blur penalty, blown-highlight penalty, fit to `template.photoAspect`) ÷ (times used + 1). In pools of 6+, photos below 45% of the template's best are skipped |
 | Treatment | colour / B&W / duotone (+ **neon** via Variations only, so existing seeds keep their results) | Weighted per template (`template.treatments`); **very dark photos (mean brightness < 0.2) always keep their colours** (B&W and duotone turn them near-black) |
 | Duotone inks | from the photo's dominant colour, or a classic pair | 50/50; classic pairs: red, green, blue, yellow, purple, newsprint |
@@ -104,7 +104,27 @@ BuildCtx { artboard, show, assets, photo, style, fonts, measure, locale, rng }
 - Thumbnails render sequentially at 320 px wide (JPEG data URLs, runtime only).
 - Imported photos are capped at 2560 px, so decoding many photos stays cheap.
 
-## `_mirrors` photos (user, 2026-11-19)
+## Mirrored edges: virtual 3×3 mirror (2026-12-13, current)
+Replaced the pre-made `_mirrors` / `_mirrors_h` companions for new batches (`mirror-3x3-plan.md`). No extra image is made. The crop may reach outside the photo (`crop` beyond `[0, 1]`, flag `mirrorPad` on the image element), and the renderers (Konva/Canvas2D and Rust `thumbs.rs`) draw that part from flipped copies of the original, fading darker away from the joins.
+- `photoBox` (`templates/common.ts`) first makes the normal `coverCrop`. When that crop would cut a member off (`cropCutsBand`), it applies the **mirror guards** (2026-12-13; the rules are in `design-rules.md` §4, details in `plans/mirror-guards-plan.md`):
+  1. **Guarded mirror (`safeMirrorCrop3x3`).**
+     - **Tall frame:** full width; above the photo only into the space over the heads, the rest below as a floor reflection.
+     - **Wide frame:** zoomed vertically to the band, widened only into face-free sides.
+     - It never shows a face copy above or at the sides.
+     - Upside-down faces in the floor reflection are hidden (`ImageElement.mirrorFaces`): light VHS by default, VHS+ or soft blur via ◐.
+  2. **No safe mirror, zoomed poster try:** zoom in only as far as every member fits (`fittingZoom`).
+  3. **Otherwise:** the cut crop stays and the batch skips it (`cutsFaces`).
+- Preview the guards on an older project: `scripts/mirror-preview.py`, see the plan §7.
+- **Zoomed-in posters** (2026-12-13): posters of a photo flatter than the frame with 2+ members get an extra version, `style.zoomIn` (`zoomedInCrop` in `mirror.ts`; planned in `planRecipes`, "every" mode, with its colour/B&W twin). The crop is tight around the members, with a mirror only above the heads' empty space and below. The gallery labels it "· zoomed in".
+- **Which faces are members, and when strips are skipped:** see `design-rules.md` §4.6–14:
+  - faces down to 15% count;
+  - a mask that missed the band doesn't overrule the faces;
+  - no narrow strip for no-face photos with a wide outline, or when most of the band has no face;
+  - close-ups need room for the mouth.
+- Which faces count as band members: `memberFaces` today guesses from the subject mask. The planned Faces dialog lets the user choose (`plans/band-faces-plan.md`).
+- Old `.flyer` files that hold `_mirrors` / `_mirrors_h` assets still open and render as before (next section).
+
+## `_mirrors` photos (user, 2026-11-19; older projects only)
 A photo flatter than the 3:4 poster frame (height/width < 1.3: square or landscape) gets a companion asset `<name>_mirrors` before flyers are built (`ensureMirrors` in `lib/actions.ts`, pixels drawn in `lib/assets.ts`). It is three times as tall: the original in the middle, flipped copies above and below. Rules (`model/mirror.ts`):
 - The companion is only made when it can be used (`mirrorUseful`): the photo has faces, and they don't fit a normal crop for the tallest frame (the artboard's shape). Frames less tall crop less, so they fit too. This saves encoding big images (BRAILLE: 5 companions instead of ~20).
 - `photoBox` first crops the original as usual. Only if that crop can't show every main face (`facesFit`) does it switch to the companion, at **full width**, so every member fits.
@@ -118,6 +138,7 @@ A photo flatter than the 3:4 poster frame (height/width < 1.3: square or landsca
 - **Drag and lock** (2026-11-22): dragging a card onto another makes the target's layout + style with the dragged photo (`photoOnLayout`); lock chips keep a look, font pair or colours for the next sampled batch (`applyLocks`, `StyleLocks`). Sampled batches also pick Neon about 1 in 10 (`NEON_WEIGHT`).
 - **Low-res warning** (`photoResolution` in `photoMetrics.ts`): photo pixels shown across the frame ÷ the frame's width on the flyer; below 0.75 the card says "⚠ low-res" (tooltip with both widths), and PNG export notes it. Show details marks photos with a short side under 900 px as "small". Note: photos are stored at ≤ 2560 px, so very large print presets can flag photos that were bigger originally.
 - **Photo pool controls** (card menu ▣): "Don't use this photo" (`show.unusedPhotoIds`: `planRecipes` and `avoidCoveredFaces` skip it, its flyers are dimmed and rank × 0.5) and "Remove photo and its flyers" (out of `photoIds`, untouched flyers rejected, starred/edited kept, confirmed first). Show details has a used / not used toggle per photo.
+- **Layouts in batches** (show dialog, 2026-12-14): one checkbox per layout. Unticked layouts go into `show.batch.skipLayouts`, and `planRecipes` leaves them out of the first batch, "Generate more" and "More like this". A locked layout (drag a card, "More like this" on that layout) is still made. BRAILLE leaves out editorial ("too indie for a punk/metal show").
 - **Versions switches** (show dialog, saved as `show.batch`, all on by default): colour/B&W twin, dark version (house/editorial), also without the band name (only when the event name contains it). `firstBatch()` in `generator.ts` plans the batch for both the app and the dialog's live "≈ N flyers" count (≈ because the number of dark versions depends on the seed).
 - **Gallery** (`model/gallery.ts`, pure): filters by photo, layout, look (colour, B&W, duotone, neon, dark) and band name; "One card per flyer" collapses a flyer with its twins (same layout, photo, seed and band name) into one card with Colour / B&W / Dark buttons; group by photo or layout.
 - **Best first**: `scoreVariant` = photo weight for its frame × faces clear (covered faces cost a lot) × members in view (main faces visible vs in the photo) × legibility (contrast of every text over the photo against the brightness behind its box, after treatment and levels; shadow/outline help) × look (B&W/duotone of a very dark photo a little lower). `diverseOrder` picks the best next card with a small penalty per card already shown of the same photo (0.92ⁿ) and layout (0.97ⁿ), so the top isn't one photo many times.
@@ -125,6 +146,11 @@ A photo flatter than the 3:4 poster frame (height/width < 1.3: square or landsca
 
 ## Faces corrected by hand (2026-11-22)
 - Editor → Inspector → **Mark faces…**: drag a box over a face the detector missed; ✕ on a face box removes a wrong one. `actions.setFaces` replaces the photo's `analysis.faces` (marked `facesManual`), updates the `_mirrors` companion's faces, and lays out every untouched flyer again. Coordinates: `boxToFace` / `faceBoxes` in `faceLayout.ts` (through the crop and the mirror layout).
+- Limits:
+  - it only sees the part of the photo inside the open flyer's crop, so a member who is already cut off can't be marked;
+  - a face is either kept or deleted, with no "crowd / poster" option;
+  - `memberFaces` still filters hand-marked faces with the subject mask.
+- **Planned fix:** a Faces dialog on the whole photo (Photos panel and editor) with members vs other faces, plus a "check faces" tag on photos where the guess is unsure (`plans/band-faces-plan.md`, all questions answered 2026-12-13).
 
 ## Treatments and text colour
 - **Subject mask** (on by default since 2026-11-22; `show.findSubject: false` turns it off; subject-detection-plan.md): with a mask, the poster compares its first 6 face-safe layouts and takes the one whose text and logo cover clearly less of the band (bodies, instruments). Masks run in Web Workers (WebGPU, else CPU), starting as photos are added; Generate waits for the last ones.

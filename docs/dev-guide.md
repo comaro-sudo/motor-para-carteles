@@ -20,6 +20,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Rust tests | `cd src-tauri; cargo test --lib` (app: fonts, files, print, imaging, native AI) and `cd crates/flyer-imaging; cargo test --release` (shared pixel code, its pixels checked against TS and Edge) |
 | Rebuild the WASM pixel module | `npm run build:wasm` → `public/wasm/flyer_imaging.wasm` (needs the `wasm32-unknown-unknown` Rust target; only after changing `crates/flyer-imaging` exports) |
 | Pixel-code timings | `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts` (PowerShell: `$env:BENCH=1; …`); skipped in `npm test` |
+| Mirror-guard preview (before/after sheets for a saved project) | `$env:MIRROR_PREVIEW='reference/test-shows/braille/output/braille.flyer'; npx vitest run mirrorGuards.preview; Remove-Item Env:MIRROR_PREVIEW`, then `python scripts/mirror-preview.py <same .flyer>`. Writes `mirror-guards-preview/` next to the project. Then `python scripts/mirror-face-styles.py <same .flyer>` adds the style × strength samples for the hidden floor faces. Skipped in `npm test`; see `docs/plans/mirror-guards-plan.md` §7 and user answer 5 |
 | Rust vs TS A/B in the real app | `node scripts/bench-rust-ab.mjs` (needs the release exe; switches in `src/lib/rustAb.ts`, `window.__flyer.ab`) |
 | Set-times e2e | `npm run test:e2e:settimes` (BRAILLE, writes `output/set-times-*`) |
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
@@ -56,7 +57,7 @@ Shared fixtures are in `__tests__/helpers.ts`, with a fake `measure` (0.55 em pe
 | Command | What |
 |---|---|
 | `npm run test:e2e` | Main workflow on the web build with the fixtures in `tests/e2e/fixtures/`: dialog, 24 flyers, band logo, star/reject, more like this, edit round trip, show edit, export (PNG, print PDF), QR, save, reopen |
-| `npm run test:e2e:braille` | The real BRAILLE show from `reference/test-shows/braille/` (skipped if absent). Spanish (`--lang=es-MX`). Writes the 24 flyers to `…/output/` for visual review |
+| `npm run test:e2e:braille` | The real BRAILLE show from `reference/test-shows/braille/` (skipped if absent). Spanish (`--lang=es-MX`). Writes every flyer to `…/output/` for visual review. **Colour only and no editorial layout for now** (user, 2026-12-14); `$env:BW=1` adds the B&W twins back, `$env:EDITORIAL=1` the editorial layout |
 | `npm run test:e2e:braille-open` | Opens `output/braille.flyer` and opens card 8 in the editor (the "edit it myself" path) |
 | `npm run test:e2e:desktop` | The release exe with real system fonts (build it first) |
 

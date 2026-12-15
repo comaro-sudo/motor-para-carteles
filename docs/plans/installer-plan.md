@@ -17,6 +17,7 @@ Still to do: clean-VM checks (§9 step 6), code signing, ARM64 (§10).
 | Visual C++ runtime (`vcruntime140.dll`) | Rust MSVC builds link it dynamically by default | **Not** on a clean install | Link the CRT statically (§4) |
 | UI code, Konva, React | Bundled by Vite into the exe | ✓ | Nothing |
 | Face detection (ONNX model + ORT WASM) | `public/models/`, `public/ort/`, bundled | ✓ | Check that ORT never tries a CDN (§5) |
+| Face recognition models (2026-12-14) | `public/models/face_recognition_sface_2021dec_int8.onnx` (9.9 MB, Apache-2.0) + `face_detection_yunet_2023mar.onnx` (0.23 MB, MIT) | ✓ (in `dist/`) | **About +10 MB per installer.** Licences in `public/models/` and About |
 | Native AI on desktop (2026-12-13: `ai.rs`, `ort`) | ONNX Runtime linked into the exe; **`DirectML.dll`** (~17.6 MB) beside the exe for the GPU | ✓ once packaged | `scripts/release.mjs` adds `DirectML.dll` to each installer (bundle resource → `$INSTDIR\DirectML.dll`). Without it: CPU fallback. **To check:** DirectML's redistribution licence text, to add to `public/licenses/` and About |
 | Fonts for the templates | **System fonts**, scanned by Rust | **No:** Bebas Neue, Anton, League Gothic, Oswald (installed by the user), Rockwell, Haettenschweiler, Franklin Gothic (come with **Office**, not Windows) | Bundle free fonts (§6) |
 | File dialogs, save/open | Tauri dialog plugin (Windows' own) | ✓ | Nothing |
