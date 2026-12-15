@@ -792,6 +792,149 @@ pub fn test_mask() -> Mask {
 }
 
 /// FNV-1a (`fnv()` in imaging.perf.test.ts).
+// --- Hidden mirrored floor faces (src/model/effects/mirrorFaces.ts) -------------------------------
+
+/// Style of the hidden faces: 0 = soft blur, 1 = light VHS (default), 2 = medium VHS.
+pub fn mirror_face_style_id(s: &str) -> u32 {
+    match s {
+        "blur-soft" => 0,
+        "vhs-medium" => 2,
+        _ => 1,
+    }
+}
+
+/// Box radius whose three passes approximate a Gaussian of `sigma` px (`boxRadius`).
+pub fn box_radius(sigma: f64) -> usize {
+    (js_round(((4.0 * sigma * sigma + 1.0).sqrt() - 1.0) / 2.0) as i64).max(1) as usize
+}
+
+/// Three passes of a horizontal + vertical box blur (edges clamped), RGB only (`blur3`).
+fn blur3(src: &[f64], w: usize, h: usize, r: usize) -> Vec<f64> {
+    let mut a = src.to_vec();
+    let mut b = vec![0f64; a.len()];
+    let n = (2 * r + 1) as f64;
+    let (wi, hi, ri) = (w as i64, h as i64, r as i64);
+    for _ in 0..3 {
+        for y in 0..h {
+            for c in 0..3 {
+                let at = |x: i64| a[(y * w + x.clamp(0, wi - 1) as usize) * 4 + c];
+                let mut sum = 0.0;
+                for k in -ri..=ri {
+                    sum += at(k);
+                }
+                for x in 0..wi {
+                    b[(y * w + x as usize) * 4 + c] = js_round(sum / n);
+                    sum += at((x + ri + 1).min(wi - 1)) - at((x - ri).max(0));
+                }
+            }
+        }
+        std::mem::swap(&mut a, &mut b);
+        for x in 0..w {
+            for c in 0..3 {
+                let at = |y: i64| a[(y.clamp(0, hi - 1) as usize * w + x) * 4 + c];
+                let mut sum = 0.0;
+                for k in -ri..=ri {
+                    sum += at(k);
+                }
+                for y in 0..hi {
+                    b[(y as usize * w + x) * 4 + c] = js_round(sum / n);
+                    sum += at((y + ri + 1).min(hi - 1)) - at((y - ri).max(0));
+                }
+            }
+        }
+        std::mem::swap(&mut a, &mut b);
+    }
+    a
+}
+
+/// One region (px, clipped to the image) with one style, blended in through a soft mask (`faceFx`).
+pub fn face_fx(px: &mut Pixels, rx: i64, ry: i64, rw: i64, rh: i64, style: u32, seed: u32) {
+    let x0 = rx.max(0);
+    let y0 = ry.max(0);
+    let x1 = (rx + rw).min(px.width as i64);
+    let y1 = (ry + rh).min(px.height as i64);
+    if x1 - x0 < 4 || y1 - y0 < 4 {
+        return;
+    }
+    let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
+    let (x0, y0) = (x0 as usize, y0 as usize);
+    let pw = px.width;
+    let mut src = vec![0f64; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            for c in 0..4 {
+                src[(y * w + x) * 4 + c] = px.data[((y0 + y) * pw + x0 + x) * 4 + c] as f64;
+            }
+        }
+    }
+    let wf = w as f64;
+    let seed_f = seed as f64;
+    let (fx, oval, feather) = if style == 0 {
+        (blur3(&src, w, h, box_radius((wf * 0.035).max(1.0))), true, wf * 0.2)
+    } else {
+        let s = if style == 1 { 0.5 } else { 1.0 };
+        let mut shifted = vec![0f64; src.len()];
+        let amp = wf * 0.04 * s;
+        let dark = (1.0 - 0.55 * s).max(0.2);
+        let k = ((wf * 0.04 * s).floor() as i64).max(1);
+        let wi = w as i64;
+        for y in 0..h {
+            let yf = y as f64;
+            let nrm = (hash01(yf, 1.0, seed_f) + hash01(yf, 2.0, seed_f) + hash01(yf, 3.0, seed_f) - 1.5) * 2.0;
+            let shift = js_round(nrm * amp) as i64;
+            let f = if y % 2 == 0 { dark } else { 1.0 };
+            for x in 0..wi {
+                let sx = (((x - shift) % wi) + wi) % wi;
+                let rxs = (((sx - k) % wi) + wi) % wi;
+                let o = (y * w + x as usize) * 4;
+                shifted[o] = (src[(y * w + rxs as usize) * 4] * f).floor();
+                shifted[o + 1] = (src[(y * w + sx as usize) * 4 + 1] * f).floor();
+                shifted[o + 2] = (src[(y * w + sx as usize) * 4 + 2] * f).floor();
+                shifted[o + 3] = src[o + 3];
+            }
+        }
+        (blur3(&shifted, w, h, box_radius((wf * 0.015 * s).max(1.0))), false, wf * 0.04)
+    };
+    let f = feather.max(1.0);
+    let (cx, cy) = (wf / 2.0, h as f64 / 2.0);
+    for y in 0..h {
+        for x in 0..w {
+            let dx = x as f64 + 0.5 - cx;
+            let dy = y as f64 + 0.5 - cy;
+            let sd = if oval {
+                let ax = wf * 0.4;
+                let ay = h as f64 * 0.4;
+                (((dx / ax) * (dx / ax) + (dy / ay) * (dy / ay)).sqrt() - 1.0) * ax.min(ay)
+            } else {
+                (dx.abs() - wf * 0.44).max(dy.abs() - h as f64 * 0.44)
+            };
+            let a = (0.5 - sd / (2.5 * f)).max(0.0).min(1.0);
+            if a <= 0.0 {
+                continue;
+            }
+            let o = (y * w + x) * 4;
+            let d = ((y0 + y) * pw + x0 + x) * 4;
+            for c in 0..3 {
+                px.data[d + c] = to_u8_clamped(js_round(src[o + c] * (1.0 - a) + fx[o + c] * a));
+            }
+        }
+    }
+}
+
+/// Every hidden-face box (photo coordinates) of a mirrored image drawn from `crop` (`mirrorFaces`).
+pub fn mirror_faces(px: &mut Pixels, crop: Crop, boxes: &[Crop], style: u32, seed: u32) {
+    let (wf, hf) = (px.width as f64, px.height as f64);
+    for (i, b) in boxes.iter().enumerate() {
+        let gx = b.x - 0.35 * b.w;
+        let gy = b.y - 0.25 * b.h;
+        let rx = (((gx - crop.x) / crop.w) * wf).floor() as i64;
+        let ry = (((gy - crop.y) / crop.h) * hf).floor() as i64;
+        let rw = js_round(((1.7 * b.w) / crop.w) * wf) as i64;
+        let rh = js_round(((1.5 * b.h) / crop.h) * hf) as i64;
+        face_fx(px, rx, ry, rw, rh, style, seed.wrapping_add((i as u32).wrapping_mul(101)));
+    }
+}
+
 pub fn fnv(d: &[u8]) -> String {
     let mut h: u32 = 2166136261;
     for &b in d {
@@ -820,6 +963,21 @@ mod tests {
         let mut p = test_photo(1600, 1200);
         patch_fill(&mut p, &[Crop { x: 0.45, y: 0.45, w: 0.1, h: 0.06 }]).unwrap();
         assert_eq!(fnv(&p.data), "b8aa3c4d", "patch fill");
+    }
+
+    /// Same inputs and checksums as `imaging.perf.test.ts` → "mirror floor faces".
+    #[test]
+    fn mirror_faces_same_as_typescript() {
+        let crop = Crop { x: 0.0, y: -0.15, w: 1.0, h: 1.6 };
+        let boxes = [Crop { x: 0.1, y: 1.45, w: 0.12, h: 0.16 }, Crop { x: 0.6, y: 1.4, w: 0.1, h: 0.14 }];
+        let plain = fnv(&test_photo(540, 720).data);
+        for (style, want) in [("vhs-light", "865a8b1f"), ("vhs-medium", "9c16bade"), ("blur-soft", "46228640")] {
+            let mut p = test_photo(540, 720);
+            mirror_faces(&mut p, crop, &boxes, mirror_face_style_id(style), 987654321);
+            let got = fnv(&p.data);
+            assert_ne!(got, plain, "{style} changed nothing");
+            assert_eq!(got, want, "{style}");
+        }
     }
 
     #[test]
