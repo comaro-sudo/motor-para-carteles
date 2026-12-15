@@ -5,9 +5,9 @@
  * planRecipes()  chooses template × photo × style for N new variants
  * buildFlyer()   turns one recipe into a FlyerDoc
  */
-import { cropCutReason, cropCutsFaces, facelessShare, memberFaces, zoomedInCrop } from './mirror';
+import { cropCutReason, cropCutsFaces, facelessShare, memberFaces, softFaces, softFacesEnabled, zoomedInCrop } from './mirror';
 import { contrast, shade, textOn, hexToHsl, luminance } from './color';
-import { coveredFaceArea, faceOverlaps } from './faceLayout';
+import { coveredBoxArea, coveredFaceArea, faceOverlaps } from './faceLayout';
 import { findPair, type FontPair } from './fontPairs';
 import { photoWeight } from './photoMetrics';
 import { artboardFromPreset } from './presets';
@@ -543,13 +543,20 @@ export function extraCoversFace(recipe: Recipe | null | undefined, doc: FlyerDoc
  * detected (user, 2026-12-14: BRAILLE 233–236, punkis 3, "covering a band member face"). Framed layouts
  * (house, night, lineup…) keep the photo; their text sits beside it.
  */
-export function posterHidesUnseenMembers(recipe: Recipe | null | undefined, doc: Pick<FlyerDoc, 'elements' | 'assets'>): boolean {
+export function posterHidesUnseenMembers(recipe: Recipe | null | undefined, doc: FlyerDoc, measure?: Measure): boolean {
   if (recipe?.templateId !== 'poster') return false;
   const photo = doc.assets[recipe.photoId];
   // Faces the user picked are the members: nothing unseen to guess about.
   if (!photo || photo.analysis?.facesManual) return false;
   const faces = memberFaces(photo.analysis?.faces, photo);
-  return faces.length >= 2 && facelessShare(photo, faces) >= 0.5;
+  if (!(faces.length >= 2 && facelessShare(photo, faces) >= 0.5)) return false;
+  // Soft faces on (face-detection-plan.md §2.5): the poster's text avoided the faceless members' heads;
+  // only a poster whose text still covers one is dropped.
+  if (softFacesEnabled() && measure) {
+    const soft = softFaces(photo, faces);
+    return soft.length > 0 && coveredBoxArea(doc, measure, (a) => (a.id === photo.id ? soft : [])) > 0;
+  }
+  return true;
 }
 
 /** The flyer's main photo cuts off a band member (see `cropCutsFaces`); generated batches skip these. */
@@ -568,7 +575,7 @@ export function faceDropReason(recipe: Recipe | null | undefined, doc: FlyerDoc,
     const r = cropCutReason(e, doc.assets);
     if (r) return r;
   }
-  if (posterHidesUnseenMembers(recipe, doc)) return "most of the band has no face found, so the poster's text could cover them";
+  if (posterHidesUnseenMembers(recipe, doc, measure)) return "most of the band has no face found, so the poster's text could cover them";
   if (extraCoversFace(recipe, doc, measure)) return 'the zoomed-in version would put text over a face';
   return undefined;
 }

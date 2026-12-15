@@ -202,7 +202,7 @@ export function fittingZoom(
 
 /**
  * Photo element filling the box (px), cropped to cover. When the cover crop would cut a member off
- * (`cropCutsBand`), in order (docs/plans/mirror-guards-plan.md, user decisions 2026-12-13):
+ * (`cropCutsBand`), in order (docs/plans/mirror/mirror-guards-plan.md, user decisions 2026-12-13):
  * 1. a guarded virtual 3×3 mirror (`safeMirrorCrop3x3`): never shows a copy of a face, except in the
  *    floor reflection, where the copies are hidden (`mirrorFaces`, light VHS unless the style says otherwise);
  * 2. no safe mirror but the photo was zoomed: zoom in only as far as every member still fits;
@@ -238,7 +238,7 @@ export function photoBox(
     const safe = safeMirrorCrop3x3(photo.aspect, frameAspect, faces, subjectTop(photo), { hideCopies: 'all' });
     if (safe && cropNeedsMirror(safe)) {
       // Today's zoomed-out mirror look, kept first (user liked it, BRAILLE 738/762);
-      // hides mirrored face copies on every side (docs/plans/hide-all-copies-plan.md).
+      // hides mirrored face copies on every side (docs/plans/mirror/hide-all-copies-plan.md).
       crop = safe;
       mirrorPad = true;
       hidden = copyBoxes(safe, hideFaces, 'all');

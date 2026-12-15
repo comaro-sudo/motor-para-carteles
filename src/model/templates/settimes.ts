@@ -1,5 +1,5 @@
 /**
- * Set times for fans ("HORARIOS" / "SET TIMES"; docs/plans/set-times-plan.md). Not a flyer: it follows the
+ * Set times for fans ("HORARIOS" / "SET TIMES"; docs/plans/flyers/set-times-plan.md). Not a flyer: it follows the
  * flyer in an Instagram carousel, so it carries no date, venue or doors (user, 2026-12-12), only the
  * title and one row per act in playing order:
  *

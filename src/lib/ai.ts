@@ -36,7 +36,7 @@ function call<T>(msg: object, transfer: Transferable[]): Promise<T> {
 /** Text regions in an image (fractions), biggest first. Scene text (graffiti, shirt prints) is found too: review. */
 export async function findText(blob: Blob): Promise<Crop[]> {
   const bitmap = await createImageBitmap(blob);
-  if (inTauri && rustAb.nativeAi) {
+  if (inTauri && rustAb.nativeAi && rustAb.nativeText) {
     try {
       const { w, h } = detectorSize(bitmap.width, bitmap.height);
       const c = makeCanvas(w, h);
@@ -56,7 +56,7 @@ export async function findText(blob: Blob): Promise<Crop[]> {
 
 /** MI-GAN fill of the masked pixels (mask: 255 keep, 0 fill). Returns the whole image (RGBA). */
 export async function inpaint(image: ImageData, mask: Uint8Array): Promise<Uint8ClampedArray> {
-  if (inTauri && rustAb.nativeAi) {
+  if (inTauri && rustAb.nativeAi && rustAb.nativeInpaint) {
     try {
       return await aiMiganInpaint(image.data, mask, image.width, image.height);
     } catch (e) {

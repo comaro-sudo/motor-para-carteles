@@ -157,7 +157,7 @@ fn hsl_to_rgb(h: f64, s: f64, l: f64) -> (f64, f64, f64) {
 /// analysis gets them from an OffscreenCanvas): default smoothing = bilinear without mipmaps; `high`
 /// (only the 9 × 8 dHash) = Skia's mipmaps + bilinear. See crates/flyer-imaging/src/browser_resize.rs.
 /// Using `FilterType::Triangle` here made sharpness, grid, levels and content boxes differ from TS
-/// (docs/plans/rust-port-plan.md → "Checked after phases 1, 2 and 4").
+/// (docs/plans/performance/rust-port-plan.md → "Checked after phases 1, 2 and 4").
 fn browser_shrink(img: &DynamicImage, w: u32, h: u32, high: bool) -> RgbaImage {
     let src = img.to_rgba8();
     let (sw, sh) = src.dimensions();

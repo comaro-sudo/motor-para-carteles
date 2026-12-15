@@ -173,7 +173,9 @@ pub fn rgb_pdf(i: &RgbPdfInput) -> Vec<u8> {
         if let Some(s) = stream {
             out.extend_from_slice(b"stream\n");
             out.extend_from_slice(s);
-            out.extend_from_slice(b"\nendstream\n");
+            // Same bytes as src/model/pdf.ts (U0b, 2026-12-15): no extra line break when the stream already
+            // ends with one (the page's drawing instructions); the JPEG gets one, as there.
+            out.extend_from_slice(if s.last() == Some(&b'\n') { b"endstream\n" } else { b"\nendstream\n" });
         }
         out.extend_from_slice(b"endobj\n");
     };

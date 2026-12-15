@@ -83,8 +83,13 @@ export default async function () {
     });
     check('subject masks work in the desktop app', subj.ep !== 'none' && subj.masks === subj.n, JSON.stringify(subj));
     // P1: a .flyer with embedded photos (saved by the web build / tests) must open WITH its photos in the desktop app.
-    const embedded = path.join(ROOT, 'reference/test-shows/braille/output/braille.flyer');
-    if (fs.existsSync(embedded)) {
+    // The first BRAILLE output that really embeds its photos: output/braille.flyer may be the user's own project
+    // saved from the desktop app (photos in braille.assets/, 2026-12-15), which this check isn't about.
+    const outDir = path.join(ROOT, 'reference/test-shows/braille/output');
+    const embedded = [path.join(outDir, 'braille.flyer'), ...(fs.existsSync(outDir) ? fs.readdirSync(outDir).map((d) => path.join(outDir, d, 'braille.flyer')) : [])].find(
+      (f) => fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('"src":"data:'),
+    );
+    if (embedded) {
       const res = await page.evaluate(async (json) => {
         await window.__flyer.openFromJson('braille.flyer', json);
         const p = window.__flyer.useProject.getState();

@@ -167,6 +167,45 @@ export function coveredFaceArea(doc: FlyerDoc, measure: Measure): number {
   return s;
 }
 
+/** Boxes in a photo's fractions → artboard px inside that photo element's visible frame (no margin). */
+export function photoBoxesOnArtboard(el: ImageElement, boxes: Crop[], W: number, H: number): Rect[] {
+  if (el.rotation) return [];
+  const crop = el.crop ?? { x: 0, y: 0, w: 1, h: 1 };
+  const fx = el.x * W;
+  const fy = el.y * H;
+  const fw = el.w * W;
+  const fh = fw * el.aspect;
+  const out: Rect[] = [];
+  for (const b of boxes) {
+    const x0 = Math.max(fx + ((b.x - crop.x) / crop.w) * fw, fx);
+    const y0 = Math.max(fy + ((b.y - crop.y) / crop.h) * fh, fy);
+    const x1 = Math.min(fx + ((b.x + b.w - crop.x) / crop.w) * fw, fx + fw);
+    const y1 = Math.min(fy + ((b.y + b.h - crop.y) / crop.h) * fh, fy + fh);
+    if (x1 > x0 && y1 > y0) out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+  }
+  return out;
+}
+
+/**
+ * Area (px²) of extra photo boxes (e.g. soft faces, `mirror.ts`) covered by blocks drawn above the main
+ * photo. `boxesOf` gives the boxes of an asset in photo fractions.
+ */
+export function coveredBoxArea(doc: FlyerDoc, measure: Measure, boxesOf: (a: Asset) => Crop[]): number {
+  const { width: W, height: H } = doc.artboard;
+  const boxes = doc.elements.flatMap((e, layer) => {
+    if (e.type !== 'image' || !e.visible || e.bind !== 'mainPhoto') return [];
+    const a = doc.assets[e.assetId];
+    return a ? photoBoxesOnArtboard(e, boxesOf(a), W, H).map((rect) => ({ rect, layer })) : [];
+  });
+  if (!boxes.length) return 0;
+  let s = 0;
+  for (const { el, rect } of blockBoxes(doc, measure)) {
+    const layer = doc.elements.indexOf(el);
+    for (const b of boxes) if (layer > b.layer) s += intersection(rect, b.rect);
+  }
+  return s;
+}
+
 /**
  * Pairs of blocks (text, logo) that overlap each other by more than `tolerance` of the
  * smaller one (user, 2026-11-17: "text blocks overlapping"). Returns element ids.

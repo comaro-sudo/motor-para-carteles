@@ -349,6 +349,16 @@ export async function aiUltraface(rgba: Uint8ClampedArray, minScore: number): Pr
   });
 }
 
+/** Runs YuNet natively on 640×640 RGBA; returns `[score, x0, y0, … x4, y4]` rows (640 px) scoring over 0.5. */
+export async function aiYunet(rgba: Uint8ClampedArray): Promise<number[][]> {
+  return invoke('ai_yunet', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength));
+}
+
+/** Runs SFace (int8) natively on a 112×112 RGBA face; returns its 128 numbers. */
+export async function aiSface(rgba: Uint8ClampedArray): Promise<Float32Array> {
+  return new Float32Array(await invoke<ArrayBuffer>('ai_sface', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength)));
+}
+
 /** Runs `ppocr-det.onnx` natively on `w × h` RGBA bytes; returns float32 probability map. */
 export async function aiPpocrDet(rgba: Uint8ClampedArray, width: number, height: number): Promise<Float32Array> {
   const buf = await invoke<ArrayBuffer>('ai_ppocr_det', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), {

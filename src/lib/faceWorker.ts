@@ -3,15 +3,29 @@
  * unchanged (faceDetect.ts); here it simply runs where clean-up, React and the other imports can't stall it.
  * Since 2026-12-14 it also computes face fingerprints (faceIds.ts; face-learning-plan.md §2.1), as a separate
  * job run in the background after import, so imports stay as fast as before.
- * Messages in: { id, bitmap, threshold } (detect) or { id, bitmap, boxes } (fingerprints)
- * · out: { id, faces, candidates } or { id, ids } (empty when the models can't load).
+ * Messages in: { id, bitmap, threshold } (detect), { id, bitmap, boxes } (fingerprints) or
+ * { id, bitmap, boxes, align: true } (aligned 112×112 faces only, for native SFace on the desktop)
+ * · out: { id, faces, candidates }, { id, ids } or { id, aligned } (empty when the models can't load).
  */
 import type { Crop } from '../model/types';
 import { detectFacesAndCandidates, type FaceCandidate } from './faceDetect';
-import { computeFaceIds } from './faceIds';
+import { alignedFaces, computeFaceIds, webYunet } from './faceIds';
 
 self.onmessage = async (e: MessageEvent) => {
-  const { id, bitmap, threshold, boxes } = e.data as { id: number; bitmap: ImageBitmap; threshold?: number; boxes?: Crop[] };
+  const { id, bitmap, threshold, boxes, align } = e.data as { id: number; bitmap: ImageBitmap; threshold?: number; boxes?: Crop[]; align?: boolean };
+  if (boxes && align) {
+    let aligned: { box: Crop; px: Uint8ClampedArray }[] = [];
+    try {
+      const yunet = await webYunet();
+      if (yunet) aligned = await alignedFaces(bitmap, bitmap.width, bitmap.height, boxes, yunet);
+    } catch (err) {
+      console.warn('face alignment failed', err);
+    } finally {
+      bitmap.close();
+    }
+    (self as unknown as Worker).postMessage({ id, aligned }, aligned.map((f) => f.px.buffer as ArrayBuffer));
+    return;
+  }
   if (boxes) {
     let ids: { box: Crop; id: string }[] = [];
     try {

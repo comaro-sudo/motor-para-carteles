@@ -157,7 +157,7 @@ const mirror3x3Cache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasEleme
 
 /**
  * Renders a virtual 3×3 seamless mirrored crop onto a cached canvas at native target resolution
- * (docs/plans/mirror-3x3-plan.md). Tiles outside [0, 1]×[0, 1] are flipped seamlessly across the
+ * (docs/plans/mirror/mirror-3x3-plan.md). Tiles outside [0, 1]×[0, 1] are flipped seamlessly across the
  * 0/1 seams and subtly darkened away from the joins (`0 → 0.5` alpha).
  */
 export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW: number, dstH: number, faces?: ImageElement['mirrorFaces']): HTMLCanvasElement {

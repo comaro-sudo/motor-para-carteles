@@ -18,6 +18,9 @@ import * as experimental from "./model/effects/experimental";
 import { useDoc } from "./store/docStore";
 import { useProject } from "./store/projectStore";
 import { refreshMemberModel } from "./lib/faceLearning";
+import { fingerprintFaces } from "./lib/faces";
+import { computeFaceIds, webModels as webFaceIdModels } from "./lib/faceIds";
+import { aiSface, aiYunet } from "./lib/backend";
 import { initImagingWasm, isImagingWasmReady, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill } from "./lib/imagingWasm";
 import { rustAb, setRustAb } from "./lib/rustAb";
 import { clearAssets, getBlob, importFolderImages, makeMirrorAsset } from "./lib/assets";
@@ -26,7 +29,7 @@ import { cutoutAlpha } from "./model/effects/cutout";
 import { folds, grain, paper } from "./model/effects/grit";
 import { patchFill } from "./model/imaging/repair";
 import { printPdf } from "./model/pdf";
-import { mirroredFaces } from "./model/mirror";
+import { mirroredFaces, setSoftFaces } from "./model/mirror";
 
 void initImagingWasm();
 // The member guess learned from this PC's Faces-dialog labels (used only once it beats the fixed rules).
@@ -41,14 +44,14 @@ refreshMemberModel();
   clean: { cleanPhoto, cleanLogo, dupes },
   photoResolution, useProject, useDoc, actions, renderPng, renderThumbnail,
   importImage: importImageFile, importTimings, batchTimings, prepTimings, openFromJson,
-  isImagingWasmReady, backfillFaceIds,
+  isImagingWasmReady, backfillFaceIds, setSoftFaces,
   ab: {
     flags: rustAb, setFlags: setRustAb, initImagingWasm,
     ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf },
     wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill },
     pickSourceFolder, importFolderImages, makeMirrorAsset, mirroredFaces, clearAssets, exportRgbPdf,
     subjectFor, clearSubjectCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
-    exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport,
+    exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport, fingerprintFaces, computeFaceIds, webFaceIdModels, aiYunet, aiSface,
   },
   coversFace: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText).length > 0,
   faceOverlaps: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText),

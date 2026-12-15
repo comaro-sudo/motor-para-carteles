@@ -1,6 +1,6 @@
 /**
  * Runtime A/B switches for comparing TypeScript/WebView2 vs Rust implementations
- * (docs/plans/rust-ab-plan.md) inside the same app binary. All default to `true`.
+ * (docs/plans/performance/rust-ab-plan.md) inside the same app binary. All default to `true`.
  */
 export interface RustAbFlags {
   /** Phase 1: WebAssembly pixel kernels (`cutoutAlpha` 1.6–1.7×, `patchFill` 1.8×). */
@@ -21,6 +21,17 @@ export interface RustAbFlags {
   wasmClean: boolean;
   /** Stage D Track 2: Parallel Rust full-resolution batch PNG export in `thumbs.rs`. */
   nativeExport: boolean;
+  /** Round 2 R1: face fingerprints with SFace on native `ort` (YuNet + alignment stay in the face worker): 4.75×, bit-identical (rust-ab-round-2-plan.md). */
+  nativeFaceIds: boolean;
+  /**
+   * Per model under `nativeAi` (U0b, rust-ui-port-plan.md, 2026-12-15: native only where its output is identical
+   * to the web path): find text (PP-OCR) 39/39 identical, 1.6× → on. Faces (UltraFace) 25/39 and not faster,
+   * band masks (u2netp) 37/39 (values off by 1), inpaint (MI-GAN) 0/4 (pixels off by 1) → off.
+   */
+  nativeFaces: boolean;
+  nativeMasks: boolean;
+  nativeText: boolean;
+  nativeInpaint: boolean;
 }
 
 export const rustAb: RustAbFlags = {
@@ -28,11 +39,16 @@ export const rustAb: RustAbFlags = {
   wasmGrit: false,
   nativeImport: false,
   nativeMirror: false,
-  nativeRgbPdf: true,
+  nativeRgbPdf: false, // off 2026-12-15 (U0b): TS is faster (1 ms vs 14 ms); bytes now identical after the endstream fix
   nativeAi: true,
-  nativeThumbs: true,
+  nativeThumbs: false, // off 2026-12-15: 0/60 pixel-identical to Konva (U0, rust-ui-port-plan.md); back on when one renderer (U1) makes them identical
   wasmClean: true,
-  nativeExport: true,
+  nativeExport: false, // off 2026-12-15: same reason (user rule: A/B winners need identical outputs)
+  nativeFaceIds: true,
+  nativeFaces: false,
+  nativeMasks: false,
+  nativeText: true,
+  nativeInpaint: false,
 };
 
 export function setRustAb(patch: Partial<RustAbFlags>): RustAbFlags {

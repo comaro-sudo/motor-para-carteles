@@ -1,5 +1,5 @@
 /**
- * Face fingerprints (docs/plans/face-learning-plan.md §2.1, step 4): for each face box, a 2.5× square region
+ * Face fingerprints (docs/plans/faces/face-learning-plan.md §2.1, step 4): for each face box, a 2.5× square region
  * goes to YuNet (face_detection_yunet_2023mar, MIT, 0.23 MB) for 5 points (eyes, nose, mouth corners); the face
  * is lined up with SFace's 112×112 template (least-squares similarity transform) and SFace (int8, Apache-2.0,
  * 9.9 MB) gives 128 numbers. No YuNet face there → a plain square crop. Runs in the face workers at import,
@@ -22,6 +22,16 @@ const REF = [
 ];
 
 type Ort = typeof import('onnxruntime-web/wasm');
+
+/**
+ * The two model runs, on prepared RGBA pixels: YuNet on 640×640 → `[score, x0, y0, … x4, y4]` rows (640 px,
+ * score over 0.5), SFace on an aligned 112×112 face → 128 numbers. Web: ONNX Runtime Web (here, in a worker);
+ * desktop: native `ort` in Rust (`faces.ts`, rust-ab-round-2-plan.md R1, switch `rustAb.nativeFaceIds`).
+ */
+export interface FaceIdModels {
+  yunet(rgba640: Uint8ClampedArray): Promise<number[][]>;
+  sface(rgba112: Uint8ClampedArray): Promise<ArrayLike<number>>;
+}
 let sessions: Promise<{ ort: Ort; yunet: InferenceSession; sface: InferenceSession } | null> | null = null;
 
 function getSessions() {
@@ -55,10 +65,10 @@ function bgrPlanes(px: Uint8ClampedArray, w: number, h: number): Float32Array {
   return out;
 }
 
-/** YuNet on a 640×640 image → the 5 points (640 px) of every detection, best score first (no NMS needed: callers pick one per box). */
-async function allLandmarks(s: NonNullable<Awaited<ReturnType<typeof getSessions>>>, px: Uint8ClampedArray): Promise<number[][][]> {
+/** YuNet's raw outputs → `[score, 5 points]` rows for every cell scoring over 0.5 (no NMS needed: callers pick one per box). */
+async function webYunetRows(s: NonNullable<Awaited<ReturnType<typeof getSessions>>>, px: Uint8ClampedArray): Promise<number[][]> {
   const out = await s.yunet.run({ input: new s.ort.Tensor('float32', bgrPlanes(px, N, N), [1, 3, N, N]) });
-  const found: { score: number; k: number[][] }[] = [];
+  const found: number[][] = [];
   for (const st of [8, 16, 32]) {
     const cols = N / st;
     const cls = out[`cls_${st}`].data as Float32Array;
@@ -69,10 +79,35 @@ async function allLandmarks(s: NonNullable<Awaited<ReturnType<typeof getSessions
       if (score <= 0.5) continue;
       const r = Math.floor(i / cols);
       const c = i % cols;
-      found.push({ score, k: Array.from({ length: 5 }, (_, n) => [(kp[i * 10 + 2 * n] + c) * st, (kp[i * 10 + 2 * n + 1] + r) * st]) });
+      const row = [score];
+      for (let n = 0; n < 5; n++) row.push((kp[i * 10 + 2 * n] + c) * st, (kp[i * 10 + 2 * n + 1] + r) * st);
+      found.push(row);
     }
   }
-  return found.sort((a, b) => b.score - a.score).map((f) => f.k);
+  return found;
+}
+
+/** The web models (ONNX Runtime Web, WASM CPU), or null when they can't load. */
+export async function webModels(): Promise<FaceIdModels | null> {
+  const s = await getSessions();
+  if (!s) return null;
+  return {
+    yunet: (px) => webYunetRows(s, px),
+    sface: async (px) => {
+      const res = await s.sface.run({ [s.sface.inputNames[0]]: new s.ort.Tensor('float32', bgrPlanes(px, S, S), [1, 3, S, S]) });
+      return res[s.sface.outputNames[0]].data as Float32Array;
+    },
+  };
+}
+
+/** The web YuNet alone (for `alignedFaces` in a worker). */
+export async function webYunet(): Promise<FaceIdModels['yunet'] | null> {
+  return (await webModels())?.yunet ?? null;
+}
+
+/** Rows → each detection's 5 points (640 px), best score first. */
+function landmarksOf(rows: number[][]): number[][][] {
+  return [...rows].sort((a, b) => b[0] - a[0]).map((r) => Array.from({ length: 5 }, (_, n) => [r[1 + 2 * n], r[2 + 2 * n]]));
 }
 
 /** Least-squares similarity transform src → dst (2-D closed form): x' = a·x − b·y + tx, y' = b·x + a·y + ty. */
@@ -101,14 +136,28 @@ export function similarity2d(src: number[][], dst: number[][]) {
  * A fingerprint for each face box (fractions of the image `src`, `w`×`h` px). Boxes too small to recognise
  * (< 24 px) are skipped. Returns [] when the models can't load.
  */
-export async function computeFaceIds(src: CanvasImageSource, w: number, h: number, boxes: Crop[]): Promise<{ box: Crop; id: string }[]> {
-  const s = await getSessions();
-  if (!s || !boxes.length) return [];
+export async function computeFaceIds(src: CanvasImageSource, w: number, h: number, boxes: Crop[], models?: FaceIdModels): Promise<{ box: Crop; id: string }[]> {
+  if (!boxes.length) return [];
+  const s = models ?? (await webModels());
+  if (!s) return [];
+  const out: { box: Crop; id: string }[] = [];
+  for (const { box, px } of await alignedFaces(src, w, h, boxes, s.yunet)) out.push({ box, id: encodeId(await s.sface(px)) });
+  return out;
+}
+
+/**
+ * Each face box lined up for SFace: the aligned 112×112 RGBA pixels. YuNet's points come from `yunet`.
+ * Split out so the desktop can run SFace natively on exactly these pixels (rust-ab-round-2-plan.md R1):
+ * native SFace is bit-identical to the web one, native YuNet isn't (last-digit float differences move the
+ * alignment), so YuNet stays on the web path and the fingerprints stay identical (user, 2026-12-15).
+ */
+export async function alignedFaces(src: CanvasImageSource, w: number, h: number, boxes: Crop[], yunet: FaceIdModels['yunet']): Promise<{ box: Crop; px: Uint8ClampedArray }[]> {
+  const s = { yunet };
   const region = makeCanvas(N, N);
   const rg = get2d(region, { willReadFrequently: true });
   const face = makeCanvas(S, S);
   const fg = get2d(face, { willReadFrequently: true });
-  const out: { box: Crop; id: string }[] = [];
+  const out: { box: Crop; px: Uint8ClampedArray }[] = [];
   /** YuNet on the square (x0, y0, side) of the photo → every detection's 5 points, in photo px. */
   const runRegion = async (x0: number, y0: number, side: number) => {
     rg.setTransform(1, 0, 0, 1, 0, 0);
@@ -116,7 +165,7 @@ export async function computeFaceIds(src: CanvasImageSource, w: number, h: numbe
     rg.fillRect(0, 0, N, N);
     rg.setTransform(N / side, 0, 0, N / side, -x0 * (N / side), -y0 * (N / side));
     rg.drawImage(src, 0, 0, w, h);
-    return (await allLandmarks(s, rg.getImageData(0, 0, N, N).data)).map((k) => k.map(([x, y]) => [x * (side / N) + x0, y * (side / N) + y0]));
+    return landmarksOf(await s.yunet(rg.getImageData(0, 0, N, N).data)).map((k) => k.map(([x, y]) => [x * (side / N) + x0, y * (side / N) + y0]));
   };
   // One YuNet run on the whole photo finds the points of most faces (2026-12-14: per-face runs made import 5× slower).
   const whole = Math.max(w, h);
@@ -147,8 +196,7 @@ export async function computeFaceIds(src: CanvasImageSource, w: number, h: numbe
       fg.setTransform(S / sq, 0, 0, S / sq, -(cx - sq / 2) * (S / sq), -(cy - sq / 2) * (S / sq));
     }
     fg.drawImage(src, 0, 0, w, h);
-    const res = await s.sface.run({ [s.sface.inputNames[0]]: new s.ort.Tensor('float32', bgrPlanes(fg.getImageData(0, 0, S, S).data, S, S), [1, 3, S, S]) });
-    out.push({ box: f, id: encodeId(res[s.sface.outputNames[0]].data as Float32Array) });
+    out.push({ box: f, px: fg.getImageData(0, 0, S, S).data });
   }
   return out;
 }

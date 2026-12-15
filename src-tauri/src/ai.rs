@@ -18,6 +18,8 @@ use tauri::AppHandle;
 const U2NET_SIZE: usize = 320;
 const FACE_W: usize = 320;
 const FACE_H: usize = 240;
+const YUNET_SIZE: usize = 640;
+const SFACE_SIZE: usize = 112;
 const IMAGENET_MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const IMAGENET_STD: [f32; 3] = [0.229, 0.224, 0.225];
 
@@ -28,6 +30,8 @@ pub struct AiState {
     ultraface: Arc<Mutex<Option<Session>>>,
     ppocr: Arc<Mutex<Option<Session>>>,
     migan: Arc<Mutex<Option<Session>>>,
+    yunet: Arc<Mutex<Option<Session>>>,
+    sface: Arc<Mutex<Option<Session>>>,
 }
 
 impl AiState {
@@ -325,9 +329,151 @@ pub async fn ai_migan_inpaint(
     Ok(tauri::ipc::Response::new(out))
 }
 
+// --- Face fingerprints: YuNet points + SFace (rust-ab-round-2-plan.md R1) ---------------------
+// The web path (src/lib/faceIds.ts) prepares the pixels on a canvas; only the two model runs move here.
+
+/// RGBA → BGR planes 0–255 (`cv.dnn.blobFromImage`, as `bgrPlanes` in faceIds.ts).
+fn bgr_planes(rgba: &[u8], n: usize) -> Vec<f32> {
+    let mut x = vec![0.0f32; 3 * n];
+    for (i, px) in rgba.chunks_exact(4).enumerate() {
+        x[i] = px[2] as f32;
+        x[n + i] = px[1] as f32;
+        x[2 * n + i] = px[0] as f32;
+    }
+    x
+}
+
+/// YuNet on 640×640 RGBA → `[score, x0, y0, … x4, y4]` (640 px) for every cell scoring over 0.5, unsorted.
+/// Same maths as `allLandmarks` in faceIds.ts (f64, then f32 for transport).
+pub fn run_yunet_rgba(session: &mut Session, rgba: &[u8]) -> Result<Vec<[f32; 11]>, String> {
+    const N: usize = YUNET_SIZE;
+    if rgba.len() != N * N * 4 {
+        return Err(format!("expected {} RGBA bytes for yunet, got {}", N * N * 4, rgba.len()));
+    }
+    let input = Tensor::from_array(([1usize, 3, N, N], bgr_planes(rgba, N * N))).map_err(|e| e.to_string())?;
+    let outputs = session.run(ort::inputs![input]).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for st in [8usize, 16, 32] {
+        let cols = N / st;
+        let (_, cls) = outputs[format!("cls_{st}").as_str()].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+        let (_, obj) = outputs[format!("obj_{st}").as_str()].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+        let (_, kp) = outputs[format!("kps_{st}").as_str()].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+        for i in 0..cls.len() {
+            let score = ((cls[i] as f64).clamp(0.0, 1.0) * (obj[i] as f64).clamp(0.0, 1.0)).sqrt();
+            if score <= 0.5 {
+                continue;
+            }
+            let (r, c) = ((i / cols) as f64, (i % cols) as f64);
+            let mut row = [score as f32; 11];
+            for n in 0..5 {
+                row[1 + 2 * n] = ((kp[i * 10 + 2 * n] as f64 + c) * st as f64) as f32;
+                row[2 + 2 * n] = ((kp[i * 10 + 2 * n + 1] as f64 + r) * st as f64) as f32;
+            }
+            out.push(row);
+        }
+    }
+    Ok(out)
+}
+
+/// SFace on an aligned 112×112 RGBA face → 128 numbers.
+pub fn run_sface_rgba(session: &mut Session, rgba: &[u8]) -> Result<Vec<f32>, String> {
+    const S: usize = SFACE_SIZE;
+    if rgba.len() != S * S * 4 {
+        return Err(format!("expected {} RGBA bytes for sface, got {}", S * S * 4, rgba.len()));
+    }
+    let input = Tensor::from_array(([1usize, 3, S, S], bgr_planes(rgba, S * S))).map_err(|e| e.to_string())?;
+    let outputs = session.run(ort::inputs![input]).map_err(|e| e.to_string())?;
+    let (_, data) = outputs[0].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+    Ok(data.to_vec())
+}
+
+/// Runs YuNet natively on 640×640 RGBA; returns `[score, 5 points]` rows (see `run_yunet_rgba`).
+#[tauri::command]
+pub async fn ai_yunet(app: AppHandle, state: tauri::State<'_, AiState>, request: tauri::ipc::Request<'_>) -> Result<Vec<[f32; 11]>, String> {
+    let rgba = crate::files::raw_body(&request)?.to_vec();
+    let env = state.env()?.clone();
+    let slot = Arc::clone(&state.yunet);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = slot.lock().unwrap();
+        if guard.is_none() {
+            let bytes = load_model_bytes(&app, "face_detection_yunet_2023mar.onnx")?;
+            *guard = Some(build_cpu_session(&env, &bytes)?);
+        }
+        run_yunet_rgba(guard.as_mut().unwrap(), &rgba)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Runs SFace (int8) natively on a 112×112 RGBA face; returns 128 float32 (LE bytes).
+#[tauri::command]
+pub async fn ai_sface(app: AppHandle, state: tauri::State<'_, AiState>, request: tauri::ipc::Request<'_>) -> Result<tauri::ipc::Response, String> {
+    let rgba = crate::files::raw_body(&request)?.to_vec();
+    let env = state.env()?.clone();
+    let slot = Arc::clone(&state.sface);
+    let out = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<f32>, String> {
+        let mut guard = slot.lock().unwrap();
+        if guard.is_none() {
+            let bytes = load_model_bytes(&app, "face_recognition_sface_2021dec_int8.onnx")?;
+            *guard = Some(build_cpu_session(&env, &bytes)?);
+        }
+        run_sface_rgba(guard.as_mut().unwrap(), &rgba)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(f32_slice_to_le_bytes(&out)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Diagnosis for R1 (web vs native YuNet must match): `YUNET_DIAG=<dir with in640.rgba>`, optional
+    /// `YUNET_THREADS` (default 1) and `YUNET_OPT` (0 disable, 1 basic, 2 extended, 3 all; default 3).
+    /// Writes the raw cls/obj/kps outputs (strides 8, 16, 32) to `<dir>/native-<threads>-<opt>.bin`.
+    #[test]
+    #[ignore]
+    fn yunet_raw_outputs_for_diagnosis() {
+        let Ok(dir) = std::env::var("YUNET_DIAG") else { return };
+        let threads: usize = std::env::var("YUNET_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+        let opt: u8 = std::env::var("YUNET_OPT").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
+        let level = match opt {
+            0 => GraphOptimizationLevel::Disable,
+            1 => GraphOptimizationLevel::Level1,
+            2 => GraphOptimizationLevel::Level2,
+            _ => GraphOptimizationLevel::Level3,
+        };
+        let env = ort::init().with_name("yunet-diag").build().unwrap();
+        let bytes = std::fs::read(find_model("face_detection_yunet_2023mar.onnx").unwrap()).unwrap();
+        let mut sess = Session::builder(&env).unwrap().with_optimization_level(level).unwrap().with_intra_threads(threads).unwrap().commit_from_memory(&bytes).unwrap();
+        let rgba = std::fs::read(format!("{dir}/in640.rgba")).unwrap();
+        let input = Tensor::from_array(([1usize, 3, YUNET_SIZE, YUNET_SIZE], bgr_planes(&rgba, YUNET_SIZE * YUNET_SIZE))).unwrap();
+        let outputs = sess.run(ort::inputs![input]).unwrap();
+        let mut all: Vec<f32> = Vec::new();
+        for st in [8, 16, 32] {
+            for k in ["cls", "obj", "kps"] {
+                let (_, d) = outputs[format!("{k}_{st}").as_str()].try_extract_tensor::<f32>().unwrap();
+                all.extend_from_slice(d);
+            }
+        }
+        std::fs::write(format!("{dir}/native-{threads}-{opt}.bin"), f32_slice_to_le_bytes(&all)).unwrap();
+    }
+
+    #[test]
+    fn yunet_and_sface_run_natively() {
+        let env = ort::init().with_name("flyer-ai-test-faces").build().unwrap();
+        if let Some(p) = find_model("face_detection_yunet_2023mar.onnx") {
+            let mut sess = build_cpu_session(&env, &std::fs::read(p).unwrap()).unwrap();
+            let dets = run_yunet_rgba(&mut sess, &vec![128u8; YUNET_SIZE * YUNET_SIZE * 4]).unwrap();
+            assert!(dets.is_empty(), "flat grey image has no faces");
+        }
+        if let Some(p) = find_model("face_recognition_sface_2021dec_int8.onnx") {
+            let mut sess = build_cpu_session(&env, &std::fs::read(p).unwrap()).unwrap();
+            let v = run_sface_rgba(&mut sess, &vec![100u8; SFACE_SIZE * SFACE_SIZE * 4]).unwrap();
+            assert_eq!(v.len(), 128);
+            assert!(v.iter().all(|x| x.is_finite()));
+        }
+    }
 
     fn find_model(name: &str) -> Option<PathBuf> {
         for rel in [format!("../public/models/{name}"), format!("public/models/{name}")] {

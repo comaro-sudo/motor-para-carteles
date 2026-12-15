@@ -1,5 +1,5 @@
 /**
- * "Band faces" dialog (docs/plans/band-faces-plan.md §3.2 / §3.3b): the whole photo with every face box.
+ * "Band faces" dialog (docs/plans/faces/band-faces-plan.md §3.2 / §3.3b): the whole photo with every face box.
  * Green = band member, grey = other face (crowd, wall poster). Click a box to switch it, drag on the photo
  * to add a missed member, ✕ to remove a box that isn't a face. Save → `actions.setFaces` (the photo's
  * faces become exactly these members; its held-back flyers are rebuilt). Walks through `facesQueue`.

@@ -215,14 +215,14 @@ export function mirrorCrop3x3(
   return { x, y, w, h };
 }
 
-// --- Mirror guards (docs/plans/mirror-guards-plan.md, hide-all-copies-plan.md) ---------------------
+// --- Mirror guards (docs/plans/mirror/mirror-guards-plan.md, hide-all-copies-plan.md) ---------------------
 // Used by `photoBox` (templates/common.ts) with `hideCopies: 'all'`; `mirrorCrop3x3` above is the old, unguarded crop.
 
 /** Space kept around a face's mirrored copy: hair above the face box, a little on the other sides. */
 const COPY_HAIR = 0.6;
 const COPY_EDGE = 0.02;
 const EPS = 1e-9;
-/** Cap per side when hiding sideways face copies (docs/plans/hide-all-copies-plan.md §3.4). */
+/** Cap per side when hiding sideways face copies (docs/plans/mirror/hide-all-copies-plan.md §3.4). */
 export const MAX_SIDE_MIRROR = 0.35;
 
 /** A face box grown by the hair margin (above) and the edge margin (sides, chin). */
@@ -268,7 +268,7 @@ export function mirrorShowsCopies(crop: Crop, faces: Crop[], allowFloor = false)
 /**
  * Mirrored face copies that `crop` shows: the areas to hide (photo coordinates, hair margin
  * included). `scope === 'floor'` returns only copies in the floor reflection below; `scope === 'all'`
- * returns copies in every tile outside the centre (docs/plans/hide-all-copies-plan.md).
+ * returns copies in every tile outside the centre (docs/plans/mirror/hide-all-copies-plan.md).
  */
 export function copyBoxes(crop: Crop, faces: Crop[], scope: 'floor' | 'all' = 'floor'): Crop[] {
   // Each box is clipped to its own mirrored tile: with the hair margin, the copy of a face touching the
@@ -471,6 +471,91 @@ export function facelessShare(a: Asset, faces: Crop[]): number {
       if (!faces.some((f) => cx >= f.x - f.w && cx <= f.x + 2 * f.w)) orphan += v;
     }
   return total ? orphan / total : 0;
+}
+
+/**
+ * Soft-face switch (face-detection-plan.md §2.5; on by default since the user OK'd the preview,
+ * 2026-12-15). On, a poster's text avoids `softFaces` and posters are no longer dropped just because
+ * most of the band has no face found (only when no layout clears the soft faces either).
+ */
+let softFacesOn = true;
+export function setSoftFaces(on: boolean): void {
+  softFacesOn = on;
+}
+export function softFacesEnabled(): boolean {
+  return softFacesOn;
+}
+
+/**
+ * "Soft faces" (face-detection-plan.md §2.5; user, 2026-12-14: "don't drop those that easily"): a head
+ * box over each part of the band outline that has no member face over it (members looking down, hair
+ * over a face, dim faces). Same columns as `facelessShare`; each run of faceless columns is split into
+ * people about 1.6 face widths wide, and each gets a box of about one face from the top of the outline
+ * there. Photo fractions. Empty without a mask or a member face (no size to go by), and for photos whose
+ * faces the user picked (they said who the members are).
+ */
+export function softFaces(a: Asset, members: Crop[]): Crop[] {
+  const s = a.analysis?.subject;
+  if (!s || s.length !== SUBJECT_W * SUBJECT_H || !members.length || a.analysis?.facesManual) return [];
+  const med = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+  const fw = med(members.map((f) => f.w));
+  const fh = med(members.map((f) => f.h));
+  const lowest = Math.max(...members.map((f) => f.y + f.h));
+  const on = (gx: number, gy: number) => s[gy * SUBJECT_W + gx] >= 0.45;
+  // Faceless band columns: at least two outline cells, no member face over them (± about a face width).
+  const orphan: boolean[] = [];
+  for (let gx = 0; gx < SUBJECT_W; gx++) {
+    let cells = 0;
+    for (let gy = 0; gy < SUBJECT_H; gy++) if (on(gx, gy)) cells++;
+    const cx = (gx + 0.5) / SUBJECT_W;
+    orphan.push(cells >= 2 && !members.some((f) => cx >= f.x - f.w && cx <= f.x + 2 * f.w));
+  }
+  const out: Crop[] = [];
+  for (let gx = 0; gx < SUBJECT_W; ) {
+    if (!orphan[gx]) {
+      gx++;
+      continue;
+    }
+    let end = gx;
+    while (end + 1 < SUBJECT_W && orphan[end + 1]) end++;
+    const x0 = gx / SUBJECT_W;
+    const x1 = (end + 1) / SUBJECT_W;
+    gx = end + 1;
+    if (x1 - x0 < Math.min(0.6 * fw, 1.5 / SUBJECT_W)) continue; // a sliver: an arm, a guitar neck
+    const k = Math.max(1, Math.round((x1 - x0) / (1.6 * fw)));
+    for (let i = 0; i < k; i++) {
+      const c0 = x0 + ((x1 - x0) * i) / k;
+      const c1 = x0 + ((x1 - x0) * (i + 1)) / k;
+      let top = -1;
+      for (let gy = 0; gy < SUBJECT_H && top < 0; gy++)
+        for (let cx = Math.floor(c0 * SUBJECT_W); cx < Math.ceil(c1 * SUBJECT_W) && cx < SUBJECT_W; cx++)
+          if (on(cx, gy)) {
+            top = gy;
+            break;
+          }
+      if (top < 0) continue;
+      const y = top / SUBJECT_H;
+      // Outline that starts well below every face is an amp or a guitar body, not a head.
+      if (y > lowest + 2 * fh) continue;
+      const w = Math.min(c1 - c0, 1.3 * fw);
+      const h = 1.4 * fh;
+      const x = (c0 + c1) / 2 - w / 2;
+      out.push({ x: Math.max(0, x), y, w: Math.min(w, 1 - Math.max(0, x)), h: Math.min(h, 1 - y) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Soft faces a poster's text avoids: only for photos whose posters would otherwise be dropped (2+ member
+ * faces, most of the band outline faceless, the `posterHidesUnseenMembers` case). Elsewhere a guitar or a
+ * drum kit in the outline would move text for nothing (BRAILLE preview 2026-12-14: 007, 023, 130…).
+ */
+export function posterSoftFaces(a: Asset): Crop[] {
+  if (!softFacesOn || a.analysis?.facesManual) return [];
+  const members = memberFaces(a.analysis?.faces, a);
+  if (members.length < 2 || facelessShare(a, members) < 0.5) return [];
+  return softFaces(a, members);
 }
 
 /**

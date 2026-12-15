@@ -1,5 +1,5 @@
 /**
- * Face labels learned on this PC, across shows (docs/plans/face-learning-plan.md §2.2–2.3, user 2026-12-14:
+ * Face labels learned on this PC, across shows (docs/plans/faces/face-learning-plan.md §2.2–2.3, user 2026-12-14:
  * "yes" to learning across shows). Stored in the app's local storage like brand kits: box numbers and
  * simple facts only, no images and no face fingerprints. One entry per photo (re-saving replaces it).
  */

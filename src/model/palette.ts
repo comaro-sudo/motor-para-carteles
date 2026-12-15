@@ -1,5 +1,5 @@
 /**
- * Palette order and ties (docs/plans/hash-and-palette-ties-plan.md, part 2).
+ * Palette order and ties (docs/plans/performance/hash-and-palette-ties-plan.md, part 2).
  *
  * `analyze` counts the saturated pixels of a 48 × 48 sample per 30° hue bucket and keeps the top 5
  * buckets as the photo's palette. When two buckets have almost the same count, a level or two of

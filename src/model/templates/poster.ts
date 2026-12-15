@@ -16,7 +16,8 @@
  * beside the faces (e.g. over a shirt), shrink it. If nothing is clean,
  * the one covering the least face area wins (the gallery then marks it).
  */
-import { coveredFaceArea, textBox, type Rect } from '../faceLayout';
+import { coveredBoxArea, coveredFaceArea, textBox, type Rect } from '../faceLayout';
+import { posterSoftFaces } from '../mirror';
 import { subjectCovered } from '../subject';
 
 /** Face-safe layouts compared for how much text sits on the band (subject mask). */
@@ -466,20 +467,32 @@ export const posterTemplate: Template = {
     // when the photo has a subject mask: the least-change one unless another covers clearly less of it.
     const docOf = (r: TemplateResult) => ({ artboard: ctx.artboard, show: ctx.show, assets: ctx.assets, elements: r.elements });
     const hasMask = !!ctx.photo.analysis?.subject;
-    const clear: { r: TemplateResult; o: PosterOptions; subj: number }[] = [];
+    // Soft faces (face-detection-plan.md §2.5, behind `setSoftFaces`): heads of members with no face
+    // found. Text avoids them after the real faces: keep looking past SUBJECT_CHOICES until a layout
+    // clears them too, then choose only among those.
+    const photo = ctx.photo;
+    const soft = posterSoftFaces(photo);
+    const softHit = (r: TemplateResult) => (soft.length ? coveredBoxArea(docOf(r), ctx.measure, (a) => (a.id === photo.id ? soft : [])) : 0);
+    const clear: { r: TemplateResult; o: PosterOptions; subj: number; soft: number }[] = [];
     for (const o of CANDIDATES) {
       const r = layout(ctx, o);
       const a = covered(r);
       if (a === 0) {
         if (!hasMask && !grid) return r;
-        clear.push({ r, o, subj: hasMask ? subjectCovered(docOf(r), ctx.measure) : 0 });
-        if (clear.length >= SUBJECT_CHOICES) break;
+        clear.push({ r, o, subj: hasMask ? subjectCovered(docOf(r), ctx.measure) : 0, soft: softHit(r) });
+        if (clear.length >= SUBJECT_CHOICES && (!soft.length || clear.some((c) => c.soft === 0))) break;
         continue;
       }
       if (a < bestArea) {
         bestArea = a;
         best = r;
       }
+    }
+    if (clear.length && soft.length) {
+      // Only layouts that clear the soft faces too (when any does); else the ones covering least of them.
+      const least = Math.min(...clear.map((c) => c.soft));
+      const keep = clear.filter((c) => c.soft === least).slice(0, SUBJECT_CHOICES);
+      clear.splice(0, clear.length, ...keep);
     }
     if (clear.length) {
       // Learned from BRAILLE 257/258 (docs/design-rules.md §1): when a thin top-center eventName

@@ -1,10 +1,10 @@
 /**
- * Preview for docs/plans/mirror-guards-plan.md (not wired into the engine): reads a saved project,
+ * Preview for docs/plans/mirror/mirror-guards-plan.md (not wired into the engine): reads a saved project,
  * and for every photo frame in it compares today's crop with what `safeMirrorCrop3x3` would do.
- * Writes `cases.json` for `scripts/mirror-preview.py`, which draws the before/after sheets.
+ * Writes `cases.json` for `scripts/preview/mirror-preview.py`, which draws the before/after sheets.
  *
  *   $env:MIRROR_PREVIEW='reference/test-shows/braille/output/braille.flyer'; npx vitest run mirrorGuards.preview
- *   python scripts/mirror-preview.py reference/test-shows/braille/output/braille.flyer
+ *   python scripts/preview/mirror-preview.py reference/test-shows/braille/output/braille.flyer
  */
 import { describe, expect, it } from 'vitest';
 import {

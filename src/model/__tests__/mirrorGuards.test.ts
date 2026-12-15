@@ -1,4 +1,4 @@
-/** docs/plans/mirror-guards-plan.md: the guarded 3×3 mirror never shows a copy of a face. */
+/** docs/plans/mirror/mirror-guards-plan.md: the guarded 3×3 mirror never shows a copy of a face. */
 import { describe, expect, it } from 'vitest';
 import {
   copyBoxes,
@@ -14,7 +14,7 @@ import {
 } from '../mirror';
 import { makeAsset } from '../doc';
 import { coverCrop, photoBox, type BuildCtx } from '../templates/common';
-import type { Asset, Crop, Recipe } from '../types';
+import type { Asset, Crop, FlyerDoc, Recipe } from '../types';
 
 const STORY = 16 / 9;
 const POSTER = 4 / 3;
@@ -388,10 +388,70 @@ describe('hidden copies never touch the real photo (user 2026-12-14: BRAILLE 017
       { x: 0.72, y: 0.34, w: 0.067, h: 0.076 },
     ];
     const a: Asset = { ...makeAsset({ width: 1000, height: 1250, analysis: { faces, subject: mask } as unknown as Asset['analysis'] }), id: 'p3' };
-    const doc = { elements: [], assets: { p3: a } };
+    const doc = { elements: [], assets: { p3: a } } as unknown as FlyerDoc;
     const r = (templateId: string) => ({ templateId, photoId: 'p3', seed: 1, style: {} as Recipe['style'] });
     expect(posterHidesUnseenMembers(r('poster'), doc)).toBe(true);
     expect(posterHidesUnseenMembers(r('house'), doc)).toBe(false);
+  });
+});
+
+describe('soft faces (face-detection-plan.md §2.5: avoid faceless members, do not drop)', async () => {
+  const { softFaces, setSoftFaces, memberFaces } = await import('../mirror');
+  const { posterHidesUnseenMembers } = await import('../generator');
+  const { coveredBoxArea } = await import('../faceLayout');
+  // Band from x 0.05 to 0.95, outline from y 0.1 down; two faces found (left and right), the middle faceless.
+  const mask = Array.from({ length: 24 * 32 }, (_, i) => ((i % 24) / 24 > 0.05 && (i % 24) / 24 < 0.95 && Math.floor(i / 24) / 32 > 0.1 ? 0.9 : 0));
+  const faces = [
+    { x: 0.1, y: 0.2, w: 0.08, h: 0.1 },
+    { x: 0.82, y: 0.2, w: 0.08, h: 0.1 },
+  ];
+  const a: Asset = { ...makeAsset({ width: 1000, height: 1250, analysis: { faces, subject: mask } as unknown as Asset['analysis'] }), id: 'p3' };
+  const soft = softFaces(a, memberFaces(faces, a));
+
+  it('puts head boxes over the faceless middle of the band, about a face in size, at the outline top', () => {
+    expect(soft.length).toBeGreaterThanOrEqual(2);
+    for (const b of soft) {
+      expect(b.x).toBeGreaterThan(0.18);
+      expect(b.x + b.w).toBeLessThan(0.82);
+      expect(b.w).toBeLessThanOrEqual(0.08 * 1.3 + 1e-9);
+      expect(b.y).toBeCloseTo(4 / 32, 5);
+    }
+  });
+  it('gives nothing without a mask, without a member face, or for faces the user picked', () => {
+    expect(softFaces({ ...a, analysis: { ...a.analysis!, subject: undefined } }, faces)).toEqual([]);
+    expect(softFaces(a, [])).toEqual([]);
+    expect(softFaces({ ...a, analysis: { ...a.analysis!, facesManual: true } }, faces)).toEqual([]);
+  });
+  it('posters use soft faces only for photos they would otherwise drop, and only with the switch on', async () => {
+    const { posterSoftFaces } = await import('../mirror');
+    setSoftFaces(false);
+    expect(posterSoftFaces(a)).toEqual([]); // switch off
+    setSoftFaces(true);
+    try {
+      expect(posterSoftFaces(a).length).toBeGreaterThan(0);
+      // One face (a singer with a guitar in the outline): nothing to avoid.
+      const one: Asset = { ...a, analysis: { ...a.analysis!, faces: [faces[0]] } };
+      expect(posterSoftFaces(one)).toEqual([]);
+    } finally {
+      setSoftFaces(false);
+    }
+  });
+  it('switch on: a poster is dropped only when its text covers a soft face', () => {
+    const photo = { id: 'ph', type: 'image', name: 'Photo', bind: 'mainPhoto', assetId: 'p3', x: 0, y: 0, w: 1, aspect: 1.25, rotation: 0, opacity: 1, visible: true, locked: false, crop: { x: 0, y: 0, w: 1, h: 1 } };
+    const text = (y: number) => ({ id: 't', type: 'text', name: 'Head', role: 'headline', bind: 'headliner', text: 'WWWWWWWWWW', x: 0.05, y, w: 0.9, rotation: 0, opacity: 1, visible: true, locked: false, fontFamily: 'X', fontWeight: 700, italic: false, fontSize: 0.08, fill: '#fff', align: 'center', lineHeight: 1, letterSpacing: 0, stroke: '', strokeWidth: 0 });
+    const doc = (y: number) => ({ artboard: { width: 1000, height: 1250, bleed: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 }, background: '#000', presetId: 'ig-3x4' }, assets: { p3: a }, elements: [photo, text(y)] }) as unknown as FlyerDoc;
+    const measure = (t: string) => t.length * 0.6;
+    const r = { templateId: 'poster', photoId: 'p3', seed: 1, style: {} as Recipe['style'] };
+    expect(coveredBoxArea(doc(0.14), measure, () => soft)).toBeGreaterThan(0);
+    setSoftFaces(true);
+    try {
+      expect(posterHidesUnseenMembers(r, doc(0.14), measure)).toBe(true); // text over the heads
+      expect(posterHidesUnseenMembers(r, doc(0.88), measure)).toBe(false); // text below the band's heads
+    } finally {
+      setSoftFaces(false);
+    }
+    expect(posterHidesUnseenMembers(r, doc(0.88), measure)).toBe(true); // switch off: today's rule
+    setSoftFaces(true); // back to the default
   });
 });
 
@@ -499,7 +559,7 @@ describe('cropCutsBand (one trigger for both directions)', () => {
   });
 });
 
-describe('hide all mirrored face copies (docs/plans/hide-all-copies-plan.md)', () => {
+describe('hide all mirrored face copies (docs/plans/mirror/hide-all-copies-plan.md)', () => {
   const punkis5: Crop[] = [
     { x: 0.71, y: 0.27, w: 0.09, h: 0.09 },
     { x: 0.51, y: 0.41, w: 0.09, h: 0.07 },

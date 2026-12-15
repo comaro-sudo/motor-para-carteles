@@ -1,4 +1,4 @@
-//! Prototype for docs/plans/rust-port-plan.md, phase 1: three pixel routines translated line by line from
+//! Prototype for docs/plans/performance/rust-port-plan.md, phase 1: three pixel routines translated line by line from
 //! TypeScript so their output can be compared bit for bit and timed. Not used by the app yet.
 //!
 //! - `grain`        ← src/model/effects/grit.ts

@@ -1,5 +1,5 @@
 /**
- * The user's face choices as labelled examples (docs/plans/face-learning-plan.md §5.1). Pure: given what
+ * The user's face choices as labelled examples (docs/plans/faces/face-learning-plan.md §5.1). Pure: given what
  * the detector found and what the user saved in the Faces dialog, says for every box whether it is a
  * member, another face, or not a face, whether the user drew it, what the engine had guessed, and a few
  * simple facts the member-guess model (§2.2) learns from. No pixels, no fingerprints.

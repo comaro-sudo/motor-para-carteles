@@ -3,7 +3,7 @@ name = "flyer-imaging"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Rust/WASM pixel imaging kernels (docs/plans/rust-port-plan.md, phase 1): grain, paper, folds, cutout_alpha, patch_fill."
+description = "Rust/WASM pixel imaging kernels (docs/plans/performance/rust-port-plan.md, phase 1): grain, paper, folds, cutout_alpha, patch_fill."
 license = "MIT"
 
 # Standalone: compiled to wasm32-unknown-unknown for both Tauri WebView2 and browser builds.

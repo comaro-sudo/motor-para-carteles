@@ -7,9 +7,10 @@
  * few photos at once (`mapLimit`), one per worker. Falls back to the main thread if workers can't start.
  */
 import type { Crop } from '../model/types';
-import { inTauri } from './backend';
+import { aiSface, inTauri } from './backend';
 import { detectFacesAndCandidates, detectFacesNative, type FaceCandidate } from './faceDetect';
-import { computeFaceIds } from './faceIds';
+import { alignedFaces, computeFaceIds, webYunet } from './faceIds';
+import { encodeId } from '../model/faceIds';
 import { rustAb } from './rustAb';
 
 interface Slot {
@@ -21,8 +22,9 @@ let broken = false;
 let nextId = 1;
 type Found = { faces: Crop[]; candidates: FaceCandidate[] };
 type FaceIds = { box: Crop; id: string }[];
-const waiting = new Map<number, (data: { faces?: Crop[]; candidates?: FaceCandidate[]; ids?: FaceIds }) => void>();
-const queue: { id: number; bitmap: ImageBitmap; threshold?: number; boxes?: Crop[] }[] = [];
+type Aligned = { box: Crop; px: Uint8ClampedArray }[];
+const waiting = new Map<number, (data: { faces?: Crop[]; candidates?: FaceCandidate[]; ids?: FaceIds; aligned?: Aligned }) => void>();
+const queue: { id: number; bitmap: ImageBitmap; threshold?: number; boxes?: Crop[]; align?: boolean }[] = [];
 
 /** Workers in the pool: one per spare core, 1–3 (each holds its own 1.2 MB model). */
 export const FACE_WORKERS = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency || 2) - 1));
@@ -73,7 +75,7 @@ export async function detectFaces(src: CanvasImageSource, w: number, h: number):
  * face-learning-plan.md §2.3) plus the near-miss candidates with their scores, for learning.
  */
 export async function detectFacesFull(src: CanvasImageSource, w: number, h: number, threshold?: number): Promise<Found> {
-  if (inTauri && rustAb.nativeAi) {
+  if (inTauri && rustAb.nativeAi && rustAb.nativeFaces) {
     try {
       return await detectFacesNative(src, w, h, threshold);
     } catch (e) {
@@ -97,12 +99,40 @@ export async function detectFacesFull(src: CanvasImageSource, w: number, h: numb
  */
 export async function fingerprintFaces(src: ImageBitmapSource & CanvasImageSource, w: number, h: number, boxes: Crop[]): Promise<FaceIds> {
   if (!boxes.length) return [];
+  // Desktop (rust-ab-round-2-plan.md R1): YuNet + alignment stay on the web path (in a worker), SFace runs
+  // natively on exactly those pixels. Native SFace is bit-identical to the web one; native YuNet isn't, so
+  // this split keeps the fingerprints identical to the web path (user, 2026-12-15).
+  if (inTauri && rustAb.nativeFaceIds) {
+    try {
+      const aligned = await alignFaces(src, w, h, boxes);
+      const out: FaceIds = [];
+      for (const f of aligned) out.push({ box: f.box, id: encodeId(await aiSface(f.px)) });
+      return out;
+    } catch (e) {
+      console.warn('native face fingerprints failed, falling back to web workers', e);
+    }
+  }
   if (!pool()) return computeFaceIds(src, w, h, boxes);
   const bitmap = await createImageBitmap(src);
   const id = nextId++;
   return new Promise<FaceIds>((resolve) => {
     waiting.set(id, (d) => resolve(d.ids ?? []));
     queue.push({ id, bitmap, boxes });
+    pump();
+  });
+}
+
+/** Aligned 112×112 faces (web YuNet + canvas), in a face worker; on this thread when workers can't start. */
+async function alignFaces(src: ImageBitmapSource & CanvasImageSource, w: number, h: number, boxes: Crop[]): Promise<Aligned> {
+  if (!pool()) {
+    const yunet = await webYunet();
+    return yunet ? alignedFaces(src, w, h, boxes, yunet) : [];
+  }
+  const bitmap = await createImageBitmap(src);
+  const id = nextId++;
+  return new Promise<Aligned>((resolve) => {
+    waiting.set(id, (d) => resolve(d.aligned ?? []));
+    queue.push({ id, bitmap, boxes, align: true });
     pump();
   });
 }

@@ -1,5 +1,5 @@
 /**
- * Timings of the pixel code the Rust port plan (docs/plans/rust-port-plan.md, Tier 1) wants to move to a
+ * Timings of the pixel code the Rust port plan (docs/plans/performance/rust-port-plan.md, Tier 1) wants to move to a
  * Rust/WASM crate, measured before any port: `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts`
  * (PowerShell: `$env:BENCH=1; npx vitest run …`).
  * Node's V8 is the same engine family as WebView2, so these are close to what the app pays.

@@ -56,6 +56,9 @@ export default async function () {
   if (!withEditorial && (await page.$eval('[data-layout=editorial]', (el) => el.checked))) await page.click('[data-layout=editorial]');
   // NO_SUBJECT=1: don't find the band's shape (subject masks are on by default).
   if (process.env.NO_SUBJECT) await page.click('[data-testid=find-subject]');
+  // Soft faces (face-detection-plan.md §2.5, on by default since 2026-12-15): poster text avoids the heads
+  // of members with no face found, instead of the poster being held back. NO_SOFT=1 turns them off.
+  if (process.env.NO_SOFT) await page.evaluate(() => window.__flyer.setSoftFaces(false));
   const tSubmit = Date.now();
   await page.click('.show-dialog button[type=submit]');
   // First screen: the first 24 cards with their thumbnails (the rest stream in), or all cards for small single-photo runs.

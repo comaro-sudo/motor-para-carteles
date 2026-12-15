@@ -1,7 +1,7 @@
 //! The browser's own image shrinking, as the TypeScript photo analysis gets it from
 //! `OffscreenCanvas.drawImage` in Edge / WebView2 (Chromium, Skia, CPU canvas because the contexts use
 //! `willReadFrequently`). Reverse-engineered on 2026-12-12 against Edge 159 on Windows ARM64 by drawing
-//! known images and fitting models (docs/plans/analysis-parity-plan.md → "The browser's method in Rust"):
+//! known images and fitting models (docs/plans/performance/analysis-parity-plan.md → "The browser's method in Rust"):
 //!
 //! - **Default smoothing** (`imageSmoothingQuality` left at `'low'`; used by `analyze`, `gridAndQuality`
 //!   and `shapeOf` in src/lib/assets.ts): plain **bilinear sampling at pixel centres, no mipmaps**, so a

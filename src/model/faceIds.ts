@@ -1,5 +1,5 @@
 /**
- * Recognising the same people across a show's photos (docs/plans/face-learning-plan.md §2.1, step 4).
+ * Recognising the same people across a show's photos (docs/plans/faces/face-learning-plan.md §2.1, step 4).
  * Pure: face fingerprints (SFace, 128 numbers, computed in lib/faceIds.ts) are stored per photo as int8
  * base64 strings; once the user has marked faces in some photos, faces in the other photos that look like
  * a marked member (or a marked "other" face) are guessed the same way. Fingerprints stay in the project

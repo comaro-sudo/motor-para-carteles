@@ -1,5 +1,5 @@
 /**
- * The learned "band member or other face" guess (docs/plans/face-learning-plan.md §2.2). Pure maths:
+ * The learned "band member or other face" guess (docs/plans/faces/face-learning-plan.md §2.2). Pure maths:
  * a small logistic regression over simple facts about each face (`FaceFeatures`), trained on the user's
  * Faces-dialog labels. It replaces the fixed rules in `memberFaces` only when, checked photo by photo
  * (each photo predicted by a model trained on the others), it beats the rules on the same faces.

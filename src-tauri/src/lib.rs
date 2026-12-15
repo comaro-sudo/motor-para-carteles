@@ -21,6 +21,8 @@ pub fn run() {
             ai::ai_ultraface,
             ai::ai_ppocr_det,
             ai::ai_migan_inpaint,
+            ai::ai_yunet,
+            ai::ai_sface,
             thumbs::thumb_cache_asset,
             thumbs::thumb_clear_cache,
             thumbs::render_thumbs_batch,

@@ -1,5 +1,5 @@
 /**
- * Hides the upside-down face copies in a mirrored floor reflection (docs/plans/mirror-guards-plan.md).
+ * Hides the upside-down face copies in a mirrored floor reflection (docs/plans/mirror/mirror-guards-plan.md).
  * User, 2026-12-13: light VHS by default; medium VHS and a soft blur as variations.
  *
  * Pure pixel code, mirrored line by line in `crates/flyer-imaging` (`mirror_faces`) so the Konva editor

@@ -334,7 +334,7 @@ export async function importImageFile(file: File): Promise<Asset> {
     // Analyse from a GPU-backed 1:1 canvas copy, not the CPU JPEG ImageBitmap directly: Edge samples
     // CPU sources differently when shrinking (up to 3 levels on ~32 % of values), whereas a GPU-backed
     // canvas uses plain bilinear matching Rust's `browser_resize` (user OK 2026-12-12;
-    // docs/plans/analysis-parity-plan.md → "Found 2026-12-12 (later)").
+    // docs/plans/performance/analysis-parity-plan.md → "Found 2026-12-12 (later)").
     const analysis = analyze(...decodedPixels(bmp));
     t.analyze = performance.now() - tt;
     tt = performance.now();

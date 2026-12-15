@@ -123,7 +123,7 @@ export function subjectFor(assetId: string): Promise<number[] | undefined> {
   if (!blob) return Promise.resolve(undefined);
   const p = createImageBitmap(blob)
     .then(async (bitmap) => {
-      if (inTauri && rustAb.nativeAi) {
+      if (inTauri && rustAb.nativeAi && rustAb.nativeMasks) {
         try {
           const r = await runNativeSubject(bitmap);
           masks.set(assetId, r.mask);
@@ -174,7 +174,7 @@ export function prefetchSubjects(ids: string[]): void {
 
 /** Which backend runs the masks (starts the pool if needed). */
 export const subjectBackend = async (): Promise<SubjectBackend> => {
-  if (inTauri && rustAb.nativeAi) {
+  if (inTauri && rustAb.nativeAi && rustAb.nativeMasks) {
     return (await aiSubjectBackend()) ?? subjectStats.ep ?? 'ort-cpu';
   }
   return (await getPool()).ep;

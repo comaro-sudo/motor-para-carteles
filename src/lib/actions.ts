@@ -392,7 +392,7 @@ export async function ensureCutouts() {
 }
 
 async function ensureMirrors(_minAspect = 0) {
-  // Virtual 3×3 mirroring (docs/plans/mirror-3x3-plan.md) renders mirrored edges directly from the
+  // Virtual 3×3 mirroring (docs/plans/mirror/mirror-3x3-plan.md) renders mirrored edges directly from the
   // original photo at full resolution — no new `_mirrors` / `_mirrors_h` blobs need to be baked.
   // Only repair existing legacy companions from older `.flyer` projects if their pixels are missing.
   const { show, assets } = useProject.getState();

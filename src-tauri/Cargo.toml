@@ -29,7 +29,7 @@ flate2 = "1"
 png = "0.18"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 rayon = "1"
-# Shared pixel code: the browser's drawImage shrink (docs/plans/analysis-parity-plan.md), same as the WASM build.
+# Shared pixel code: the browser's drawImage shrink (docs/plans/performance/analysis-parity-plan.md), same as the WASM build.
 flyer-imaging = { path = "../crates/flyer-imaging" }
 tiny-skia = "0.11"
 cosmic-text = "0.12"
