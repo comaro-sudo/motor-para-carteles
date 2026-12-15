@@ -177,6 +177,15 @@ pub struct ThumbCutout {
     pub mask_id: String,
 }
 
+/// Upside-down face copies in the mirrored floor reflection, hidden with a style (mirror-guards-plan.md).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThumbMirrorFaces {
+    pub boxes: Vec<ThumbCrop>,
+    pub style: String,
+    pub seed: u32,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ThumbImage {
@@ -217,6 +226,8 @@ pub struct ThumbImage {
     pub tape: Option<serde_json::Value>,
     #[serde(default)]
     pub mirror_pad: Option<bool>,
+    #[serde(default)]
+    pub mirror_faces: Option<ThumbMirrorFaces>,
 }
 
 fn one() -> f64 { 1.0 }
@@ -453,7 +464,17 @@ fn render_image_element(
                 out.put_pixel(dx, dy, image::Rgba(px));
             }
         }
-        out
+        // Upside-down face copies in the floor reflection: hidden (same pixels as Konva, model/effects/mirrorFaces.ts).
+        if let Some(mf) = el.mirror_faces.as_ref().filter(|m| !m.boxes.is_empty()) {
+            let (ow, oh) = out.dimensions();
+            let mut pxs = flyer_imaging::Pixels { data: out.into_raw(), width: ow as usize, height: oh as usize };
+            let boxes: Vec<flyer_imaging::Crop> = mf.boxes.iter().map(|b| flyer_imaging::Crop { x: b.x, y: b.y, w: b.w, h: b.h }).collect();
+            let cr = flyer_imaging::Crop { x: c.x, y: c.y, w: c.w, h: c.h };
+            flyer_imaging::mirror_faces(&mut pxs, cr, &boxes, flyer_imaging::mirror_face_style_id(&mf.style), mf.seed);
+            image::RgbaImage::from_raw(ow, oh, pxs.data).expect("same size")
+        } else {
+            out
+        }
     } else {
         let crop = el.crop.as_ref().map(|c| {
             let cx = (c.x * sw as f64).round().clamp(0.0, (sw - 1) as f64) as u32;
@@ -1180,7 +1201,7 @@ mod tests {
                     crop: None, grayscale: Some(true), levels: None, contrast: Some(12.0),
                     saturation: None, luminance: None,
                     finish: Some(ThumbFinish { kind: "grain".into(), seed: 7 }),
-                    duotone: None, tint: None, outline: None, cutout: None, tape: None, mirror_pad: None,
+                    duotone: None, tint: None, outline: None, cutout: None, tape: None, mirror_pad: None, mirror_faces: None,
                 }),
                 ThumbElement::Text(ThumbText {
                     x: 0.05, y: 0.06, w: 0.9, rotation: 0.0, opacity: 1.0, visible: true,

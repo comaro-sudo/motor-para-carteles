@@ -4,6 +4,7 @@ import { PRESETS } from '../model/presets';
 import type { FlyerElement, ImageElement, Role, TextElement } from '../model/types';
 import { useDoc, useSelected } from '../store/docStore';
 import { useProject } from '../store/projectStore';
+import { actions } from '../lib/actions';
 import { useUi } from '../store/uiStore';
 import { faceOverlaps } from '../model/faceLayout';
 import { tapeFor } from '../model/tape';
@@ -89,6 +90,18 @@ function ArtboardSection() {
       <Row label="">
         <button className={faceMode ? 'active' : ''} onClick={() => setFaceMode(!faceMode)} data-testid="mark-faces" title="Drag a box over a face the detector missed; ✕ removes a wrong one (e.g. a face on a poster)">
           {faceMode ? 'Done marking faces' : 'Mark faces…'}
+        </button>
+        <button
+          onClick={() => {
+            const photo = useDoc.getState().doc.elements.find((e) => e.type === 'image' && e.bind === 'mainPhoto');
+            const asset = photo && photo.type === 'image' ? useProject.getState().assets[photo.assetId] : undefined;
+            const id = asset?.mirrorOf ?? asset?.id;
+            if (id) actions.openFaces([id]);
+          }}
+          data-testid="band-faces"
+          title="The whole photo: mark which faces are band members and which are crowd / posters"
+        >
+          Band faces…
         </button>
       </Row>
       {faceMode && <p className="hint">Drag a box over a missed face. Click ✕ on a green box to remove it. Flyers you haven't edited are laid out again.</p>}

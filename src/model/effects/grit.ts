@@ -24,7 +24,7 @@ export const GRAIN_CELL = 1.4;
 export const GRAIN_STRENGTH = 0.09;
 
 /** Small deterministic hash → 0..1 (integer inputs). */
-function hash01(x: number, y: number, seed: number): number {
+export function hash01(x: number, y: number, seed: number): number {
   let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;

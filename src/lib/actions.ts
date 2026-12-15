@@ -6,13 +6,15 @@
 import { renderPng, renderThumbnail } from '../canvas/render';
 import { assetFileName, makeAsset, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { applyLocks, autoVariations, avoidCoveredFaces, cutsFaces, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipes, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { applyLocks, autoVariations, avoidCoveredFaces, faceDropReason, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipes, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf, isSpanish, localeFor } from '../model/showLayout';
 import { runningOrderRows, runningOrderText, setTimeRows } from '../model/setTimes';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
 import { useDoc } from '../store/docStore';
-import { initialProject, useProject } from '../store/projectStore';
+import { initialProject, useProject, type HeldBack } from '../store/projectStore';
+import { labelFaces } from '../model/faceLabels';
+import { ensureFaceIds, recordFaceLabels, refreshIdentities } from './faceLearning';
 import { useUi } from '../store/uiStore';
 import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
 import { mirroredFaces, mirroredFacesH } from '../model/mirror';
@@ -204,12 +206,27 @@ export const thumbsIdle = () => pumping ?? Promise.resolve();
  * cuts off a band member (that photo doesn't fit that layout; user 2026-11-24). Flyers the user asked
  * for one by one (variations, a dragged photo) are kept.
  */
-async function addGenerated(recipes: Recipe[], afterId?: string, opts: { skipCutFaces?: boolean } = {}) {
+async function addGenerated(recipes: Recipe[], afterId?: string, opts: { skipCutFaces?: boolean; holdBack?: boolean } = {}) {
   const env = await buildEnv();
   const { show, assets } = useProject.getState();
   const t0 = performance.now();
   const built = recipes.map((r) => newVariant(r, buildFlyer(r, show, assets, env)));
-  const fresh = opts.skipCutFaces ? built.filter((v) => !cutsFaces(v.doc)) : built;
+  // Batches leave out flyers that would lose a band member (cut off, an unseen member under poster text,
+  // a zoomed-in extra over a face; `faceDropReason`). The first batch HOLDS them back instead and asks the
+  // user to mark the band's faces (band-faces-plan.md §3.3b); photos whose faces the user already set are
+  // trusted and their failing flyers dropped. Later batches drop them and leave the photo to "Check faces".
+  let fresh = built;
+  if (opts.skipCutFaces) {
+    const held: HeldBack[] = [];
+    fresh = built.filter((v) => {
+      const reason = faceDropReason(v.recipe, v.doc, env.measure);
+      if (!reason) return true;
+      const photoId = v.recipe?.photoId;
+      if (opts.holdBack && v.recipe && photoId && !assets[photoId]?.analysis?.facesManual) held.push({ recipe: v.recipe, photoId, reason });
+      return false;
+    });
+    if (held.length) useProject.setState((s) => ({ heldBack: [...s.heldBack, ...held], heldBackDismissed: false }));
+  }
   const t1 = performance.now();
   useProject.setState((s) => {
     const list = [...s.variants];
@@ -231,6 +248,32 @@ async function addGenerated(recipes: Recipe[], afterId?: string, opts: { skipCut
 function secondColourOn(): boolean {
   const { show, locks } = useProject.getState();
   return batchOptions(show).secondColour !== false && !show.brandKit && !locks.colors;
+}
+
+/**
+ * Fingerprints for every pool photo that has faces but none yet (new imports, older projects), in the face
+ * workers, without blocking anything. Only `analysis.faceIds` is merged back, so edits made meanwhile stay.
+ */
+let backfilling: Promise<void> | null = null;
+export function backfillFaceIds(): Promise<void> {
+  backfilling ??= (async () => {
+    try {
+      const { show, assets } = useProject.getState();
+      const missing = show.photoIds.filter((id) => assets[id]?.analysis?.faces?.length && !assets[id]?.analysis?.faceIds?.length);
+      for (const id of missing) {
+        const made = (await ensureFaceIds(useProject.getState().assets, [id]))[id]?.analysis?.faceIds;
+        if (!made?.length) continue;
+        useProject.setState((s) => {
+          const a = s.assets[id];
+          return a?.analysis ? { assets: { ...s.assets, [id]: { ...a, analysis: { ...a.analysis, faceIds: made } } } } : {};
+        });
+      }
+      refreshIdentities(useProject.getState().assets);
+    } finally {
+      backfilling = null;
+    }
+  })();
+  return backfilling;
 }
 
 /** Time spent per generated batch (ms): building the layouts vs rendering thumbnails (batch-plan.md part B). */
@@ -402,12 +445,17 @@ export const actions = {
         // Which versions: the show dialog's "Versions" switches (all on by default).
         const o = batchOptions(show);
         const withoutBand = o.noBand && bandInEventName(show);
+        refreshIdentities(useProject.getState().assets);
         const recipes = firstBatch(show, useProject.getState().assets, env.fontPairs, newSeed());
         const layouts = new Set(recipes.map((r) => r.templateId)).size;
         const how = `${show.photoIds.length} photos × ${layouts} layouts${withoutBand ? ' × with/without band name' : ''}${o.twins ? ' × colour/B&W' : ''}${o.dark ? ' + dark versions' : ''}${o.grain !== false ? ' (grain posters)' : ' (clean posters)'}`;
         busy(`Rendering ${recipes.length} flyers (${how})…`);
-        await addGenerated(recipes, undefined, { skipCutFaces: true });
-        notify(`Generated ${recipes.length} flyers: ${how}`);
+        useProject.setState({ heldBack: [], heldBackDismissed: false });
+        const added = await addGenerated(recipes, undefined, { skipCutFaces: true, holdBack: true });
+        const held = useProject.getState().heldBack.length;
+        notify(`Generated ${added.length} flyers: ${how}${held ? `; ${held} held back until you check the band's faces` : ''}`);
+        // Face fingerprints in the background (face-learning-plan.md §2.1), after the flyers are up.
+        void backfillFaceIds();
       } else {
         busy('Updating flyers…');
         await rebuildAll(await buildEnv());
@@ -593,19 +641,37 @@ export const actions = {
    * Faces corrected by hand (editor "Mark faces"): the photo's face list is replaced and marked manual,
    * its `_mirrors` companion follows, and every untouched flyer is laid out again (the open one too).
    */
-  setFaces: (assetId: string, faces: Crop[]) =>
+  setFaces: (assetId: string, faces: Crop[], others?: Crop[]) =>
     run('Faces', async () => {
       syncEditor();
       const { assets } = useProject.getState();
       const a = assets[assetId];
       if (!a?.analysis) return;
       const sorted = [...faces].sort((p, q) => q.w * q.h - p.w * p.h);
-      const next = { ...assets, [assetId]: { ...a, analysis: { ...a.analysis, faces: sorted, facesManual: true } } };
+      // `others` (Faces dialog): crowd / poster faces, kept so mirrors still hide their copies.
+      const otherFaces = others ?? a.analysis.otherFaces;
+      // Learning (face-learning-plan.md §5.1): what the detector found (kept from the first change) vs what
+      // the user saved, as labelled examples in the project and in this PC's learned list.
+      const detected = a.analysis.detectedFaces ?? (a.analysis.facesManual ? [...(a.analysis.faces ?? []), ...(a.analysis.otherFaces ?? [])] : (a.analysis.faces ?? []));
+      const faceLabels = labelFaces(a, detected, sorted, otherFaces ?? []);
+      recordFaceLabels(a.analysis.hash ?? a.id, faceLabels);
+      const analysis = {
+        ...a.analysis,
+        faces: sorted,
+        facesManual: true,
+        detectedFaces: detected,
+        faceLabels,
+        ...(otherFaces?.length ? { otherFaces } : { otherFaces: undefined }),
+      };
+      const next = { ...assets, [assetId]: { ...a, analysis } };
       const m = a.mirrorId ? next[a.mirrorId] : undefined;
       if (m?.analysis) next[m.id] = { ...m, analysis: { ...m.analysis, faces: mirroredFaces(sorted) } };
       const mh = a.mirrorHId ? next[a.mirrorHId] : undefined;
       if (mh?.analysis) next[mh.id] = { ...mh, analysis: { ...mh.analysis, faces: mirroredFacesH(sorted) } };
-      useProject.setState({ assets: next, dirty: true });
+      // Fingerprints for faces drawn by hand, then this show's known people (face-learning-plan.md §2.1).
+      const withIds = await ensureFaceIds(next, [assetId]);
+      useProject.setState({ assets: withIds, dirty: true });
+      refreshIdentities(withIds);
       busy('Updating flyers…');
       await rebuildAll(await buildEnv());
       const { view, editingId, variants } = useProject.getState();
@@ -613,8 +679,33 @@ export const actions = {
         const v = variants.find((x) => x.id === editingId);
         if (v) useDoc.getState().loadDoc({ ...v.doc, assets: useProject.getState().assets }, null);
       }
-      notify(`${sorted.length} face${sorted.length === 1 ? '' : 's'} on this photo; flyers updated`);
+      // Flyers of this photo held back for a face reason: rebuilt with the user's faces; the ones that
+      // now keep every member join the gallery next to the photo's other flyers, the rest are dropped.
+      const held = useProject.getState().heldBack.filter((h) => h.photoId === assetId);
+      let back = 0;
+      if (held.length) {
+        useProject.setState((s) => ({ heldBack: s.heldBack.filter((h) => h.photoId !== assetId) }));
+        const list = useProject.getState().variants;
+        const lastOfPhoto = [...list].reverse().find((v) => v.recipe?.photoId === assetId)?.id;
+        back = (await addGenerated(held.map((h) => h.recipe), lastOfPhoto, { skipCutFaces: true })).length;
+      }
+      notify(
+        `${sorted.length} band face${sorted.length === 1 ? '' : 's'} on this photo; flyers updated` +
+          (held.length ? `; ${back} of ${held.length} held-back flyers added` : ''),
+      );
     }),
+
+  /** Opens the Faces dialog on these photos, one after another (band-faces-plan.md §3.2). */
+  openFaces: (photoIds: string[]) => {
+    const ids = [...new Set(photoIds)].filter((id) => useProject.getState().assets[id]);
+    if (ids.length) useProject.setState({ facesQueue: ids });
+  },
+
+  /** "Check faces" on the held-back flyers: the Faces dialog on every photo that has some. */
+  checkHeldBack: () => actions.openFaces(useProject.getState().heldBack.map((h) => h.photoId)),
+
+  /** "Skip them": the held-back flyers stay out; a small "Check faces" chip keeps the way back open. */
+  skipHeldBack: () => useProject.setState({ heldBackDismissed: true }),
 
   /** Keep the photo in the pool but make no new flyers from it (or use it again). */
   setPhotoUsed: (photoId: string, used: boolean) => {
@@ -762,7 +853,7 @@ export const actions = {
     run('Save', async () => {
       syncEditor();
       const p = useProject.getState();
-      const project = { presetId: p.presetId, show: p.show, assets: p.assets, variants: p.variants };
+      const project = { presetId: p.presetId, show: p.show, assets: p.assets, variants: p.variants, heldBack: p.heldBack };
       let name: string | null;
       if (backend.inTauri) {
         const used = usedAssetIds(p.show, p.variants.map((v) => v.doc), p.assets);
@@ -962,7 +1053,9 @@ export async function openFromJson(name: string, json: string) {
     edited: v.edited,
     doc: { artboard: v.artboard, elements: v.elements, show: file.show, assets },
   }));
-  useProject.setState({ ...initialProject(), presetId: file.presetId, show: file.show, assets, variants, fileName: name, missing });
+  // Held-back flyers come back with the project (photos since removed from the pool are left out).
+  const heldBack = (file.heldBack ?? []).filter((h) => file.show.photoIds.includes(h.photoId) && assets[h.photoId]);
+  useProject.setState({ ...initialProject(), presetId: file.presetId, show: file.show, assets, variants, fileName: name, missing, heldBack });
   if (missing.length) {
     const still = await repairMirrors(missing);
     missing.splice(0, missing.length, ...still);

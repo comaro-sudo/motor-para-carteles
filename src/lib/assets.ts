@@ -3,7 +3,8 @@
  * live here as Blobs with object URLs, so 30+ band photos don't bloat the
  * state, the undo history or the JSON.
  */
-import { detectFaces, FACE_WORKERS, mapLimit } from './faces';
+import { detectFacesFull, FACE_WORKERS, mapLimit } from './faces';
+import { learnedFaceThreshold } from './faceLearning';
 import { create } from 'zustand';
 import { rgbToHex, rgbToHsl, hslToRgb } from '../model/color';
 import { makeAsset } from '../model/doc';
@@ -339,8 +340,11 @@ export async function importImageFile(file: File): Promise<Asset> {
     tt = performance.now();
     // Faces, so crops can aim for them (best effort: no faces → previous cropping rule).
     try {
-      const faces = await detectFaces(bmp, bmp.width, bmp.height);
+      // At the threshold learned from the user's corrections (0.75 until there is evidence); the near misses
+      // are kept so faces drawn by hand can teach it (face-learning-plan.md §2.3).
+      const { faces, candidates } = await detectFacesFull(bmp, bmp.width, bmp.height, learnedFaceThreshold());
       if (faces.length) analysis.faces = faces;
+      if (candidates.length) analysis.faceCandidates = candidates;
     } catch (e) {
       console.warn('face detection failed', e);
     }
@@ -419,8 +423,9 @@ export async function importFolderImages(files: FolderImage[]): Promise<Asset[]>
       try {
         const bmp = await createImageBitmap(blob);
         try {
-          const faces = await detectFaces(bmp, bmp.width, bmp.height);
+          const { faces, candidates } = await detectFacesFull(bmp, bmp.width, bmp.height, learnedFaceThreshold());
           if (faces.length) analysis.faces = faces;
+          if (candidates.length) analysis.faceCandidates = candidates;
         } finally {
           bmp.close();
         }

@@ -43,26 +43,54 @@ const iou = (a: Crop, b: Crop) => {
   return inter / (a.w * a.h + b.w * b.h - inter || 1);
 };
 
+/** A detection with its score (kept down to `NEAR_MISS` for learning; face-learning-plan.md §2.3). */
+export interface FaceCandidate {
+  box: Crop;
+  score: number;
+}
+/** Detections this sure are kept as near misses (not used as faces), so the user's drawn faces can be matched to them. */
+export const NEAR_MISS = 0.5;
+export { MIN_SCORE as DEFAULT_FACE_SCORE };
+
 /**
  * Faces in an image, as boxes in fractions (0–1) of the image, biggest first.
  * Returns [] when nothing is found or the detector can't load (crops then fall back to the old rule).
  */
 export async function detectFacesHere(src: CanvasImageSource, w: number, h: number): Promise<Crop[]> {
+  return (await detectFacesAndCandidates(src, w, h)).faces;
+}
+
+/**
+ * Faces at `threshold` (0.75 unless the engine learned another one from the user's corrections), plus
+ * every candidate down to `NEAR_MISS` with its score. Same detector runs as before: the passes simply
+ * keep the lower scores too.
+ */
+export async function detectFacesAndCandidates(src: CanvasImageSource, w: number, h: number, threshold = MIN_SCORE): Promise<{ faces: Crop[]; candidates: FaceCandidate[] }> {
   // Two downscales see different faces (the direct one keeps small sharp faces, the stepped one
   // dim ones), so both run and their faces are merged.
-  let found = [...(await detectPass(src, w, h, { stepped: false, stretch: false, minScore: MIN_SCORE })), ...(await detectPass(src, w, h, { stepped: true, stretch: false, minScore: MIN_SCORE }))];
+  const found = [...(await detectPass(src, w, h, { stepped: false, stretch: false, minScore: NEAR_MISS })), ...(await detectPass(src, w, h, { stepped: true, stretch: false, minScore: NEAR_MISS }))];
   // Nothing found: try again on a grayscale, contrast-stretched copy (dark stage photos with
   // coloured light, e.g. BRAILLE's magenta-lit singer). Stricter score, since it is a retry.
-  if (!found.length) found = await detectPass(src, w, h, { stepped: true, stretch: true, minScore: RETRY_SCORE });
-  // Non-maximum suppression.
-  found.sort((a, b) => b.score - a.score);
-  const keep: Crop[] = [];
-  for (const f of found) if (keep.every((k) => iou(k, f.box) < NMS_IOU)) keep.push(f.box);
+  const retry = found.some((f) => f.score >= threshold) ? [] : await detectPass(src, w, h, { stepped: true, stretch: true, minScore: NEAR_MISS });
+  return finalizeAll(found, retry, threshold);
+}
+
+/** NMS over everything (highest score first), then the faces = candidates at the threshold (retry pass: stricter). */
+function finalizeAll(found: FaceCandidate[], retry: FaceCandidate[], threshold: number) {
+  const retryScore = threshold + (RETRY_SCORE - MIN_SCORE);
+  const all = [...found, ...retry.map((f) => ({ ...f, retry: true }))].sort((a, b) => b.score - a.score);
+  const keep: (FaceCandidate & { retry?: boolean })[] = [];
+  for (const f of all) if (keep.every((k) => iou(k.box, f.box) < NMS_IOU)) keep.push(f);
   const r = (v: number) => Math.round(v * 1000) / 1000;
-  return keep
+  const round = (b: Crop) => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) });
+  const faces = keep
+    .filter((f) => f.score >= (f.retry ? retryScore : threshold))
+    .map((f) => f.box)
     .sort((a, b) => b.w * b.h - a.w * a.h)
     .slice(0, 12)
-    .map((b) => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) }));
+    .map(round);
+  const candidates = keep.slice(0, 24).map((f) => ({ box: round(f.box), score: r(f.score) }));
+  return { faces, candidates };
 }
 
 interface Pass {
@@ -126,19 +154,8 @@ function prepareFacePass(src: CanvasImageSource, w: number, h: number, pass: Pas
   return { px, ox, oy, dw, dh };
 }
 
-function finalizeFaces(found: { box: Crop; score: number }[]): Crop[] {
-  found.sort((a, b) => b.score - a.score);
-  const keep: Crop[] = [];
-  for (const f of found) if (keep.every((k) => iou(k, f.box) < NMS_IOU)) keep.push(f.box);
-  const r = (v: number) => Math.round(v * 1000) / 1000;
-  return keep
-    .sort((a, b) => b.w * b.h - a.w * a.h)
-    .slice(0, 12)
-    .map((b) => ({ x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) }));
-}
-
 /** Desktop native `ort` face detection using the exact same letterbox/stretch passes and NMS. */
-export async function detectFacesNative(src: CanvasImageSource, w: number, h: number): Promise<Crop[]> {
+export async function detectFacesNative(src: CanvasImageSource, w: number, h: number, threshold = MIN_SCORE): Promise<{ faces: Crop[]; candidates: FaceCandidate[] }> {
   const runPass = async (pass: Pass): Promise<{ box: Crop; score: number }[]> => {
     const { px, ox, oy, dw, dh } = prepareFacePass(src, w, h, pass);
     const dets = await aiUltraface(px, pass.minScore);
@@ -153,12 +170,12 @@ export async function detectFacesNative(src: CanvasImageSource, w: number, h: nu
     }
     return out;
   };
-  let found = [
-    ...(await runPass({ stepped: false, stretch: false, minScore: MIN_SCORE })),
-    ...(await runPass({ stepped: true, stretch: false, minScore: MIN_SCORE })),
+  const found = [
+    ...(await runPass({ stepped: false, stretch: false, minScore: NEAR_MISS })),
+    ...(await runPass({ stepped: true, stretch: false, minScore: NEAR_MISS })),
   ];
-  if (!found.length) found = await runPass({ stepped: true, stretch: true, minScore: RETRY_SCORE });
-  return finalizeFaces(found);
+  const retry = found.some((f) => f.score >= threshold) ? [] : await runPass({ stepped: true, stretch: true, minScore: NEAR_MISS });
+  return finalizeAll(found, retry, threshold);
 }
 
 async function detectPass(src: CanvasImageSource, w: number, h: number, pass: Pass): Promise<{ box: Crop; score: number }[]> {

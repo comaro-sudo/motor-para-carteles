@@ -4,7 +4,9 @@ import { assetUrl } from '../lib/assets';
 import { actions } from '../lib/actions';
 import { faceOverlaps } from '../model/faceLayout';
 import { DEFAULT_FACETS, galleryView, lookOf, rankScores, type Card, type GalleryFacets } from '../model/gallery';
-import type { Recipe, Treatment, Variant } from '../model/types';
+import type { MirrorFaceStyle, Recipe, Treatment, Variant } from '../model/types';
+import { DEFAULT_MIRROR_FACE_STYLE, MIRROR_FACE_STYLES } from '../model/effects/mirrorFaces';
+import { HeldBackBar } from './FacesDialog';
 import { measureText } from '../lib/measure';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { ALL_TEMPLATES, getTemplate } from '../model/templates';
@@ -25,9 +27,18 @@ const finishOf = (v: Variant): Finish => knownFinish(v.recipe?.style.finish);
 const lookLabel = (v: Variant) =>
   (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom') +
   (v.recipe?.style.mainColor === 2 ? ' · colour 2' : '') +
+  (v.recipe?.style.zoomIn ? ' · zoomed in' : '') +
   (finishOf(v) !== 'clean' ? ` ${FINISH_LABEL[finishOf(v)].toLowerCase()}` : '');
 
 type BandName = 'logo' | 'text' | 'none';
+
+/** How the upside-down faces in a mirrored floor are hidden (user, 2026-12-13). */
+const MIRROR_FACE_LABEL: Record<MirrorFaceStyle, string> = { 'vhs-light': 'VHS', 'vhs-medium': 'VHS+', 'blur-soft': 'Blur' };
+const MIRROR_FACE_TITLE: Record<MirrorFaceStyle, string> = {
+  'vhs-light': 'Light VHS scanlines (default)',
+  'vhs-medium': 'Stronger VHS scanlines',
+  'blur-soft': 'Soft blur',
+};
 
 /** Same layout + photo with other style choices: treatment, and how the band name appears. */
 function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo: boolean; hasEvent: boolean; onClose: () => void }) {
@@ -37,9 +48,14 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   const [band, setBand] = useState<BandName>(current);
   const [finish, setFinish] = useState<Finish>(knownFinish(style.finish));
   const [format, setFormat] = useState<NonNullable<Recipe['format']>>(v.recipe!.format ?? 'ig-3x4');
+  const faceStyle0 = style.mirrorFaces ?? DEFAULT_MIRROR_FACE_STYLE;
+  const [faceStyle, setFaceStyle] = useState<MirrorFaceStyle>(faceStyle0);
+  // Only flyers whose mirrored floor shows (hidden) faces get the choice.
+  const hasMirrorFaces = v.doc.elements.some((e) => e.type === 'image' && !!e.mirrorFaces);
   const locks = useProject((s) => s.locks);
   const [kitName, setKitName] = useState('');
-  const unchanged = treatment === style.treatment && band === current && finish === knownFinish(style.finish) && format === (v.recipe!.format ?? 'ig-3x4');
+  const unchanged =
+    treatment === style.treatment && band === current && finish === knownFinish(style.finish) && format === (v.recipe!.format ?? 'ig-3x4') && faceStyle === faceStyle0;
   const options: { id: BandName; label: string; title: string }[] = [
     ...(hasLogo ? [{ id: 'logo' as const, label: 'Logo', title: 'Band logo' }] : []),
     { id: 'text', label: 'Text', title: 'Band name typed' },
@@ -67,6 +83,18 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
           </button>
         ))}
       </div>
+      {hasMirrorFaces && (
+        <>
+          <div className="var-title">Mirrored faces</div>
+          <div className="var-row three">
+            {MIRROR_FACE_STYLES.map((s) => (
+              <button key={s} className={faceStyle === s ? 'active' : ''} onClick={() => setFaceStyle(s)} data-mirror-faces={s} title={MIRROR_FACE_TITLE[s]}>
+                {MIRROR_FACE_LABEL[s]}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="var-title">Band name</div>
       <div className="var-row three">
         {options.map((o) => (
@@ -80,7 +108,11 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
         disabled={unchanged}
         onClick={() => {
           onClose();
-          void actions.deriveVariant(v.id, { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish }, format);
+          void actions.deriveVariant(
+            v.id,
+            { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish, mirrorFaces: faceStyle === DEFAULT_MIRROR_FACE_STYLE ? undefined : faceStyle },
+            format,
+          );
         }}
       >
         Create
@@ -152,6 +184,16 @@ function PhotoMenu({ variantId, photoId, unused, onClose }: { variantId: string;
         </>
       )}
       <div className="var-title">This flyer's photo</div>
+      <button
+        onClick={() => {
+          onClose();
+          actions.openFaces([photoId]);
+        }}
+        data-photo-action="faces"
+        title="Mark which faces are the band members (crowd and poster faces are 'other')"
+      >
+        Band faces…
+      </button>
       <button
         onClick={() => {
           onClose();
@@ -483,6 +525,7 @@ export function Gallery() {
 
       {variants.length > 0 && <FacetBar variants={variants} />}
       <LockChips />
+      <HeldBackBar />
       {busy && <div className="busy">{busy}</div>}
       {missing.length > 0 && !busy && (
         <div className="missing-banner" data-testid="missing-banner">

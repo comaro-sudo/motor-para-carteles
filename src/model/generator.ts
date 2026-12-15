@@ -5,9 +5,9 @@
  * planRecipes()  chooses template × photo × style for N new variants
  * buildFlyer()   turns one recipe into a FlyerDoc
  */
-import { cropCutsFaces } from './mirror';
+import { cropCutReason, cropCutsFaces, facelessShare, memberFaces, zoomedInCrop } from './mirror';
 import { contrast, shade, textOn, hexToHsl, luminance } from './color';
-import { coveredFaceArea } from './faceLayout';
+import { coveredFaceArea, faceOverlaps } from './faceLayout';
 import { findPair, type FontPair } from './fontPairs';
 import { photoWeight } from './photoMetrics';
 import { artboardFromPreset } from './presets';
@@ -67,7 +67,7 @@ export interface PlanInput {
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? '', r.style.mainColor ?? ''].join('|');
+  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? '', r.style.mainColor ?? '', r.style.mirrorFaces ?? '', r.style.zoomIn ? 'zoomin' : ''].join('|');
 
 /** No band name (logo or text) when the style hides it and the event name already carries it. */
 export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
@@ -115,8 +115,9 @@ function secondColourOf(r: Recipe, template: Template, photo: Asset | undefined,
   if (!topColoursTied(photo?.analysis) || r.style.treatment === 'bw') return undefined;
   const style = pickStyle(template, photo, pairs, rngFrom(r.seed), hasLogo, { ...opts, mainColor: 2 });
   if (sameColours(style, r.style)) return undefined;
-  // Keep what was derived from the first version (band name shown or not).
-  return { ...r, style: { ...style, hideBandName: r.style.hideBandName, useLogo: r.style.useLogo } };
+  // Keep what was derived from the first version (band name shown or not, and its look: a B&W pick
+  // turned to colour when there are no B&W twins must not come back as B&W here).
+  return { ...r, style: { ...style, treatment: r.style.treatment, hideBandName: r.style.hideBandName, useLogo: r.style.useLogo } };
 }
 
 /** A vivid version of `base` that reads on `bg` (contrast ≥ 3.5), else the text colour. */
@@ -197,8 +198,12 @@ const WEAK_PHOTO = 0.45;
  * to the frame shape), so strong photos get more flyers and weak ones few or none.
  */
 export function planRecipes(input: PlanInput): Recipe[] {
-  // Only layouts that suit this show (e.g. themed night needs an event name).
-  const all = input.templates ?? TEMPLATES;
+  // Only layouts that suit this show (e.g. themed night needs an event name), minus the ones the user
+  // left out of its batches (Show details → Layouts; a layout locked on purpose is still allowed).
+  const skip = new Set(input.show.batch?.skipLayouts ?? []);
+  const offered = input.templates ?? TEMPLATES;
+  const kept = offered.filter((t) => !skip.has(t.id) || t.id === input.lock?.templateId);
+  const all = kept.length ? kept : offered;
   const fitting = all.filter((t) => !t.applies || t.applies(input.show));
   const templates = fitting.length ? fitting : all;
   const rng = rngFrom(input.seed);
@@ -229,7 +234,10 @@ export function planRecipes(input: PlanInput): Recipe[] {
       for (const template of firstTemplates) {
         const seed = Math.floor(rng() * 2 ** 31);
         const finish = template.id === 'poster' ? posterFinish : undefined;
-        const r: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { finish, duotone: false }) };
+        const picked: Recipe = { templateId: template.id, photoId, seed, style: pickStyle(template, input.assets[photoId], input.fontPairs, rngFrom(seed), hasLogo, { finish, duotone: false }) };
+        // Without colour/B&W twins every flyer comes in colour: a B&W pick would otherwise have no colour
+        // version at all (user, 2026-12-14: "you are still rendering bw versions, and not the color versions").
+        const r = !input.alsoBlackAndWhite && picked.style.treatment === 'bw' ? deriveRecipe(picked, { treatment: 'color' }) : picked;
         const versions = [r];
         if (input.alsoWithoutBandName) versions.push(deriveRecipe(r, { hideBandName: true, useLogo: false }));
         // Tied top colours: every colour version also with the two colours exchanged (no B&W twin of it: same look).
@@ -247,6 +255,13 @@ export function planRecipes(input: PlanInput): Recipe[] {
           const dark = input.alsoDarkTwin && darkTwin(v, input.assets[photoId]);
           if (dark) every.push(dark);
         }
+        // Posters of a photo flatter than the frame with 2+ members also get a "zoomed in" version
+        // (user, 2026-12-13: "an additional more zoomed in version of 736 and 760, doesn't replace those").
+        if (template.id === 'poster' && zoomInWorthIt(input.assets[photoId], template.photoAspect))
+          for (const v of versions) {
+            every.push(deriveRecipe(v, { zoomIn: true }));
+            if (input.alsoBlackAndWhite) every.push(deriveRecipe(v, { zoomIn: true, treatment: v.style.treatment === 'bw' ? 'color' : 'bw' }));
+          }
       }
     }
     return every;
@@ -370,6 +385,16 @@ const DARK_TWIN_LAYOUTS = ['house', 'editorial'];
  * very dark, white text, the photo's most vivid colour as a bright accent (as lineup/night pick it).
  * Undefined when the flyer doesn't qualify.
  */
+/**
+ * Whether a poster of this photo gets a "zoomed in" version: the photo is flatter than the frame (so
+ * the normal poster zooms out, often with a mirror), it shows 2+ members, and a tighter safe crop exists.
+ */
+export function zoomInWorthIt(photo: Asset | undefined, frameAspect: number): boolean {
+  if (!photo || photo.mirrorOf || photo.aspect >= frameAspect) return false;
+  const faces = memberFaces(photo.analysis?.faces, photo);
+  return faces.length >= 2 && !!zoomedInCrop(photo.aspect, frameAspect, faces);
+}
+
 export function darkTwin(recipe: Recipe, photo: Asset | undefined): Recipe | undefined {
   const st = recipe.style;
   if (!DARK_TWIN_LAYOUTS.includes(recipe.templateId) || st.treatment !== 'color' || st.darkTwin) return undefined;
@@ -456,7 +481,9 @@ export function autoVariations(recipe: Recipe, show: ShowInfo, existing: Recipe[
     a.style.treatment === b.style.treatment &&
     !!a.style.useLogo === !!b.style.useLogo &&
     !!a.style.hideBandName === !!b.style.hideBandName &&
-    (a.style.finish ?? 'clean') === (b.style.finish ?? 'clean');
+    (a.style.finish ?? 'clean') === (b.style.finish ?? 'clean') &&
+    (a.style.mirrorFaces ?? '') === (b.style.mirrorFaces ?? '') &&
+    !!a.style.zoomIn === !!b.style.zoomIn;
   return patches.map((p) => deriveRecipe(recipe, p)).filter((r) => !existing.some((e) => same(e, r)));
 }
 
@@ -501,9 +528,49 @@ export function kitFromRecipe(name: string, r: Recipe, footer?: string): BrandKi
   return { name: name.trim(), fontPairId: st.fontPairId, colors: { bg: st.bg, fg: st.fg, accent: st.accent, duotone: st.duotone }, templateId: r.templateId, ...(footer?.trim() ? { footer: footer.trim() } : {}) };
 }
 
+/**
+ * An extra "zoomed in" poster that still puts text over a face is dropped: the original version is
+ * there anyway, and the bigger faces of the zoomed one leave less room (user, 2026-12-13: BRAILLE
+ * 461/463, IMPERIO zoomed in, "hide faces with text").
+ */
+export function extraCoversFace(recipe: Recipe | null | undefined, doc: FlyerDoc, measure: Measure): boolean {
+  return !!recipe?.style.zoomIn && faceOverlaps(doc, measure).length > 0;
+}
+
+/**
+ * A full-bleed poster of a photo where most of the band has no detected face (2+ faces found, but over
+ * half the band outline faceless: more members than faces) is dropped. Its text can't avoid faces nobody
+ * detected (user, 2026-12-14: BRAILLE 233–236, punkis 3, "covering a band member face"). Framed layouts
+ * (house, night, lineup…) keep the photo; their text sits beside it.
+ */
+export function posterHidesUnseenMembers(recipe: Recipe | null | undefined, doc: Pick<FlyerDoc, 'elements' | 'assets'>): boolean {
+  if (recipe?.templateId !== 'poster') return false;
+  const photo = doc.assets[recipe.photoId];
+  // Faces the user picked are the members: nothing unseen to guess about.
+  if (!photo || photo.analysis?.facesManual) return false;
+  const faces = memberFaces(photo.analysis?.faces, photo);
+  return faces.length >= 2 && facelessShare(photo, faces) >= 0.5;
+}
+
 /** The flyer's main photo cuts off a band member (see `cropCutsFaces`); generated batches skip these. */
 export function cutsFaces(doc: Pick<FlyerDoc, 'elements' | 'assets'>): boolean {
   return doc.elements.some((e) => e.type === 'image' && e.bind === 'mainPhoto' && cropCutsFaces(e, doc.assets));
+}
+
+/**
+ * Why a generated flyer would be dropped for a face reason (a sentence for the user), or undefined.
+ * Batches hold these back and ask the user to mark the band's faces first (band-faces-plan.md §3.3b;
+ * user 2026-12-14: "ask the user to select band member faces before dropping photos or flyers").
+ */
+export function faceDropReason(recipe: Recipe | null | undefined, doc: FlyerDoc, measure: Measure): string | undefined {
+  for (const e of doc.elements) {
+    if (e.type !== 'image' || e.bind !== 'mainPhoto') continue;
+    const r = cropCutReason(e, doc.assets);
+    if (r) return r;
+  }
+  if (posterHidesUnseenMembers(recipe, doc)) return "most of the band has no face found, so the poster's text could cover them";
+  if (extraCoversFace(recipe, doc, measure)) return 'the zoomed-in version would put text over a face';
+  return undefined;
 }
 
 // --- Set times (set-times-plan.md) -------------------------------------------------------------

@@ -8,9 +8,17 @@ import { emptyShow } from '../model/doc';
 import { DEFAULT_FACETS, type GalleryFacets } from '../model/gallery';
 import type { StyleLocks } from '../model/generator';
 import { DEFAULT_PRESET_ID } from '../model/presets';
-import type { Asset, ShowInfo, Variant } from '../model/types';
+import type { Asset, Recipe, ShowInfo, Variant } from '../model/types';
 
 export type View = 'gallery' | 'editor';
+
+/** A generated flyer kept out of the gallery until the user marks its photo's band faces. */
+export interface HeldBack {
+  recipe: Recipe;
+  photoId: string;
+  /** Why it would be dropped, e.g. "a band member would be cut off in this layout". */
+  reason: string;
+}
 export type GalleryFilter = 'all' | 'starred' | 'rejected';
 
 interface ProjectState {
@@ -34,6 +42,15 @@ interface ProjectState {
   autoVariations: boolean;
   /** Asset ids whose pixels could not be loaded when the project was opened (Relink… finds them). */
   missing: string[];
+  /**
+   * Flyers held back for a face reason, waiting for the user to mark the band's faces
+   * (band-faces-plan.md §3.3b; runtime only). Saving a photo's faces rebuilds its held-back flyers.
+   */
+  heldBack: HeldBack[];
+  /** The user chose "Skip them": the bar hides, a small "Check faces" chip stays while flyers are held back. */
+  heldBackDismissed: boolean;
+  /** Photo ids the Faces dialog walks through (null = closed). */
+  facesQueue: string[] | null;
 
   set: (patch: Partial<ProjectState>) => void;
   patchVariant: (id: string, patch: Partial<Variant>) => void;
@@ -56,6 +73,9 @@ export const initialProject = () => ({
   locks: {} as StyleLocks,
   autoVariations: true,
   missing: [] as string[],
+  heldBack: [] as HeldBack[],
+  heldBackDismissed: false,
+  facesQueue: null as string[] | null,
 });
 
 export const useProject = create<ProjectState>((set) => ({

@@ -299,6 +299,105 @@ button.icon {
   border-color: var(--danger);
 }
 
+/* Band faces dialog + held-back bar (band-faces-plan.md) */
+.faces-dialog {
+  width: min(900px, calc(100vw - 32px));
+}
+.faces-why {
+  background: var(--panel-2);
+  border-left: 3px solid var(--accent);
+  padding: 6px 10px;
+  margin: 0 0 8px;
+}
+.faces-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  cursor: crosshair;
+  user-select: none;
+  line-height: 0;
+}
+.faces-img {
+  max-width: 100%;
+  max-height: 62vh;
+  display: block;
+}
+.face-box {
+  position: absolute;
+  border: 2px solid #a3e635;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.face-box.other {
+  border-color: #9ca3af;
+  border-style: dashed;
+}
+.face-box.drawing {
+  border-color: #facc15;
+  pointer-events: none;
+}
+/* ✕ only on hover and outside the corner, so a click on a small (crowd) face switches it instead of deleting it. */
+.face-box .face-remove {
+  display: none;
+  position: absolute;
+  top: -16px;
+  right: -16px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 18px;
+  background: var(--danger);
+  color: #fff;
+  border: none;
+  border-radius: 3px;
+}
+.face-match {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 2px;
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  background: #0009;
+  color: #e5e7eb;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.face-box:hover .face-remove {
+  display: block;
+}
+.face-box:hover {
+  box-shadow: 0 0 0 2px #fff8;
+}
+.faces-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.faces-tools .hint {
+  margin-right: auto;
+}
+.held-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 12px;
+}
+.held-bar span {
+  margin-right: auto;
+}
+.held-chip {
+  margin: 8px 12px;
+}
+
 /* Show details dialog */
 .modal-backdrop {
   position: fixed;

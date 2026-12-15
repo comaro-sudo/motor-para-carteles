@@ -46,6 +46,14 @@ export default async function () {
     // Lineup as in source/event info.txt (order updated by the user 2026-11-18; Dependientes added 2026-11-24).
     acts: [['Punkis'], ['Dependientes'], ['213 Quintas'], ['Imperio', 'Monclova'], ['Funeral Hymn', 'Altamira']],
   });
+  // No B&W twins for now, to make review runs quicker (user, 2026-12-14: "let's not create B&W renders
+  // for a while"). BW=1 brings them back. The app's own default (Show details → "Colour + B&W twin") is unchanged.
+  const withBw = !!process.env.BW;
+  if (!withBw && (await page.$eval('[data-version=twins]', (el) => el.checked))) await page.click('[data-version=twins]');
+  // No editorial layout for BRAILLE for now (user, 2026-12-14: "looks too indie, this is a punk and metal show").
+  // Saved with the show (batch.skipLayouts); EDITORIAL=1 brings it back.
+  const withEditorial = !!process.env.EDITORIAL;
+  if (!withEditorial && (await page.$eval('[data-layout=editorial]', (el) => el.checked))) await page.click('[data-layout=editorial]');
   // NO_SUBJECT=1: don't find the band's shape (subject masks are on by default).
   if (process.env.NO_SUBJECT) await page.click('[data-testid=find-subject]');
   const tSubmit = Date.now();
@@ -82,8 +90,11 @@ export default async function () {
   // Photos whose top two colours are tied add a second colour version of their colour flyers (2026-12-12).
   const second = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.mainColor === 2 && !v.recipe.style.darkTwin).length);
   const tiedPhotos = await page.evaluate(() => new Set(window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.mainColor === 2).map((v) => window.__flyer.useProject.getState().assets[v.recipe.photoId]?.name)).size);
-  const skipped = base * 2 - (n - dark - second);
-  check('every photo in every layout (minus photos that would cut a member), with and without the band name, × colour/B&W, + dark twins (grain posters)', Math.abs(without - (n - without)) <= skipped && skipped >= 0 && skipped < base && dark > 0 && grainN <= photos.length * 2 * 2, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × 2 (colour/B&W twins) − ${skipped} skipped + ${dark} dark twins (light house/editorial) + ${second} second-colour versions (${tiedPhotos} photos with two tied colours); ${grainN} grain posters`);
+  // Posters of photos flatter than the frame with 2+ members also come "zoomed in" (user, 2026-12-13).
+  const zoomIn = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.style.zoomIn).length);
+  const tw = withBw ? 2 : 1; // colour/B&W twins (off unless BW=1)
+  const skipped = base * tw - (n - dark - second - zoomIn);
+  check('every photo in every layout (minus photos that would cut a member), with and without the band name, × colour/B&W, + dark twins (grain posters)', Math.abs(without - (n - without)) <= skipped + zoomIn && skipped >= 0 && skipped < (base * tw) / 2 && dark > 0 && grainN <= photos.length * 2 * tw + zoomIn, `${n} flyers = ${photos.length} photos × ${layouts} layouts × 2 × ${tw} (${withBw ? 'colour/B&W twins' : 'colour only, BW=1 for twins'}) − ${skipped} skipped + ${dark} dark twins (light house/editorial) + ${second} second-colour versions (${tiedPhotos} photos with two tied colours) + ${zoomIn} zoomed-in posters; ${grainN} grain posters`);
   const cut = await page.evaluate(() => {
     const { useProject, cutsFaces } = window.__flyer;
     return useProject.getState().variants.filter((v) => cutsFaces(v.doc)).map((v) => v.recipe.templateId + ':' + (useProject.getState().assets[v.recipe.photoId]?.name ?? '').slice(0, 20));
@@ -98,7 +109,36 @@ export default async function () {
     const noTwin = vs.filter((r) => !r.style.darkTwin && !vs.some((o) => o !== r && o.seed === r.seed && !!o.style.hideBandName === !!r.style.hideBandName && bw(o) !== bw(r))).length;
     return { typed, noTwin };
   });
-  check('band name always as the logo; every flyer has its twin (B&W ↔ colour)', rules.typed === 0 && rules.noTwin === 0, JSON.stringify(rules));
+  // Face fingerprints (face-learning-plan.md §2.1): computed in the background after the first batch; the
+  // same four members of the WhatsApp photos are recognised across the three photos (best match ≥ 0.45).
+  const tIds = Date.now();
+  await page.evaluate(() => window.__flyer.backfillFaceIds());
+  const idsSeconds = ((Date.now() - tIds) / 1000).toFixed(1);
+  const ids = await page.evaluate(() => {
+    const { assets, show } = window.__flyer.useProject.getState();
+    const dec = (s) => {
+      const b = atob(s);
+      const v = Array.from(b, (c) => { const x = c.charCodeAt(0); return x > 127 ? x - 256 : x; });
+      const n = Math.hypot(...v) || 1;
+      return v.map((x) => x / n);
+    };
+    const cos = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+    const photos = show.photoIds.map((id) => assets[id]).filter((a) => a?.analysis?.faces?.length);
+    const withIds = photos.filter((a) => a.analysis.faceIds?.length).length;
+    const wa = photos.filter((a) => a.name.startsWith('WhatsApp Image 2026-11-17 at 11.55'));
+    let matched = 0;
+    let total = 0;
+    for (const a of wa)
+      for (const f of a.analysis.faceIds ?? []) {
+        total++;
+        const v = dec(f.id);
+        const best = Math.max(...wa.filter((b) => b !== a).flatMap((b) => (b.analysis.faceIds ?? []).map((g) => cos(v, dec(g.id)))));
+        if (best >= 0.45) matched++;
+      }
+    return { photos: photos.length, withIds, waPhotos: wa.length, waFaces: total, matched };
+  });
+  check('face fingerprints in the background; WhatsApp members recognised across photos', ids.withIds === ids.photos && ids.waFaces > 0 && ids.matched >= ids.waFaces * 0.75, JSON.stringify({ ...ids, backgroundSeconds: idsSeconds }));
+  check('band name always as the logo; every flyer has its twin (B&W ↔ colour)', rules.typed === 0 && (!withBw || rules.noTwin === 0), JSON.stringify({ ...rules, twins: withBw }));
 
   // Plan P4: how many flyers still put text or the logo on a face (per layout).
   const covering = await page.evaluate(() => {
@@ -187,6 +227,10 @@ export default async function () {
   const json = await page.evaluate(async (n) => window.__blobs.slice(n).find(({ b }) => b.type === 'application/json').b.text(), before);
   fs.writeFileSync(path.join(out, 'braille.flyer'), json);
   check('saved editable project', JSON.parse(json).variants.length === n, path.join(out, 'braille.flyer'));
+  // Held-back flyers travel with the project; photos tagged "check faces" (band-faces-plan.md §3.3, §3.3b).
+  const heldNow = await page.evaluate(() => window.__flyer.useProject.getState().heldBack.length);
+  const chip = await page.$eval('[data-testid=held-chip], [data-testid=held-bar]', (e) => e.textContent).catch(() => '');
+  check('held-back flyers saved in the project; check-faces tag shown', (JSON.parse(json).heldBack?.length ?? 0) === heldNow && heldNow > 0 && !!chip, JSON.stringify({ heldNow, inFile: JSON.parse(json).heldBack?.length ?? 0, chip: chip.slice(0, 80) }));
   // Grit finishes review set (grit-effects-plan.md M1): two posters (colour, B&W) × clean/grain (halftone/dither removed 2026-11-22),
   // in output/finishes-<date>/. Made after saving, so the regression set and braille.flyer are unchanged.
   if (!only && !process.env.FLYER_SEED && !process.env.FLYER_OUT) {
@@ -209,9 +253,39 @@ export default async function () {
     });
     for (const f of fs.readdirSync(fdir)) if (/^\d-(color|bw)-\w+\.png$/.test(f)) fs.rmSync(path.join(fdir, f));
     shots.forEach((x) => fs.writeFileSync(path.join(fdir, x.name), Buffer.from(x.data, 'base64')));
-    check('finishes review set', shots.length === 4, fdir);
+    // Colour only while B&W twins are off (BW=1 for both).
+    check('finishes review set', shots.length === (withBw ? 4 : 2), fdir);
   }
   check('Spanish copy', (await page.$$eval('.card-label', () => 1)) === 1 && (await page.evaluate(() => navigator.language)).startsWith('es'));
+  // Ask before dropping (band-faces-plan.md §3.3b): flyers held back for a face reason show a bar; "Check
+  // faces" opens the Faces dialog on those photos; saving one photo's faces brings back the held-back flyers
+  // that now keep every member. Run after the review set is saved, so output/ and braille.flyer are unchanged.
+  if (!only && !process.env.FLYER_SEED && !process.env.FLYER_OUT) {
+    const held = await page.evaluate(() => ({ n: window.__flyer.useProject.getState().heldBack.length, photos: new Set(window.__flyer.useProject.getState().heldBack.map((h) => h.photoId)).size }));
+    if (held.n > 0) {
+      const bar = await page.$('[data-testid=held-bar]');
+      await page.click('[data-testid=held-check]');
+      await page.waitForSelector('[data-testid=faces-dialog]');
+      const shown = await page.$$eval('[data-testid=face-box]', (b) => b.length);
+      const why = await page.$eval('[data-testid=faces-why]', (e) => e.textContent).catch(() => '');
+      const before = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+      const photoId = await page.evaluate(() => window.__flyer.useProject.getState().facesQueue[0]);
+      const heldThere = await page.evaluate((id) => window.__flyer.useProject.getState().heldBack.filter((h) => h.photoId === id).length, photoId);
+      // Save as is: the engine's guess becomes the user's faces (members trusted, guessing rules off).
+      await page.click('[data-testid=faces-save]');
+      await page.waitForFunction((id) => !window.__flyer.useProject.getState().heldBack.some((h) => h.photoId === id) && !window.__flyer.useProject.getState().busy, { timeout: 120000 }, photoId);
+      const after = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+      await page.evaluate(() => window.__flyer.useProject.setState({ facesQueue: null }));
+      // Learning (face-learning-plan.md §5.1): the save is kept as labelled examples, in the photo and on this PC.
+      const learned = await page.evaluate((id) => {
+        const a = window.__flyer.useProject.getState().assets[id];
+        const list = JSON.parse(localStorage.getItem('flyer-engine.face-labels') ?? '[]');
+        return { inPhoto: Array.isArray(a.analysis.faceLabels), detectedKept: Array.isArray(a.analysis.detectedFaces), onPc: list.some((e) => e.photo === (a.analysis.hash ?? a.id)) };
+      }, photoId);
+      check('face choices recorded for learning', learned.inPhoto && learned.detectedKept && learned.onPc, JSON.stringify(learned));
+      check('ask before dropping: bar, Faces dialog with the reason, saving brings flyers back', !!bar && !!why && after >= before && heldThere > 0, JSON.stringify({ held, faceBoxes: shown, why, heldThere, added: after - before }));
+    } else check('ask before dropping: nothing held back', true);
+  }
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   return failed();

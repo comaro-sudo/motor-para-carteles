@@ -210,7 +210,7 @@ export function parseProject(json: string): ProjectFile {
 
 /** Builds the JSON for a project. `ref` decides how each asset's pixels are referenced (file or embedded src). */
 export function serializeProject(
-  p: { presetId: string; show: ShowInfo; assets: Record<string, Asset>; variants: Variant[] },
+  p: { presetId: string; show: ShowInfo; assets: Record<string, Asset>; variants: Variant[]; heldBack?: ProjectFile['heldBack'] },
   ref: (a: Asset) => { file?: string; src?: string },
 ): string {
   const used = usedAssetIds(p.show, p.variants.map((v) => v.doc), p.assets);
@@ -236,6 +236,7 @@ export function serializeProject(
       artboard: v.doc.artboard,
       elements: v.doc.elements,
     })),
+    ...(p.heldBack?.length ? { heldBack: p.heldBack } : {}),
   };
   return JSON.stringify(file);
 }

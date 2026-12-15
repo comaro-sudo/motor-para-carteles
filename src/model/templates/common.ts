@@ -4,7 +4,8 @@
  */
 import { luminance } from '../color';
 import { wrapCount } from '../wrap';
-import { cropNeedsMirror, facesFit, memberFaces, mirrorCrop3x3, subjectTop, wideCropCutsBand } from '../mirror';
+import { copyBoxes, cropCutsBand, cropNeedsMirror, facesFit, memberFaces, safeMirrorCrop3x3, subjectSpanX, subjectTop, zoomedInCrop } from '../mirror';
+import { DEFAULT_MIRROR_FACE_STYLE } from '../effects/mirrorFaces';
 import { makeImage, makeText } from '../doc';
 import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
 import { knownFinish, seedOf } from '../effects/grit';
@@ -170,7 +171,43 @@ function treatmentOnly(style: Style, photo?: Asset): Partial<ImageElement> {
   }
 }
 
-/** Photo element filling the box (px), cropped to cover. */
+/**
+ * Largest zoom in [1, `want`] whose cover crop still shows every member (user's zoom rule (c),
+ * 2026-12-13). With `span` (the band's left/right edges in the subject mask), the crop must also keep
+ * the whole band in from the sides, so a zoom never cuts a member whose face wasn't detected.
+ */
+export function fittingZoom(
+  srcAspect: number,
+  frameAspect: number,
+  faces: Crop[],
+  opts: { zoom?: number; faceY?: number },
+  span?: { x0: number; x1: number },
+  needFaces = true,
+): number {
+  const spanFits = (c: Crop) => !span || (c.x <= span.x0 + 0.02 && c.x + c.w >= span.x1 - 0.02);
+  const fitsAt = (z: number) => {
+    const c = coverCrop(srcAspect, frameAspect, faces, { ...opts, zoom: z });
+    return (!needFaces || facesFit(c, faces)) && spanFits(c);
+  };
+  let lo = 1;
+  let hi = Math.max(1, opts.zoom ?? 1);
+  if (fitsAt(hi)) return hi;
+  for (let k = 0; k < 30; k++) {
+    const mid = (lo + hi) / 2;
+    if (fitsAt(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Photo element filling the box (px), cropped to cover. When the cover crop would cut a member off
+ * (`cropCutsBand`), in order (docs/plans/mirror-guards-plan.md, user decisions 2026-12-13):
+ * 1. a guarded virtual 3×3 mirror (`safeMirrorCrop3x3`): never shows a copy of a face, except in the
+ *    floor reflection, where the copies are hidden (`mirrorFaces`, light VHS unless the style says otherwise);
+ * 2. no safe mirror but the photo was zoomed: zoom in only as far as every member still fits;
+ * 3. otherwise the cut crop stays, and generated batches skip that flyer (`cutsFaces`).
+ */
 export function photoBox(
   ctx: BuildCtx,
   box: { x: number; y: number; w: number; h: number },
@@ -181,17 +218,38 @@ export function photoBox(
   if (!photo) return null;
   const frameAspect = box.h / box.w;
   const faces = memberFaces(photo.analysis?.faces, photo);
+  const zoomed = (cropOpts.zoom ?? 1) > 1;
+  // The band's sides in the subject mask: a zoom may not cut into them (user, 2026-12-13: "don't zoom
+  // in that much", BRAILLE 395/396 lost the guitarist, whose face wasn't detected; 691).
+  const span = zoomed ? subjectSpanX(photo) : undefined;
   let crop = coverCrop(photo.aspect, frameAspect, faces, cropOpts);
   let mirrorPad = false;
-  // Virtual 3×3 seamless mirror fill (docs/plans/mirror-3x3-plan.md): keeps the original full-res
-  // photo asset and extends `crop` slightly outside [0, 1]×[0, 1] only when `coverCrop` would chop
-  // off a band member (tall frame) or cut off faces / the top of the band's subject mask (wide frame).
-  if (
-    (frameAspect > photo.aspect && faces?.length && !facesFit(crop, faces)) ||
-    (frameAspect < photo.aspect && wideCropCutsBand(photo, frameAspect, crop))
-  ) {
-    crop = mirrorCrop3x3(photo.aspect, frameAspect, faces, subjectTop(photo), cropOpts.faceY);
-    mirrorPad = cropNeedsMirror(crop);
+  let hidden: Crop[] = [];
+  // Mirrored copies of the crowd / poster faces the user marked as "other" are hidden too
+  // (band-faces-plan.md, user 2026-12-13: "the mirror also guards crowd faces").
+  const hideFaces = [...faces, ...(photo.analysis?.otherFaces ?? [])];
+  // The "zoomed in" version (user, 2026-12-13, BRAILLE 736/760): tight around the members.
+  const tight = style.zoomIn ? zoomedInCrop(photo.aspect, frameAspect, faces, cropOpts.faceY) : undefined;
+  if (tight) {
+    crop = tight;
+    mirrorPad = cropNeedsMirror(tight);
+    if (mirrorPad) hidden = copyBoxes(tight, hideFaces, 'all');
+  } else if (cropCutsBand(photo, frameAspect, crop)) {
+    const safe = safeMirrorCrop3x3(photo.aspect, frameAspect, faces, subjectTop(photo), { hideCopies: 'all' });
+    if (safe && cropNeedsMirror(safe)) {
+      // Today's zoomed-out mirror look, kept first (user liked it, BRAILLE 738/762);
+      // hides mirrored face copies on every side (docs/plans/hide-all-copies-plan.md).
+      crop = safe;
+      mirrorPad = true;
+      hidden = copyBoxes(safe, hideFaces, 'all');
+    } else if (zoomed) {
+      // Keep as much of the zoom as fits (a "safe" crop inside the photo would drop it entirely).
+      crop = coverCrop(photo.aspect, frameAspect, faces, { ...cropOpts, zoom: fittingZoom(photo.aspect, frameAspect, faces, cropOpts, span) });
+    } else if (safe) {
+      crop = safe;
+    }
+  } else if (span && !(crop.x <= span.x0 + 0.02 && crop.x + crop.w >= span.x1 - 0.02)) {
+    crop = coverCrop(photo.aspect, frameAspect, faces, { ...cropOpts, zoom: fittingZoom(photo.aspect, frameAspect, faces, cropOpts, span) });
   }
   return makeImage(photo, {
     name: 'Main photo',
@@ -202,6 +260,7 @@ export function photoBox(
     aspect: frameAspect,
     crop,
     ...(mirrorPad ? { mirrorPad: true } : {}),
+    ...(hidden.length ? { mirrorFaces: { boxes: hidden, style: style.mirrorFaces ?? DEFAULT_MIRROR_FACE_STYLE, seed: seedOf(photo.id) } } : {}),
     ...treatmentAttrs(style, photo),
   });
 }

@@ -7,6 +7,7 @@ import { hexToRgb } from '../model/color';
 import { folds, grain, GRAIN_CELL, GRAIN_STRENGTH, paper } from '../model/effects/grit';
 import type { Artboard, Crop, ImageElement, TextElement } from '../model/types';
 import { cropNeedsMirror } from '../model/mirror';
+import { mirrorFaces } from '../model/effects/mirrorFaces';
 import { arcPath, labelBox, starburst } from '../model/label';
 import { cutoutAlpha, type MaskPixels } from '../model/effects/cutout';
 import { TAPE_COLOR, TAPE_OPACITY, tapeStrips } from '../model/tape';
@@ -159,10 +160,10 @@ const mirror3x3Cache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasEleme
  * (docs/plans/mirror-3x3-plan.md). Tiles outside [0, 1]×[0, 1] are flipped seamlessly across the
  * 0/1 seams and subtly darkened away from the joins (`0 → 0.5` alpha).
  */
-export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW: number, dstH: number): HTMLCanvasElement {
+export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW: number, dstH: number, faces?: ImageElement['mirrorFaces']): HTMLCanvasElement {
   const cw = Math.max(1, Math.round(dstW));
   const ch = Math.max(1, Math.round(dstH));
-  const key = `${cw}x${ch}:${crop.x.toFixed(4)},${crop.y.toFixed(4)},${crop.w.toFixed(4)},${crop.h.toFixed(4)}`;
+  const key = `${cw}x${ch}:${crop.x.toFixed(4)},${crop.y.toFixed(4)},${crop.w.toFixed(4)},${crop.h.toFixed(4)}` + (faces ? `:${faces.style}:${faces.seed}:${faces.boxes.length}` : '');
   let map = mirror3x3Cache.get(img);
   if (!map) {
     map = new Map();
@@ -230,6 +231,13 @@ export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW:
     g.fillRect(Math.max(0, x1), 0, cw - Math.max(0, x1), ch);
   }
 
+  // Upside-down face copies in the floor reflection: hidden (light VHS / medium VHS / soft blur).
+  if (faces?.boxes.length) {
+    const data = g.getImageData(0, 0, cw, ch);
+    mirrorFaces(data, crop, faces.boxes, faces.style, faces.seed);
+    g.putImageData(data, 0, 0);
+  }
+
   if (map.size >= 8) map.clear();
   map.set(key, c);
   return c;
@@ -242,7 +250,7 @@ export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement
   const nh = img?.naturalHeight || 0;
   const useMirror3x3 = !!(el.mirrorPad && el.crop && img && nw && nh && cropNeedsMirror(el.crop));
   const drawnImage: CanvasImageSource | undefined = useMirror3x3
-    ? renderMirrored3x3Canvas(img!, el.crop!, w, h)
+    ? renderMirrored3x3Canvas(img!, el.crop!, w, h, el.mirrorFaces)
     : (img ?? undefined);
   const crop =
     !useMirror3x3 && el.crop && nw && nh

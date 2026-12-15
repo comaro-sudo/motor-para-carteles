@@ -212,6 +212,32 @@ describe('stacking order', () => {
     expect(coveredFaceArea(sideDoc, measure)).toBe(0);
   });
 
+  it('big column or 2 joined lines: whichever keeps the member faces clear (user 2026-12-14, old but gold)', () => {
+    const { info, assets } = fixture();
+    const show = {
+      ...info,
+      headliner: 'BRAILLE',
+      supportLabel: 'Nos acompañan',
+      support: [act('Punkis'), act('Dependientes'), act('213 Quintas'), act('Imperio', 'Monclova'), act('Funeral Hymn', 'Altamira')],
+      photoIds: ['p'],
+    };
+    const withFaces = (faces: Crop[]) => ({
+      ...assets,
+      p: { ...makeAsset({ width: 1080, height: 1440, analysis: { avg: '#111111', palette: [], lumaTop: 0.2, lumaMid: 0.2, lumaBottom: 0.2, faces } }), id: 'p' },
+    });
+    const recipe = { templateId: 'poster', photoId: 'p', seed: 1, style: style({ align: 'center', density: 'minimal' }) };
+    const lines = (d: ReturnType<typeof buildFlyer>) =>
+      new Set(d.elements.filter((e) => e.type === 'text' && (e.bind ?? '').startsWith('support:')).map((e) => e.y.toFixed(3))).size;
+    // A row of members across the lower middle, where the big 5-line column would sit.
+    const row = [0.08, 0.3, 0.52, 0.74].map((x) => ({ x, y: 0.5, w: 0.16, h: 0.12 }));
+    const crowded = buildFlyer(recipe, show, withFaces(row), env);
+    expect(coveredFaceArea(crowded, measure)).toBe(0);
+    expect(lines(crowded)).toBeLessThanOrEqual(2);
+    // Faces high up: the big column (one band per line) stays.
+    const high = buildFlyer(recipe, show, withFaces([{ x: 0.4, y: 0.12, w: 0.2, h: 0.12 }]), env);
+    expect(lines(high)).toBe(5);
+  });
+
   it('keeps eventName at the top even when headAtBottom moves the band logo down (BRAILLE 183/184) and prefers top-left when top-right has a face (BRAILLE 51/52)', () => {
     const { info, assets } = fixture();
     const baseShow = { ...info, headliner: 'BRAILLE', eventName: 'BRAILLE Y AMIGOS', photoIds: ['p'] };

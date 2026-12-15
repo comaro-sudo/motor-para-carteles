@@ -143,7 +143,15 @@ export interface ImageElement extends BaseElement {
   tape?: { corners: TapeCorner[]; seed: number };
   /** Virtual 3×3 seamless mirror fill when `crop` extends outside [0, 1]×[0, 1] (docs/plans/mirror-3x3-plan.md). */
   mirrorPad?: boolean;
+  /**
+   * Upside-down face copies in the mirrored floor reflection, hidden with a style (mirror-guards-plan.md):
+   * boxes in photo coordinates (`floorBlurBoxes`), drawn by `model/effects/mirrorFaces.ts` / Rust `mirror_faces`.
+   */
+  mirrorFaces?: { boxes: Crop[]; style: MirrorFaceStyle; seed: number };
 }
+
+/** How mirrored floor faces are hidden (user, 2026-12-13): light VHS by default; medium VHS and soft blur as variations. */
+export type MirrorFaceStyle = 'vhs-light' | 'vhs-medium' | 'blur-soft';
 
 export type TapeCorner = 'tl' | 'tr' | 'bl' | 'br';
 
@@ -157,6 +165,35 @@ export interface Levels {
 export type LogoKey = 'alpha' | 'light' | 'dark';
 
 export type FlyerElement = TextElement | ImageElement;
+
+/** Simple facts about one face box, for learning which faces are band members (face-learning-plan.md §2.2). */
+export interface FaceFeatures {
+  /** Area relative to the biggest face in the photo (0–1). */
+  relSize: number;
+  /** Share of the box inside the band outline (subject mask), or −1 without a mask. */
+  inMask: number;
+  /** Centre of the box (fractions of the photo). */
+  cx: number;
+  cy: number;
+  /** Distance from the box to the nearest photo edge (fraction). */
+  edge: number;
+  /** Faces in the photo (detected + drawn, not counting removed ones). */
+  faceCount: number;
+}
+
+/** One face as the user labelled it in the Faces dialog. */
+export interface FaceLabel {
+  box: Crop;
+  /** member = band member, other = crowd / poster face, notFace = a detected box the user removed. */
+  label: 'member' | 'other' | 'notFace';
+  /** detected = the detector found it; drawn = the user added it (the detector missed it). */
+  source: 'detected' | 'drawn';
+  /** The engine's own guess for a detected face, before the user's choice. */
+  guess?: 'member' | 'other';
+  /** The detector's score for this box, when it saw it at all (≥ 0.5): a drawn face with a score was a near miss. */
+  score?: number;
+  features: FaceFeatures;
+}
 
 /** Measured once at import; lets templates pick colours and text placement without pixels. */
 export interface PhotoAnalysis {
@@ -175,8 +212,24 @@ export interface PhotoAnalysis {
   quality?: PhotoQuality;
   /** Detected faces, fractions of the image, biggest first. Crops aim for these. */
   faces?: Crop[];
-  /** The face list was corrected by hand in the editor ("Mark faces"); never replaced by detection. */
+  /** The face list was corrected by hand (editor "Mark faces", or the Faces dialog): exactly the band members; never replaced by detection. */
   facesManual?: boolean;
+  /**
+   * Faces the user marked as NOT band members (crowd, wall posters, album art) in the Faces dialog
+   * (band-faces-plan.md). Text ignores them; the 3×3 mirror still hides their copies.
+   */
+  otherFaces?: Crop[];
+  /** What the detector found, kept from the first time the user set the faces (face-learning-plan.md). */
+  detectedFaces?: Crop[];
+  /** Every detection down to a score of 0.5, with its score (faces = those at the threshold; face-learning-plan.md §2.3). */
+  faceCandidates?: { box: Crop; score: number }[];
+  /**
+   * Face fingerprints (SFace on a YuNet-aligned crop; int8 base64, 128 numbers) per face box, to recognise
+   * the same person in the show's other photos (face-learning-plan.md §2.1). Local to the project.
+   */
+  faceIds?: { box: Crop; id: string }[];
+  /** The user's latest face choices on this photo as labelled examples (face-learning-plan.md §5.1). */
+  faceLabels?: FaceLabel[];
   /** dHash (16 hex digits) for spotting near-duplicate photos. */
   hash?: string;
   /** Which dHash bits noise can't flip (16 hex digits, 1 = reliable); missing on older imports = all reliable. */
@@ -284,6 +337,11 @@ export interface BatchOptions {
   portrait916?: boolean;
   /** Photos whose top two colours are tied: colour flyers in both main colours (on when missing; user 2026-12-12). */
   secondColour?: boolean;
+  /**
+   * Layouts (template ids) left out of this show's batches, e.g. `['editorial']` for a punk/metal show
+   * ("looks too indie", user 2026-12-14). A layout asked for on purpose (a lock, a dragged card) still works.
+   */
+  skipLayouts?: string[];
 }
 
 /** Language for printed flyer copy and date order. Missing or `auto` follows the system language. */
@@ -428,6 +486,10 @@ export interface Style {
   finish?: Finish;
   /** 2 = the second version of a photo whose top two colours are tied: those two colours exchanged (model/palette.ts). */
   mainColor?: 2;
+  /** How mirrored floor faces are hidden; missing = light VHS (the default). A ◐ Variation. */
+  mirrorFaces?: MirrorFaceStyle;
+  /** The "zoomed in" poster version: tight around the members (`zoomedInCrop`; user, 2026-12-13). */
+  zoomIn?: boolean;
   /** Set-times image only: what is behind the list (band photo darkened, plain colour, or photo on the top half). */
   backdrop?: 'photo' | 'plain' | 'split' | 'dark' | 'paper' | 'black' | 'color';
 }
@@ -466,4 +528,9 @@ export interface ProjectFile {
     artboard: Artboard;
     elements: FlyerElement[];
   }[];
+  /**
+   * Flyers of the first batch held back for a face reason, waiting for the user to check the band's faces
+   * (band-faces-plan.md §3.3b). Optional; rebuilt from their recipes when the photo's faces are saved.
+   */
+  heldBack?: { recipe: Recipe; photoId: string; reason: string }[];
 }

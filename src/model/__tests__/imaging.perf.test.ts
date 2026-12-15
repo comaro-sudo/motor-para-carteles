@@ -55,6 +55,28 @@ export function fnv(d: ArrayLike<number>): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+describe('mirror floor faces: same pixels as Rust (crates/flyer-imaging `mirror_faces`)', () => {
+  it('checksums for the three styles', async () => {
+    const { mirrorFaces } = await import('../effects/mirrorFaces');
+    const crop = { x: 0, y: -0.15, w: 1, h: 1.6 };
+    const boxes = [
+      { x: 0.1, y: 1.45, w: 0.12, h: 0.16 },
+      { x: 0.6, y: 1.4, w: 0.1, h: 0.14 },
+    ];
+    const sums: Record<string, string> = {};
+    for (const style of ['vhs-light', 'vhs-medium', 'blur-soft'] as const) {
+      const p = photo(540, 720);
+      mirrorFaces(p, crop, boxes, style, 987654321);
+      sums[style] = fnv(p.data);
+    }
+    // Same values asserted in crates/flyer-imaging (tests::mirror_faces_same_as_typescript).
+    expect(sums).toEqual({ 'vhs-light': MF_LIGHT, 'vhs-medium': MF_MEDIUM, 'blur-soft': MF_BLUR });
+  });
+});
+const MF_LIGHT = '865a8b1f';
+const MF_MEDIUM = '9c16bade';
+const MF_BLUR = '46228640';
+
 describe.skipIf(!on)('parity checksums (same inputs as the Rust prototype)', () => {
   it('prints checksums', () => {
     const g = photo(1080, 1440);

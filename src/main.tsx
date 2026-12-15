@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { renderPng, renderThumbnail } from "./canvas/render";
-import { actions, batchTimings, buildEnv, ensureCutouts, openFromJson, prepTimings, thumbsIdle } from "./lib/actions";
+import { actions, backfillFaceIds, batchTimings, buildEnv, ensureCutouts, openFromJson, prepTimings, thumbsIdle } from "./lib/actions";
 import { buildFlyer, cutsFaces } from "./model/generator";
 import { findText, inpaint } from "./lib/ai";
 import { importImageFile, importTimings } from "./lib/assets";
@@ -17,6 +17,7 @@ import { clutterOf } from "./model/subject";
 import * as experimental from "./model/effects/experimental";
 import { useDoc } from "./store/docStore";
 import { useProject } from "./store/projectStore";
+import { refreshMemberModel } from "./lib/faceLearning";
 import { initImagingWasm, isImagingWasmReady, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill } from "./lib/imagingWasm";
 import { rustAb, setRustAb } from "./lib/rustAb";
 import { clearAssets, getBlob, importFolderImages, makeMirrorAsset } from "./lib/assets";
@@ -28,6 +29,8 @@ import { printPdf } from "./model/pdf";
 import { mirroredFaces } from "./model/mirror";
 
 void initImagingWasm();
+// The member guess learned from this PC's Faces-dialog labels (used only once it beats the fixed rules).
+refreshMemberModel();
 
 // Handle for automated end-to-end tests and debugging in devtools.
 (window as unknown as { __flyer: unknown }).__flyer = {
@@ -38,7 +41,7 @@ void initImagingWasm();
   clean: { cleanPhoto, cleanLogo, dupes },
   photoResolution, useProject, useDoc, actions, renderPng, renderThumbnail,
   importImage: importImageFile, importTimings, batchTimings, prepTimings, openFromJson,
-  isImagingWasmReady,
+  isImagingWasmReady, backfillFaceIds,
   ab: {
     flags: rustAb, setFlags: setRustAb, initImagingWasm,
     ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf },

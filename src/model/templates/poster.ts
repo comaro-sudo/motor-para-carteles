@@ -49,13 +49,20 @@ interface PosterOptions {
   /** Top / bottom block across the safe area, or in a column on one side (faces on the other side). */
   topCol: Column;
   bottomCol: Column;
+  /**
+   * Support acts on one or two joined lines ("Punkis • Dependientes • …") instead of the big stacked
+   * column. The column stays the default; the joined line wins when the column would cover a face or
+   * clearly more of the band (user, 2026-12-14: "now it's only a big column of bands, I think this
+   * worked better for some photos", I-liked-these-the-best/old but gold 001, 007, 221, 327, 409, 519–522, 661).
+   */
+  flow: boolean;
 }
 
 type Column = 'full' | 'left' | 'right';
 /** Width of a side column, as a share of the safe area. */
 const COLUMN_W = 0.56;
 
-const DEFAULT: PosterOptions = { headAtBottom: false, headScale: 1, zoom: 1, faceY: 0.4, topCol: 'full', bottomCol: 'full' };
+const DEFAULT: PosterOptions = { headAtBottom: false, headScale: 1, zoom: 1, faceY: 0.4, topCol: 'full', bottomCol: 'full', flow: false };
 
 /** How far an option set is from the standard design (lower = closer). */
 const penalty = (o: PosterOptions) =>
@@ -64,7 +71,9 @@ const penalty = (o: PosterOptions) =>
   (o.zoom - 1) * 4 +
   Math.abs(o.faceY - 0.4) * 2 +
   (o.topCol !== 'full' ? 0.45 : 0) +
-  (o.bottomCol !== 'full' ? 0.7 : 0);
+  (o.bottomCol !== 'full' ? 0.7 : 0) +
+  // Joined lineup: tried before side columns, after the full-size standard.
+  (o.flow ? 0.3 : 0);
 
 const COLUMNS: Column[] = ['full', 'left', 'right'];
 
@@ -87,7 +96,8 @@ const CANDIDATES: PosterOptions[] = (() => {
       for (const zoom of [1, 1.15, 1.3])
         for (const faceY of [0.4, 0.55, 0.7])
           for (const topCol of headAtBottom ? (['full'] as Column[]) : COLUMNS)
-            for (const bottomCol of COLUMNS) out.push({ headAtBottom, headScale, zoom, faceY, topCol, bottomCol });
+            for (const bottomCol of COLUMNS)
+              for (const flow of [false, true]) out.push({ headAtBottom, headScale, zoom, faceY, topCol, bottomCol, flow });
   return out.sort((a, b) => penalty(a) - penalty(b));
 })();
 
@@ -306,7 +316,7 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   const supMin = botFull ? fullSw * 0.044 : fullSw * 0.036;
   const supW = botFull ? bf.sw * 0.85 : bf.sw * 0.96;
   // Learned from I-liked-these-the-best (01/16/51): stack up to 5 acts big and bold; 6+ flows on 2 lines.
-  if (listed.length && listed.length <= Math.max(STACK_MAX, 5)) {
+  if (listed.length && listed.length <= Math.max(STACK_MAX, 5) && !o.flow) {
     // One act per line: band name, plus its city smaller in a lighter font.
     const block = actLines(bctx, bw, listed, display, 0, { targetW: supW, maxPx: supMax, minPx: supMin, align: bctx.style.align, fill: bottomFg, shadow: bottomDark });
     cursor -= block.height;
@@ -384,6 +394,11 @@ function textPerBox(ctx: BuildCtx, p: ImageElement | null, els: FlyerElement[]):
     if (spread > 0.22 || (lo < 0.35 && hi > 0.65)) verdict.set(k, { fill: '#ffffff', shadow: true });
     else if (avg > 0.7) verdict.set(k, { fill: '#111111', shadow: false });
     else if (avg < 0.4) verdict.set(k, { fill: '#ffffff', shadow: true });
+    // Mid-grey behind this very line (0.4–0.5): white with shadow, even when the whole block's average
+    // said black (user, 2026-12-13, BRAILLE 515: "BRAILLE Y AMIGOS should be white" over grey brick, the
+    // block average pulled up by a bright wall elsewhere). Only towards white: white + shadow reads on
+    // mid tones, and a lone black line in a white block looks wrong (BRAILLE 687 "NODRIZA ESTUDIO").
+    else if (avg < 0.5) verdict.set(k, { fill: '#ffffff', shadow: true });
   }
   return els.map((e) => {
     if (e.type !== 'text') return e;

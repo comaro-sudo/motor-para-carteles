@@ -8,7 +8,8 @@
  */
 import type { Crop } from '../model/types';
 import { inTauri } from './backend';
-import { detectFacesHere, detectFacesNative } from './faceDetect';
+import { detectFacesAndCandidates, detectFacesNative, type FaceCandidate } from './faceDetect';
+import { computeFaceIds } from './faceIds';
 import { rustAb } from './rustAb';
 
 interface Slot {
@@ -18,8 +19,10 @@ interface Slot {
 let slots: Slot[] | null = null;
 let broken = false;
 let nextId = 1;
-const waiting = new Map<number, (faces: Crop[]) => void>();
-const queue: { id: number; bitmap: ImageBitmap }[] = [];
+type Found = { faces: Crop[]; candidates: FaceCandidate[] };
+type FaceIds = { box: Crop; id: string }[];
+const waiting = new Map<number, (data: { faces?: Crop[]; candidates?: FaceCandidate[]; ids?: FaceIds }) => void>();
+const queue: { id: number; bitmap: ImageBitmap; threshold?: number; boxes?: Crop[] }[] = [];
 
 /** Workers in the pool: one per spare core, 1–3 (each holds its own 1.2 MB model). */
 export const FACE_WORKERS = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency || 2) - 1));
@@ -36,7 +39,7 @@ function pool(): Slot[] | null {
       const slot = { worker, busy: false };
       worker.onmessage = (e: MessageEvent) => {
         slot.busy = false;
-        waiting.get(e.data.id)?.(e.data.faces);
+        waiting.get(e.data.id)?.(e.data);
         waiting.delete(e.data.id);
         pump();
       };
@@ -62,20 +65,44 @@ function pump() {
  * Returns [] when nothing is found or the detector can't load (crops then fall back to the old rule).
  */
 export async function detectFaces(src: CanvasImageSource, w: number, h: number): Promise<Crop[]> {
+  return (await detectFacesFull(src, w, h)).faces;
+}
+
+/**
+ * Faces at `threshold` (default 0.75; the engine may have learned another from the user's corrections,
+ * face-learning-plan.md §2.3) plus the near-miss candidates with their scores, for learning.
+ */
+export async function detectFacesFull(src: CanvasImageSource, w: number, h: number, threshold?: number): Promise<Found> {
   if (inTauri && rustAb.nativeAi) {
     try {
-      return await detectFacesNative(src, w, h);
+      return await detectFacesNative(src, w, h, threshold);
     } catch (e) {
       console.warn('native ultraface failed, falling back to web worker', e);
     }
   }
-  if (!pool()) return detectFacesHere(src, w, h);
+  if (!pool()) return detectFacesAndCandidates(src, w, h, threshold);
   // A copy for the worker (the caller keeps using its own bitmap).
   const bitmap = await createImageBitmap(src as ImageBitmapSource);
   const id = nextId++;
-  return new Promise<Crop[]>((resolve) => {
-    waiting.set(id, resolve);
-    queue.push({ id, bitmap });
+  return new Promise<Found>((resolve) => {
+    waiting.set(id, (d) => resolve({ faces: d.faces ?? [], candidates: d.candidates ?? [] }));
+    queue.push({ id, bitmap, threshold });
+    pump();
+  });
+}
+
+/**
+ * Face fingerprints for these boxes (face-learning-plan.md §2.1), in a face worker so the page stays smooth;
+ * on this thread when workers can't start. Run in the background after import, not during it.
+ */
+export async function fingerprintFaces(src: ImageBitmapSource & CanvasImageSource, w: number, h: number, boxes: Crop[]): Promise<FaceIds> {
+  if (!boxes.length) return [];
+  if (!pool()) return computeFaceIds(src, w, h, boxes);
+  const bitmap = await createImageBitmap(src);
+  const id = nextId++;
+  return new Promise<FaceIds>((resolve) => {
+    waiting.set(id, (d) => resolve(d.ids ?? []));
+    queue.push({ id, bitmap, boxes });
     pump();
   });
 }

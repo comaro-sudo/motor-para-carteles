@@ -7,6 +7,7 @@ import { loadBrandKits } from '../lib/brandKits';
 import { prefetchSubjects } from '../lib/subject';
 import { bandInEventName, findVenue, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo, VENUES } from '../model/eventInfo';
 import { DEFAULT_BATCH, firstBatch } from '../model/generator';
+import { TEMPLATES } from '../model/templates';
 import { resolveFontPairs } from '../model/fontPairs';
 import { emptyShow } from '../model/doc';
 import { formatShowDate, localeFor } from '../model/showLayout';
@@ -885,6 +886,26 @@ export function ShowDialog() {
                   <input type="checkbox" checked={form.batch.noBand} onChange={(e) => set({ batch: { ...form.batch, noBand: e.target.checked } })} data-version="noBand" /> Also without the band name
                 </label>
               )}
+            </div>
+            <span className="field-label">Layouts in batches:</span>
+            <div className="version-row" data-testid="layouts">
+              {TEMPLATES.map((t) => {
+                const skipped = (form.batch.skipLayouts ?? []).includes(t.id);
+                return (
+                  <label key={t.id} title={t.description}>
+                    <input
+                      type="checkbox"
+                      checked={!skipped}
+                      onChange={(e) => {
+                        const rest = (form.batch.skipLayouts ?? []).filter((id) => id !== t.id);
+                        set({ batch: { ...form.batch, skipLayouts: e.target.checked ? rest : [...rest, t.id] } });
+                      }}
+                      data-layout={t.id}
+                    />{' '}
+                    {t.name}
+                  </label>
+                );
+              })}
             </div>
             <label className="find-subject" title="Uses a small AI model on this PC (offline). Poster text then avoids the band's bodies and instruments, not only faces.">
               <input

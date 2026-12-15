@@ -5,6 +5,7 @@ import { Gallery } from './components/Gallery';
 import { Inspector } from './components/Inspector';
 import { LayerPanel } from './components/LayerPanel';
 import { ShowDialog } from './components/ShowDialog';
+import { FacesDialog } from './components/FacesDialog';
 import { Toolbar } from './components/Toolbar';
 import { actions, ask, setNotifier } from './lib/actions';
 import { useFonts } from './lib/fonts';
@@ -160,6 +161,7 @@ export default function App() {
         <Gallery />
       )}
       <ShowDialog />
+      <FacesDialog />
       {toast && <div className={`toast ${toast.kind}`}>{toast.msg}</div>}
     </div>
   );
