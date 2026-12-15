@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const crate = path.join(root, 'crates/flyer-imaging');
 const outDir = path.join(root, 'public/wasm');
 execSync('cargo build --release --target wasm32-unknown-unknown', { cwd: crate, stdio: 'inherit' });

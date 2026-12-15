@@ -4,13 +4,13 @@
  *
  * Usage:
  *   npx tauri build --no-bundle
- *   node scripts/bench-rust-ab.mjs
+ *   node scripts/bench/bench-rust-ab.mjs
  */
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { attachDesktop, ROOT } from '../tests/e2e/lib.mjs';
+import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 
 const EXE = process.env.DESKTOP_EXE || path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe');
 const BRAILLE_SRC = path.join(ROOT, 'reference/test-shows/braille/source');
@@ -287,7 +287,7 @@ try {
     // B: Native Rust `ort` (faces + u2netp)
     ab.clearAssets();
     ab.clearSubjectCache();
-    ab.setFlags({ nativeAi: true });
+    ab.setFlags({ nativeAi: true, nativeFaces: true, nativeMasks: true, nativeText: true, nativeInpaint: true });
     const tFaceB0 = performance.now();
     const assetsB = await ab.importFolderImages(subset);
     const faceRustMs = performance.now() - tFaceB0;
@@ -331,7 +331,7 @@ try {
     await ai.inpaint(imgData, new Uint8Array(mask));
     const inpWebMs = performance.now() - tInpA0;
 
-    ab.setFlags({ nativeAi: true });
+    ab.setFlags({ nativeAi: true, nativeFaces: true, nativeMasks: true, nativeText: true, nativeInpaint: true });
     const tOcrB0 = performance.now();
     const ocrB = await ai.findText(blob);
     const ocrRustMs = performance.now() - tOcrB0;

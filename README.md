@@ -10,6 +10,6 @@ npm run tauri dev     # desktop app
 npm test              # unit tests
 ```
 
-Shortcut: after `npx tauri build --no-bundle`, run `scripts\make-shortcut.ps1` to get `Flyer Engine.lnk` here.
+Shortcut: after `npx tauri build --no-bundle`, run `scripts\setup\make-shortcut.ps1` to get `Flyer Engine.lnk` here.
 
 Docs are in [`docs/`](docs/): [architecture](docs/architecture.md) · [generator](docs/generator.md) · [templates](docs/templates.md) · [file format](docs/file-format.md) · [dev guide](docs/dev-guide.md) · [plan](docs/plan.md) · [todo](docs/todo.md) · [done](docs/done.md) · [spec review](docs/spec-review.md) · [flyer research](docs/flyer-research.md) · [original spec](docs/architecture-spec.md) · [plans](docs/plans/) · [docs index](docs/README.md)

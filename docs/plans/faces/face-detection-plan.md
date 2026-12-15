@@ -1,6 +1,18 @@
 # Plan: find every band member, so flyers aren't dropped so easily
 
-Status: **planned (2026-12-14), no code.**
+Status: **§2.5 built; on by default since 2026-12-15 (the user OK'd the preview). §2.1 in progress. The rest planned.**
+
+§2.1 progress: the user checked 18 of 36 BRAILLE photos in the Faces dialog (2026-12-15). Those picks are the answer key in `member-counts.json`. Of their 53 member/other faces, 19 were drawn by hand, i.e. missed by the detector. The saved project is backed up in `reference/test-shows/braille/user-faces-2026-12-15/`.
+
+§2.5 as built:
+- `softFaces` / `posterSoftFaces` / `setSoftFaces` in `mirror.ts`;
+- `coveredBoxArea` in `faceLayout.ts`;
+- the poster layout search (`poster.ts`) and `posterHidesUnseenMembers` (`generator.ts`);
+- `SOFT=1` in the BRAILLE e2e.
+
+Soft faces apply only to photos whose posters would otherwise be dropped: a first try on every photo moved text on 9 one-person posters (a guitar or drums in the outline) for nothing.
+
+Preview: `output/soft-faces-before-after-1.png`. 6 posters that were held back are now kept (IMPERIO 191/192, punkis 3 233–236), with held-back flyers going from 48 to 42. Nothing else changed. Member-count sheets: `output/member-count-sheet-1/2.png`, with Claude's guesses in `reference/test-shows/braille/member-counts.json` (not yet confirmed).
 
 The user said: "don't drop those that easily, plan a better way to detect faces". This was about BRAILLE 233–236 (punkis 3 posters), dropped because only 2 of 5 faces were found (`posterHidesUnseenMembers`).
 
@@ -71,7 +83,8 @@ Related:
 Every step: preview sheets first, then wiring after the user's OK (the project's working rule).
 
 ## 4. Questions for the user
-1. Start with **§2.5** (stop dropping; keep text off the faceless parts of the band) right away? Recommended: **yes**.
-2. Can you **confirm the member count per BRAILLE photo** from a contact sheet I make? That's the yardstick for every step.
-3. Is the **pose model (heads)** OK to add? About 9 MB in the installer and ~100–200 ms per photo at import. It's the only way to "see" members looking down.
-4. Should the IMPERIO-style crowd case (many small faces behind the band) also be handled by the pose step, i.e. members = the big people in front? Or leave that to the Faces dialog?
+Answered 2026-12-14 ("recommended" for 1–3):
+1. Start with **§2.5** (stop dropping; keep text off the faceless parts of the band) right away? **User: yes.**
+2. Can you **confirm the member count per BRAILLE photo** from a contact sheet I make? **User: yes.**
+3. Is the **pose model (heads)** OK to add? About 9 MB in the installer and ~100–200 ms per photo at import. It's the only way to "see" members looking down. **User: yes.**
+4. Still open: should the IMPERIO-style crowd case (many small faces behind the band) also be handled by the pose step, i.e. members = the big people in front? Or leave that to the Faces dialog?

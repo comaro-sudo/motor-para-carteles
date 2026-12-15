@@ -9,7 +9,7 @@ Findings and design rules from reviewing `411`, `412`, `493`, `637`, and `661` i
 - **Can both faces fit in `lineup`?**
   - `dependientes.jpg` is square (`716×716`). The guitarist's face sits at `y ≈ 0.24..0.38` (top of hair `0.19`) and the drummer's face sits at `y ≈ 0.47..0.60`.
   - The vertical span covering both faces (eyes/nose/mouth) is `~0.36` (`y = 0.22..0.58`), which is right at the limit of `lineup`'s wide photo strip (`aspect ≈ 0.36`).
-  - **Solved automatically (2026-12-13, see `docs/plans/horizontal-mirror-plan.md`):**
+  - **Solved automatically (2026-12-13, see `docs/plans/mirror/horizontal-mirror-plan.md`):**
     1. `wideCropCutsBand()` detects when a wide strip would chop off either detected faces OR the top of the `u2netp` subject mask (`subjectTop`), so even when UltraFace misses the guitarist's hair-covered head, the engine knows he is there.
     2. `lineup.ts` grows the photo strip up to `0.36` of safe height when 2+ faces OR `subjectTop` + a face span vertically (`> 0.30`).
     3. `mirrorCropH()` uses the 3×-wide `_mirrors_h` companion **zoomed in vertically** to just the band's vertical span and shifted horizontally away from edge faces (matching `I-liked-these-the-best/old but gold/02-poster-color-full-logo(1).png`), so **both** faces show big and clear with **zero** duplicated faces at the edges — no manual face marking required.

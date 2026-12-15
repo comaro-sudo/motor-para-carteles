@@ -1,10 +1,10 @@
-"""Style samples for the face copies in a mirrored floor reflection (docs/plans/mirror-guards-plan.md).
+"""Style samples for the face copies in a mirrored floor reflection (docs/plans/mirror/mirror-guards-plan.md).
 
 The user asked (2026-12-13) whether the blurred faces could look more "artsy", like a glitch. This draws
 every frame that has floor faces to hide (cases.json `blur` boxes) once per style, as it would print,
 plus a close-up of the floor, so the user can pick one. Samples only: nothing in the engine changes.
 
-    python scripts/mirror-face-styles.py reference/test-shows/braille/output/braille.flyer
+    python scripts/preview/mirror-face-styles.py reference/test-shows/braille/output/braille.flyer
 
 Writes mirror-guards-preview/styles-NN-<photo>.png. Deterministic (seeded per box).
 """

@@ -36,7 +36,7 @@ Every track is scored on 5 criteria:
 ---
 
 ## 3. Execution Stages
-1. **Stage A (~½ day, done 2026-12-12):** Runtime A/B toggles (`src/lib/rustAb.ts`) + benchmark runner (`scripts/bench-rust-ab.mjs`) for **Tracks 1, 2, and 3** (already built). Results recorded in §4 below.
+1. **Stage A (~½ day, done 2026-12-12):** Runtime A/B toggles (`src/lib/rustAb.ts`) + benchmark runner (`scripts/bench/bench-rust-ab.mjs`) for **Tracks 1, 2, and 3** (already built). Results recorded in §4 below.
 2. **Stage B (~1–2 days, optional):** Prototype **1 ONNX model (`u2netp`)** in `src-tauri` with `ort` (Track 4) → detailed plan in [rust-ab-stage-b-onnx.md](rust-ab-stage-b-onnx.md).
 3. **Stage C (~1–2 days, optional):** Prototype **1 template (`poster`)** in Rust `tiny-skia` + `cosmic-text` (Track 6) → detailed plan in [rust-ab-stage-c-renderer.md](rust-ab-stage-c-renderer.md).
 
@@ -45,7 +45,7 @@ Every track is scored on 5 criteria:
 ## 4. Measured A/B Results
 
 ### Stage A — Measured 2026-12-12 inside release `flyer-engine.exe` (WebView2 + Rust, Windows ARM64, 38 BRAILLE photos)
-Command: `node scripts/bench-rust-ab.mjs`
+Command: `node scripts/bench/bench-rust-ab.mjs`
 
 #### Track 1 — Phase 1: Pixel Effects & Patch Fill (WebView2 TS vs WASM)
 | Operation | A: TS (WebView2) | B: Rust WASM | Speedup | Parity | Verdict |
@@ -86,7 +86,7 @@ Standalone prototype (`ort v2.0.0-rc.15`, compiled cleanly on `aarch64-pc-window
 
 **Stage B Verdict: CLEAR WIN (Built & Verified 2026-12-12).** Wired all 4 ONNX models into `src-tauri/src/ai.rs` (`u2netp` on DirectML with CPU fallback; `ultraface`, `ppocr-det`, `migan-pipeline-v2` on multi-threaded CPU) behind `rustAb.nativeAi` (default `true`).
 
-#### Track 4 — In-App A/B (`flyer-engine.exe`, `node scripts/bench-rust-ab.mjs`, 2026-12-12)
+#### Track 4 — In-App A/B (`flyer-engine.exe`, `node scripts/bench/bench-rust-ab.mjs`, 2026-12-12)
 | Workload | A: WebView2 (`onnxruntime-web`) | B: Rust (`ort`) | Speedup | Parity |
 |---|---:|---:|---:|---|
 | 12-photo import + `ultraface` faces | 1,180 ms (12 faces) | **1,076 ms** (12 faces) | **1.10×** | 12/12 faces |

@@ -1,11 +1,11 @@
-"""Before/after sheets for docs/plans/mirror-guards-plan.md.
+"""Before/after sheets for docs/plans/mirror/mirror-guards-plan.md.
 
 Reads <project>.flyer and mirror-guards-preview/cases.json (written by
 src/model/__tests__/mirrorGuards.preview.test.ts) and draws, for every frame whose crop would change,
 today's crop next to the guarded one. Green boxes: the band's faces. Red boxes: their mirrored copies
 (with the hair/edge margins the guard uses). Magenta: outside the 3x3 grid (smeared pixels today).
 
-    python scripts/mirror-preview.py reference/test-shows/braille/output/braille.flyer
+    python scripts/preview/mirror-preview.py reference/test-shows/braille/output/braille.flyer
 """
 import base64, io, json, os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageOps

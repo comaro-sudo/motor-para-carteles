@@ -1,0 +1,627 @@
+{
+  "summary": {
+    "project": "reference\\test-shows\\braille\\output\\soft-on\\braille.flyer",
+    "compared": 60,
+    "fallbacks": 0,
+    "identical": 0,
+    "sizeMismatch": 0,
+    "medianDiffShare": 0.38839,
+    "worstMaxDiff": 255,
+    "byLayout": {
+      "poster": {
+        "n": 22,
+        "identical": 0
+      },
+      "night": {
+        "n": 9,
+        "identical": 0
+      },
+      "house": {
+        "n": 22,
+        "identical": 0
+      },
+      "lineup": {
+        "n": 7,
+        "identical": 0
+      }
+    },
+    "worst": [
+      {
+        "i": 47,
+        "layout": "poster",
+        "identical": false,
+        "diffShare": 0.88045,
+        "maxDiff": 255,
+        "meanDiff": 10.321,
+        "over8": 0
+      },
+      {
+        "i": 36,
+        "layout": "poster",
+        "identical": false,
+        "diffShare": 0.87233,
+        "maxDiff": 255,
+        "meanDiff": 10.958,
+        "over8": 0
+      },
+      {
+        "i": 55,
+        "layout": "poster",
+        "identical": false,
+        "diffShare": 0.86273,
+        "maxDiff": 255,
+        "meanDiff": 7.619,
+        "over8": 0
+      },
+      {
+        "i": 52,
+        "layout": "poster",
+        "identical": false,
+        "diffShare": 0.85583,
+        "maxDiff": 255,
+        "meanDiff": 14.616,
+        "over8": 0
+      },
+      {
+        "i": 45,
+        "layout": "poster",
+        "identical": false,
+        "diffShare": 0.84534,
+        "maxDiff": 255,
+        "meanDiff": 7.567,
+        "over8": 0
+      },
+      {
+        "i": 42,
+        "layout": "poster",
+        "identical": false,
+        "diffShare": 0.79101,
+        "maxDiff": 255,
+        "meanDiff": 9.08,
+        "over8": 0
+      }
+    ]
+  },
+  "rows": [
+    {
+      "i": 0,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.71283,
+      "maxDiff": 255,
+      "meanDiff": 10.586,
+      "over8": 0
+    },
+    {
+      "i": 1,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.33632,
+      "maxDiff": 255,
+      "meanDiff": 9.192,
+      "over8": 0
+    },
+    {
+      "i": 2,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.35836,
+      "maxDiff": 221,
+      "meanDiff": 5.577,
+      "over8": 0
+    },
+    {
+      "i": 3,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.52394,
+      "maxDiff": 255,
+      "meanDiff": 5.903,
+      "over8": 0
+    },
+    {
+      "i": 4,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.27269,
+      "maxDiff": 253,
+      "meanDiff": 19.478,
+      "over8": 0
+    },
+    {
+      "i": 5,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.3069,
+      "maxDiff": 253,
+      "meanDiff": 10.461,
+      "over8": 0
+    },
+    {
+      "i": 6,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.27421,
+      "maxDiff": 253,
+      "meanDiff": 20.876,
+      "over8": 0
+    },
+    {
+      "i": 7,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.38774,
+      "maxDiff": 255,
+      "meanDiff": 13.897,
+      "over8": 0
+    },
+    {
+      "i": 8,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.28386,
+      "maxDiff": 255,
+      "meanDiff": 10.345,
+      "over8": 0
+    },
+    {
+      "i": 9,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.27092,
+      "maxDiff": 253,
+      "meanDiff": 10.432,
+      "over8": 0
+    },
+    {
+      "i": 10,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.19878,
+      "maxDiff": 255,
+      "meanDiff": 7.069,
+      "over8": 0
+    },
+    {
+      "i": 11,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.38839,
+      "maxDiff": 255,
+      "meanDiff": 13.608,
+      "over8": 0
+    },
+    {
+      "i": 12,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.27417,
+      "maxDiff": 255,
+      "meanDiff": 7.505,
+      "over8": 0
+    },
+    {
+      "i": 13,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.35148,
+      "maxDiff": 255,
+      "meanDiff": 12.241,
+      "over8": 0
+    },
+    {
+      "i": 14,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.75676,
+      "maxDiff": 255,
+      "meanDiff": 10.045,
+      "over8": 0
+    },
+    {
+      "i": 15,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.55918,
+      "maxDiff": 255,
+      "meanDiff": 13.1,
+      "over8": 0
+    },
+    {
+      "i": 16,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.31507,
+      "maxDiff": 255,
+      "meanDiff": 7.758,
+      "over8": 0
+    },
+    {
+      "i": 17,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.33172,
+      "maxDiff": 255,
+      "meanDiff": 19.549,
+      "over8": 0
+    },
+    {
+      "i": 18,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.36536,
+      "maxDiff": 255,
+      "meanDiff": 12.625,
+      "over8": 0
+    },
+    {
+      "i": 19,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.25082,
+      "maxDiff": 255,
+      "meanDiff": 7.883,
+      "over8": 0
+    },
+    {
+      "i": 20,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.35123,
+      "maxDiff": 255,
+      "meanDiff": 13.269,
+      "over8": 0
+    },
+    {
+      "i": 21,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.2967,
+      "maxDiff": 255,
+      "meanDiff": 18.6,
+      "over8": 0
+    },
+    {
+      "i": 22,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.46078,
+      "maxDiff": 255,
+      "meanDiff": 13.817,
+      "over8": 0
+    },
+    {
+      "i": 23,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.36111,
+      "maxDiff": 255,
+      "meanDiff": 13.024,
+      "over8": 0
+    },
+    {
+      "i": 24,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.31178,
+      "maxDiff": 231,
+      "meanDiff": 6.039,
+      "over8": 0
+    },
+    {
+      "i": 25,
+      "layout": "lineup",
+      "identical": false,
+      "diffShare": 0.36978,
+      "maxDiff": 233,
+      "meanDiff": 43.719,
+      "over8": 0
+    },
+    {
+      "i": 26,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.21182,
+      "maxDiff": 228,
+      "meanDiff": 9.742,
+      "over8": 0
+    },
+    {
+      "i": 27,
+      "layout": "lineup",
+      "identical": false,
+      "diffShare": 0.32121,
+      "maxDiff": 233,
+      "meanDiff": 39.895,
+      "over8": 0
+    },
+    {
+      "i": 28,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.38376,
+      "maxDiff": 224,
+      "meanDiff": 14.387,
+      "over8": 0
+    },
+    {
+      "i": 29,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.11893,
+      "maxDiff": 255,
+      "meanDiff": 7.926,
+      "over8": 0
+    },
+    {
+      "i": 30,
+      "layout": "lineup",
+      "identical": false,
+      "diffShare": 0.20335,
+      "maxDiff": 255,
+      "meanDiff": 10.89,
+      "over8": 0
+    },
+    {
+      "i": 31,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.60783,
+      "maxDiff": 255,
+      "meanDiff": 11.75,
+      "over8": 0
+    },
+    {
+      "i": 32,
+      "layout": "lineup",
+      "identical": false,
+      "diffShare": 0.32177,
+      "maxDiff": 255,
+      "meanDiff": 27.605,
+      "over8": 0
+    },
+    {
+      "i": 33,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.77648,
+      "maxDiff": 255,
+      "meanDiff": 9.905,
+      "over8": 0
+    },
+    {
+      "i": 34,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.77044,
+      "maxDiff": 255,
+      "meanDiff": 8.456,
+      "over8": 0
+    },
+    {
+      "i": 35,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.42529,
+      "maxDiff": 255,
+      "meanDiff": 8.344,
+      "over8": 0
+    },
+    {
+      "i": 36,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.87233,
+      "maxDiff": 255,
+      "meanDiff": 10.958,
+      "over8": 0
+    },
+    {
+      "i": 37,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.59986,
+      "maxDiff": 255,
+      "meanDiff": 14.415,
+      "over8": 0
+    },
+    {
+      "i": 38,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.61348,
+      "maxDiff": 255,
+      "meanDiff": 13.601,
+      "over8": 0
+    },
+    {
+      "i": 39,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.43584,
+      "maxDiff": 255,
+      "meanDiff": 8.45,
+      "over8": 0
+    },
+    {
+      "i": 40,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.56389,
+      "maxDiff": 255,
+      "meanDiff": 7.915,
+      "over8": 0
+    },
+    {
+      "i": 41,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.48436,
+      "maxDiff": 255,
+      "meanDiff": 28.877,
+      "over8": 0
+    },
+    {
+      "i": 42,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.79101,
+      "maxDiff": 255,
+      "meanDiff": 9.08,
+      "over8": 0
+    },
+    {
+      "i": 43,
+      "layout": "lineup",
+      "identical": false,
+      "diffShare": 0.44307,
+      "maxDiff": 255,
+      "meanDiff": 39.101,
+      "over8": 0
+    },
+    {
+      "i": 44,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.49836,
+      "maxDiff": 255,
+      "meanDiff": 8.676,
+      "over8": 0
+    },
+    {
+      "i": 45,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.84534,
+      "maxDiff": 255,
+      "meanDiff": 7.567,
+      "over8": 0
+    },
+    {
+      "i": 46,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.26079,
+      "maxDiff": 255,
+      "meanDiff": 7.171,
+      "over8": 0
+    },
+    {
+      "i": 47,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.88045,
+      "maxDiff": 255,
+      "meanDiff": 10.321,
+      "over8": 0
+    },
+    {
+      "i": 48,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.71349,
+      "maxDiff": 255,
+      "meanDiff": 14.192,
+      "over8": 0
+    },
+    {
+      "i": 49,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.37164,
+      "maxDiff": 255,
+      "meanDiff": 7.374,
+      "over8": 0
+    },
+    {
+      "i": 50,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.47111,
+      "maxDiff": 233,
+      "meanDiff": 7.602,
+      "over8": 0
+    },
+    {
+      "i": 51,
+      "layout": "lineup",
+      "identical": false,
+      "diffShare": 0.30371,
+      "maxDiff": 255,
+      "meanDiff": 8.698,
+      "over8": 0
+    },
+    {
+      "i": 52,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.85583,
+      "maxDiff": 255,
+      "meanDiff": 14.616,
+      "over8": 0
+    },
+    {
+      "i": 53,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.56529,
+      "maxDiff": 255,
+      "meanDiff": 14.724,
+      "over8": 0
+    },
+    {
+      "i": 54,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.69856,
+      "maxDiff": 255,
+      "meanDiff": 10.455,
+      "over8": 0
+    },
+    {
+      "i": 55,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.86273,
+      "maxDiff": 255,
+      "meanDiff": 7.619,
+      "over8": 0
+    },
+    {
+      "i": 56,
+      "layout": "lineup",
+      "identical": false,
+      "diffShare": 0.43795,
+      "maxDiff": 255,
+      "meanDiff": 30.201,
+      "over8": 0
+    },
+    {
+      "i": 57,
+      "layout": "poster",
+      "identical": false,
+      "diffShare": 0.56842,
+      "maxDiff": 255,
+      "meanDiff": 8.063,
+      "over8": 0
+    },
+    {
+      "i": 58,
+      "layout": "house",
+      "identical": false,
+      "diffShare": 0.41421,
+      "maxDiff": 232,
+      "meanDiff": 16.931,
+      "over8": 0
+    },
+    {
+      "i": 59,
+      "layout": "night",
+      "identical": false,
+      "diffShare": 0.32125,
+      "maxDiff": 254,
+      "meanDiff": 23.228,
+      "over8": 0
+    }
+  ]
+}

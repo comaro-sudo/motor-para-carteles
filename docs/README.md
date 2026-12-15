@@ -11,8 +11,21 @@
 | `make-new-flyers.md` | PowerShell commands to make a new batch of test flyers |
 | `flyer-research.md` | What real flyers look like (140 studied) |
 | `design-rules.md` | Learned visual & layout rules from real show reviews (event-name placement, text sizes, finishes) |
-| `plans/` | One file per feature or port plan (`*-plan.md`): planned, built, on hold or rejected, with the user's answers |
+| `plans/` | One file per feature or port plan (`*-plan.md`): planned, built, on hold or rejected, with the user's answers. By topic: |
+| `plans/faces/` | Finding band members' faces: detection, the Faces dialog, learning from picks, edge faces, subject masks |
+| `plans/mirror/` | The 3×3 mirror, its guards, hiding mirrored faces, horizontal mirrors |
+| `plans/flyers/` | What gets generated: batches, photo pool, lineups, logos, set times, running order, 9:16, grit, clean-up, fonts |
+| `plans/performance/` | Rust ports and A/B tests (identical outputs, keep the fastest), photo-analysis parity, memory |
+| `plans/platform/` | Android, macOS/Linux, installer, CI/release, CMYK print profile |
+| `plans/on-hold-plan.md` | Ideas parked with their triggers |
+| `reviews/` | Dated reviews of real show batches (e.g. BRAILLE 2026-12-13) |
 | `handoffs/` | Finished handoffs between agents/sessions (history) |
-| `handoff-*.md` (here) | The current handoff (today `handoff-2026-12-13-rust-ab-and-ai.md`); move it to `handoffs/` once its work is done |
+| `handoff-*.md` (here) | The current handoff, if any; move it to `handoffs/` once its work is done |
+
+Outside `docs/`:
+- `scripts/bench/`: speed + identical-output A/B benchmarks; results in `bench/results/`.
+- `scripts/build/`: wasm, ONNX Runtime copy, release.
+- `scripts/setup/`: reference repos, desktop shortcut.
+- `scripts/preview/`: Python contact and preview sheets.
 
 The root `CLAUDE.md` lists which doc to read for what.

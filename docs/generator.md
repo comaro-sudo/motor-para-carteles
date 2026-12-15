@@ -106,7 +106,7 @@ BuildCtx { artboard, show, assets, photo, style, fonts, measure, locale, rng }
 
 ## Mirrored edges: virtual 3×3 mirror (2026-12-13, current)
 Replaced the pre-made `_mirrors` / `_mirrors_h` companions for new batches (`mirror-3x3-plan.md`). No extra image is made. The crop may reach outside the photo (`crop` beyond `[0, 1]`, flag `mirrorPad` on the image element), and the renderers (Konva/Canvas2D and Rust `thumbs.rs`) draw that part from flipped copies of the original, fading darker away from the joins.
-- `photoBox` (`templates/common.ts`) first makes the normal `coverCrop`. When that crop would cut a member off (`cropCutsBand`), it applies the **mirror guards** (2026-12-13; the rules are in `design-rules.md` §4, details in `plans/mirror-guards-plan.md`):
+- `photoBox` (`templates/common.ts`) first makes the normal `coverCrop`. When that crop would cut a member off (`cropCutsBand`), it applies the **mirror guards** (2026-12-13; the rules are in `design-rules.md` §4, details in `plans/mirror/mirror-guards-plan.md`):
   1. **Guarded mirror (`safeMirrorCrop3x3`).**
      - **Tall frame:** full width; above the photo only into the space over the heads, the rest below as a floor reflection.
      - **Wide frame:** zoomed vertically to the band, widened only into face-free sides.
@@ -114,14 +114,14 @@ Replaced the pre-made `_mirrors` / `_mirrors_h` companions for new batches (`mir
      - Upside-down faces in the floor reflection are hidden (`ImageElement.mirrorFaces`): light VHS by default, VHS+ or soft blur via ◐.
   2. **No safe mirror, zoomed poster try:** zoom in only as far as every member fits (`fittingZoom`).
   3. **Otherwise:** the cut crop stays and the batch skips it (`cutsFaces`).
-- Preview the guards on an older project: `scripts/mirror-preview.py`, see the plan §7.
+- Preview the guards on an older project: `scripts/preview/mirror-preview.py`, see the plan §7.
 - **Zoomed-in posters** (2026-12-13): posters of a photo flatter than the frame with 2+ members get an extra version, `style.zoomIn` (`zoomedInCrop` in `mirror.ts`; planned in `planRecipes`, "every" mode, with its colour/B&W twin). The crop is tight around the members, with a mirror only above the heads' empty space and below. The gallery labels it "· zoomed in".
 - **Which faces are members, and when strips are skipped:** see `design-rules.md` §4.6–14:
   - faces down to 15% count;
   - a mask that missed the band doesn't overrule the faces;
   - no narrow strip for no-face photos with a wide outline, or when most of the band has no face;
   - close-ups need room for the mouth.
-- Which faces count as band members: `memberFaces` today guesses from the subject mask. The planned Faces dialog lets the user choose (`plans/band-faces-plan.md`).
+- Which faces count as band members: `memberFaces` today guesses from the subject mask. The planned Faces dialog lets the user choose (`plans/faces/band-faces-plan.md`).
 - Old `.flyer` files that hold `_mirrors` / `_mirrors_h` assets still open and render as before (next section).
 
 ## `_mirrors` photos (user, 2026-11-19; older projects only)
@@ -150,7 +150,7 @@ A photo flatter than the 3:4 poster frame (height/width < 1.3: square or landsca
   - it only sees the part of the photo inside the open flyer's crop, so a member who is already cut off can't be marked;
   - a face is either kept or deleted, with no "crowd / poster" option;
   - `memberFaces` still filters hand-marked faces with the subject mask.
-- **Planned fix:** a Faces dialog on the whole photo (Photos panel and editor) with members vs other faces, plus a "check faces" tag on photos where the guess is unsure (`plans/band-faces-plan.md`, all questions answered 2026-12-13).
+- **Planned fix:** a Faces dialog on the whole photo (Photos panel and editor) with members vs other faces, plus a "check faces" tag on photos where the guess is unsure (`plans/faces/band-faces-plan.md`, all questions answered 2026-12-13).
 
 ## Treatments and text colour
 - **Subject mask** (on by default since 2026-11-22; `show.findSubject: false` turns it off; subject-detection-plan.md): with a mask, the poster compares its first 6 face-safe layouts and takes the one whose text and logo cover clearly less of the band (bodies, instruments). Masks run in Web Workers (WebGPU, else CPU), starting as photos are added; Generate waits for the last ones.

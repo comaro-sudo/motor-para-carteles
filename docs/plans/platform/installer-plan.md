@@ -18,7 +18,7 @@ Still to do: clean-VM checks (§9 step 6), code signing, ARM64 (§10).
 | UI code, Konva, React | Bundled by Vite into the exe | ✓ | Nothing |
 | Face detection (ONNX model + ORT WASM) | `public/models/`, `public/ort/`, bundled | ✓ | Check that ORT never tries a CDN (§5) |
 | Face recognition models (2026-12-14) | `public/models/face_recognition_sface_2021dec_int8.onnx` (9.9 MB, Apache-2.0) + `face_detection_yunet_2023mar.onnx` (0.23 MB, MIT) | ✓ (in `dist/`) | **About +10 MB per installer.** Licences in `public/models/` and About |
-| Native AI on desktop (2026-12-13: `ai.rs`, `ort`) | ONNX Runtime linked into the exe; **`DirectML.dll`** (~17.6 MB) beside the exe for the GPU | ✓ once packaged | `scripts/release.mjs` adds `DirectML.dll` to each installer (bundle resource → `$INSTDIR\DirectML.dll`). Without it: CPU fallback. **To check:** DirectML's redistribution licence text, to add to `public/licenses/` and About |
+| Native AI on desktop (2026-12-13: `ai.rs`, `ort`) | ONNX Runtime linked into the exe; **`DirectML.dll`** (~17.6 MB) beside the exe for the GPU | ✓ once packaged | `scripts/build/release.mjs` adds `DirectML.dll` to each installer (bundle resource → `$INSTDIR\DirectML.dll`). Without it: CPU fallback. **To check:** DirectML's redistribution licence text, to add to `public/licenses/` and About |
 | Fonts for the templates | **System fonts**, scanned by Rust | **No:** Bebas Neue, Anton, League Gothic, Oswald (installed by the user), Rockwell, Haettenschweiler, Franklin Gothic (come with **Office**, not Windows) | Bundle free fonts (§6) |
 | File dialogs, save/open | Tauri dialog plugin (Windows' own) | ✓ | Nothing |
 | Internet | Nothing at run time (no updater, no telemetry, no CDN). The e2e tests use unpkg, but only the tests | ✓ | Keep it that way; add a test (§8) |
@@ -141,7 +141,7 @@ User decision 2026-11-17: **x86 = 64-bit only.** No 32-bit build. ARM64 is miles
 Most of the work is done already: the native ARM64 exe builds on this PC and passes the desktop e2e (fonts, faces, offline guard, file association). What's missing is the installer and its checks.
 
 **Steps:**
-1. **Release script:** `scripts/release.mjs` builds a list of targets, `x64` (`x86_64-pc-windows-msvc`) and `arm64` (`aarch64-pc-windows-msvc`), each with `--target … --bundles nsis`. Output: `release/Flyer-Engine_<version>_x64-setup.exe` and `…_arm64-setup.exe`, each with its SHA-256. `npm run release` builds both; `npm run release -- x64` builds one.
+1. **Release script:** `scripts/build/release.mjs` builds a list of targets, `x64` (`x86_64-pc-windows-msvc`) and `arm64` (`aarch64-pc-windows-msvc`), each with `--target … --bundles nsis`. Output: `release/Flyer-Engine_<version>_x64-setup.exe` and `…_arm64-setup.exe`, each with its SHA-256. `npm run release` builds both; `npm run release -- x64` builds one.
 2. **Static C runtime:** `.cargo/config.toml` already applies `+crt-static` to every MSVC target. Check with `dumpbin /dependents` on the ARM64 exe: no `VCRUNTIME140.dll`.
 3. **WebView2:** the embedded Evergreen bootstrapper is the same small file for all CPU types and installs the matching runtime. Check on an ARM machine without WebView2 if one is available (W11 ARM always ships it, so the realistic case is "already there").
 4. **NSIS on ARM64:** Tauri's NSIS bundler supports ARM64. Check: the installer runs natively (Task Manager shows the app as ARM64, not "x64 (emulated)"), installs per-user, Start-menu shortcut, `.flyer` association.

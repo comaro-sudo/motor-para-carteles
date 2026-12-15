@@ -20,12 +20,12 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Rust tests | `cd src-tauri; cargo test --lib` (app: fonts, files, print, imaging, native AI) and `cd crates/flyer-imaging; cargo test --release` (shared pixel code, its pixels checked against TS and Edge) |
 | Rebuild the WASM pixel module | `npm run build:wasm` → `public/wasm/flyer_imaging.wasm` (needs the `wasm32-unknown-unknown` Rust target; only after changing `crates/flyer-imaging` exports) |
 | Pixel-code timings | `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts` (PowerShell: `$env:BENCH=1; …`); skipped in `npm test` |
-| Mirror-guard preview (before/after sheets for a saved project) | `$env:MIRROR_PREVIEW='reference/test-shows/braille/output/braille.flyer'; npx vitest run mirrorGuards.preview; Remove-Item Env:MIRROR_PREVIEW`, then `python scripts/mirror-preview.py <same .flyer>`. Writes `mirror-guards-preview/` next to the project. Then `python scripts/mirror-face-styles.py <same .flyer>` adds the style × strength samples for the hidden floor faces. Skipped in `npm test`; see `docs/plans/mirror-guards-plan.md` §7 and user answer 5 |
-| Rust vs TS A/B in the real app | `node scripts/bench-rust-ab.mjs` (needs the release exe; switches in `src/lib/rustAb.ts`, `window.__flyer.ab`) |
+| Mirror-guard preview (before/after sheets for a saved project) | `$env:MIRROR_PREVIEW='reference/test-shows/braille/output/braille.flyer'; npx vitest run mirrorGuards.preview; Remove-Item Env:MIRROR_PREVIEW`, then `python scripts/preview/mirror-preview.py <same .flyer>`. Writes `mirror-guards-preview/` next to the project. Then `python scripts/preview/mirror-face-styles.py <same .flyer>` adds the style × strength samples for the hidden floor faces. Skipped in `npm test`; see `docs/plans/mirror/mirror-guards-plan.md` §7 and user answer 5 |
+| Rust vs TS A/B in the real app | `node scripts/bench/bench-rust-ab.mjs` (needs the release exe; switches in `src/lib/rustAb.ts`, `window.__flyer.ab`) |
 | Set-times e2e | `npm run test:e2e:settimes` (BRAILLE, writes `output/set-times-*`) |
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
 | **Windows installers** | `npm run release` → `release\Flyer-Engine_<version>_x64-setup.exe` and `…_arm64-setup.exe` + `release\README.txt` (which one to download, SHA-256). `npm run release -- x64` (or `arm64`) builds one. Keep `version` in `package.json` and `tauri.conf.json` the same. Silent install for tests: `<setup>.exe /S`. Test the installed copy: `DESKTOP_EXE="%LOCALAPPDATA%\Flyer Enginelyer-engine.exe" npm run test:e2e:desktop`. The bundle identifier `com.flyerengine.desktop` is frozen from the first public release: never change it again. See `installer-plan.md` |
-| Restore reference repos | `.\scripts\clone-reference-repos.ps1` |
+| Restore reference repos | `.\scripts\setup\clone-reference-repos.ps1` |
 
 **Installer notes** (`installer-plan.md`):
 - NSIS, per-user (no admin), Start-menu shortcut, `.flyer` file association: double-clicking a project opens it (`startup_project` in `files.rs`).
@@ -36,7 +36,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 - Offline check: `npm run test:e2e:desktop` fails on any request that leaves the app. `DESKTOP_EXE=<path>` runs it against an installed copy.
 - Native AI (`src-tauri/src/ai.rs`, `ort` crate): the first `cargo build` downloads ONNX Runtime and `DirectML.dll` into `%LOCALAPPDATA%\ort.pyke.io` (internet needed once, at build time only) and copies `DirectML.dll` next to the exe. `npm run release` ships it in the installer (beside `flyer-engine.exe`); without it the app falls back to the CPU.
 
-**Shortcut:** `Flyer Engine.lnk` in the project root points to the release exe. It's created by `scripts\make-shortcut.ps1` and git-ignored. Re-run the script if the exe moves. Rebuild the release exe (`npx tauri build --no-bundle`) after code changes, or the shortcut keeps launching the old build.
+**Shortcut:** `Flyer Engine.lnk` in the project root points to the release exe. It's created by `scripts\setup\make-shortcut.ps1` and git-ignored. Re-run the script if the exe moves. Rebuild the release exe (`npx tauri build --no-bundle`) after code changes, or the shortcut keeps launching the old build.
 
 ## Testing
 

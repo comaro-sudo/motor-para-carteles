@@ -16,7 +16,7 @@ Of the 4 models in the app, `u2netp.onnx` is the heaviest user-facing wait:
 - **B (Rust prototype):** `src-tauri/src/ai.rs` using `ort` (`2.0`) with lazy `OnceLock<Session>` loading `public/models/u2netp.onnx`:
   - **B1:** DirectML execution provider (Windows GPU)
   - **B2:** Native multi-threaded CPU execution provider (baseline for Linux/macOS/no-GPU)
-- **Runtime switch:** `rustAb.nativeAi = false | true` in `src/lib/rustAb.ts` so `scripts/bench-rust-ab.mjs` runs A, B1, and B2 back-to-back inside `flyer-engine.exe`.
+- **Runtime switch:** `rustAb.nativeAi = false | true` in `src/lib/rustAb.ts` so `scripts/bench/bench-rust-ab.mjs` runs A, B1, and B2 back-to-back inside `flyer-engine.exe`.
 
 ## What to Measure (35 BRAILLE Photos)
 1. **Cold load time (ms):** first session init + first inference.
@@ -35,7 +35,7 @@ Of the 4 models in the app, `u2netp.onnx` is the heaviest user-facing wait:
 - **A (WebView2 `onnxruntime-web` WebGPU):** ~322 ms/photo (~11.6 s total)
 - **B2 (Rust `ort 2.0.0-rc.15` multi-threaded CPU):** init 65 ms, **157.9 ms/photo** inference (227.7 ms/photo incl. JPEG decode, 8.20 s total) — **2.0× faster than WebGPU**; binary ~22.5 MB.
 - **B1 (Rust `ort 2.0.0-rc.15` DirectML GPU):** init 776 ms, **79.8 ms/photo** inference (148.0 ms/photo incl. JPEG decode, **5.33 s total**) — **4.0× faster than WebGPU**; binary ~22.5 MB + 17.6 MB `DirectML.dll` (total ~40 MB vs ~43.6 MB `onnxruntime-web` WASM).
-- **Verdict:** **BUILT & VERIFIED (2026-12-12)** — all 4 models wired into `src-tauri/src/ai.rs` (`rustAb.nativeAi = true`). In-app A/B (`node scripts/bench-rust-ab.mjs`):
+- **Verdict:** **BUILT & VERIFIED (2026-12-12)** — all 4 models wired into `src-tauri/src/ai.rs` (`rustAb.nativeAi = true`). In-app A/B (`node scripts/bench/bench-rust-ab.mjs`):
   - 12-photo `u2netp` masks: **4,857 ms (`webgpu`) → 1,846 ms (`ort-directml`)** (**2.63×**, `meanDiff = 0`)
   - 12-photo import + `ultraface`: **1,180 ms → 1,076 ms** (**1.10×**, 12/12 faces)
   - `ppocr-det` findText: **936 ms → 201 ms** (**4.66×**, 1/1 box)

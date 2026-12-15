@@ -2,10 +2,10 @@
 # They are read-only study material: the app never imports from them.
 # Licenses and how each repo is used: docs/spec-review.md, section 4.
 #
-# Usage (from the project root):  .\scripts\clone-reference-repos.ps1
+# Usage (from the project root):  .\scripts\setup\clone-reference-repos.ps1
 
 $ErrorActionPreference = 'Stop'
-$dest = Join-Path $PSScriptRoot '..\reference\repos'
+$dest = Join-Path $PSScriptRoot '..\..\reference\repos'
 New-Item -ItemType Directory -Force $dest | Out-Null
 
 $repos = @(

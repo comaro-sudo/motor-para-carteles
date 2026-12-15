@@ -1,0 +1,33 @@
+{
+  "machine": {
+    "arch": "arm64",
+    "cpus": 12
+  },
+  "photos": 27,
+  "faces": 85,
+  "medianMs": {
+    "web": 29127,
+    "native": 6130
+  },
+  "speedup": 4.75,
+  "times": {
+    "web": [
+      29873,
+      29127,
+      27310
+    ],
+    "native": [
+      6257,
+      6130,
+      6083
+    ]
+  },
+  "output": {
+    "identical": 85,
+    "differing": 0,
+    "missing": 0,
+    "worstInt8Diff": 0,
+    "worstCosine": 1
+  },
+  "differing": []
+}

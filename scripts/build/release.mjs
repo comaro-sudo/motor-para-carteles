@@ -1,4 +1,4 @@
-// Builds the Windows installers into release/ (docs/plans/installer-plan.md §9, §10):
+// Builds the Windows installers into release/ (docs/plans/platform/installer-plan.md §9, §10):
 //   Flyer-Engine_<version>_x64-setup.exe    Intel/AMD 64-bit (also runs on ARM PCs under emulation)
 //   Flyer-Engine_<version>_arm64-setup.exe  Windows on ARM, native
 // Each downloads WebView2 while installing, only if Windows lacks it. After installing, the app works
@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const conf = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const version = conf.version;

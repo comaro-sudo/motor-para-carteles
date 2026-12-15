@@ -18,7 +18,7 @@ Persistent record of visual design decisions and layout preferences from real sh
   - Side columns narrow the *wrap width* (`bf.sw = 0.56 × fullSw`) to stay clear of faces, but target font sizes (`maxPx` / `minPx`) must reference the **full safe width (`fullSw`)**, only shrinking a line if the text literally cannot fit the column width.
 - **Support acts & hierarchy learned from `I-liked-these-the-best/`** (user feedback 2026-12-13, `01`, `16`, `51`, `22`, `24`, `75`):
   - On `poster.ts`: stack up to **5** support acts one per line (`actLines`) big and bold; only switch to flowing lines (`actsFlow`, `maxLines: 2`) for 6+ acts.
-  - **Being revised (user 2026-12-14, `docs/plans/joined-lineup-plan.md`):** "now it's only a big column of bands; I think this worked better for some photos" (`old but gold`: 001, 007, 221, 327, 409, 519–522, 661 use the joined "•" line).
+  - **Being revised (user 2026-12-14, `docs/plans/flyers/joined-lineup-plan.md`):** "now it's only a big column of bands; I think this worked better for some photos" (`old but gold`: 001, 007, 221, 327, 409, 519–522, 661 use the joined "•" line).
     - Prototype (uncommitted): joined lines are a poster layout option, chosen when the column would cover a face or clearly more of the band. In BRAILLE that's 16 of 168 posters, and posters covering a face went from 6 to 2.
     - **Rule (user 2026-12-14, built):** choose the big column or the 2 joined lines, **whichever doesn't hide a member's face**.
       - The column is the default; the joined lines are used only when they help (poster option `flow`, penalty 0.3).
@@ -45,9 +45,9 @@ Persistent record of visual design decisions and layout preferences from real sh
 - **Film grain on posters by default** in both colour and B&W (user 2026-12-03, Option B); other layouts stay clean; no-grain remains an option in Show details, Variations, and Inspector.
 - **Band logos:** bands deliver clean digital files (PNG/JPEG on black or white); flat/gradient keying handles them. White logos over light photos get a subtle black outline (0.5% of logo height, 1–3 px, 40% opacity; user 2026-11-21).
 - **Faces & members:** never cover a face; skip layouts where a photo's crop would cut off a band member (`cutsFaces`); keep wall-poster faces filtered out via `memberFaces`. In `lineup.ts`, when 2+ faces span vertically, grow the photo strip from `0.27` up to `0.36` of safe height so both faces fit cleanly.
-- **Virtual 3×3 seamless mirroring (`mirrorPad`):** unified replacement for baked 1×3 (`_mirrors`) and 3×1 (`_mirrors_h`) companions across both tall (`poster`, `9:16`) and wide (`lineup`, `house`) frames (see `docs/plans/mirror-3x3-plan.md`). Renders mirrored neighbor tiles directly from the original full-resolution photo at render time (Canvas2D + Rust `thumbs.rs`), with **0 s prep time** and **100% native resolution** (matching `I-liked-these-the-best/old but gold/02-poster-color-full-logo(1).png` and BRAILLE `419`–`422` `dependientes.jpg`). In `lineup.ts`, the strip also grows up to `0.36` when `subjectTop` + a face span vertically, shrinking edge overhang to a few percent of plain background (user 2026-12-13).
+- **Virtual 3×3 seamless mirroring (`mirrorPad`):** unified replacement for baked 1×3 (`_mirrors`) and 3×1 (`_mirrors_h`) companions across both tall (`poster`, `9:16`) and wide (`lineup`, `house`) frames (see `docs/plans/mirror/mirror-3x3-plan.md`). Renders mirrored neighbor tiles directly from the original full-resolution photo at render time (Canvas2D + Rust `thumbs.rs`), with **0 s prep time** and **100% native resolution** (matching `I-liked-these-the-best/old but gold/02-poster-color-full-logo(1).png` and BRAILLE `419`–`422` `dependientes.jpg`). In `lineup.ts`, the strip also grows up to `0.36` when `subjectTop` + a face span vertically, shrinking edge overhang to a few percent of plain background (user 2026-12-13).
 
-## 4. Mirror guards: no copies of faces (user, 2026-12-13; `docs/plans/mirror-guards-plan.md`)
+## 4. Mirror guards: no copies of faces (user, 2026-12-13; `docs/plans/mirror/mirror-guards-plan.md`)
 `photoBox` (`templates/common.ts`) applies these in order when the normal cover crop would cut a member off (`cropCutsBand`):
 
 1. **When the mirror triggers:** a cut member face in **any** frame shape. The subject-mask top ("head the face detector missed") only counts in frames clearly wider than the photo (8% tolerance).
@@ -79,7 +79,7 @@ Persistent record of visual design decisions and layout preferences from real sh
 9. **Members whose face isn't detected can't be protected automatically.**
    - Example: BRAILLE punkis 3 (607 → now 603). Only 2 of its 5 faces were detected; the bottom member looks down.
    - Mark the face once (editor → Inspector → Mark faces…, or the planned Faces dialog in `band-faces-plan.md`). The rules above then include that member or drop the flyer.
-10. **Known limit:** crowd or wall-poster faces still count as members until the user can pick the band's faces (`docs/plans/band-faces-plan.md`).
+10. **Known limit:** crowd or wall-poster faces still count as members until the user can pick the band's faces (`docs/plans/faces/band-faces-plan.md`).
 
 ### Second review, same day (BRAILLE numbers of that run)
 11. **A mask that missed the band doesn't overrule the faces** (639, 642, 652: punkis 4 (2), "half face", "headless member").
@@ -99,11 +99,11 @@ Persistent record of visual design decisions and layout preferences from real sh
     - When it needs more height it mirrors above the heads only into empty space; the floor reflection takes the rest (faces in light VHS).
     - Labelled "· zoomed in". BRAILLE: 24 of them.
     - **A zoomed-in version that still puts text over a face is dropped** (user: 461/463 "hide faces with text", IMPERIO). It's an extra, the original stays, and bigger faces leave less room for text (`extraCoversFace` in `generator.ts`, applied in batches).
-16. **Hide every mirrored face copy, not just the floor ones** (user 2026-12-13, BRAILLE `652` `punkis 4 (2)` in `lineup`; `docs/plans/hide-all-copies-plan.md`):
+16. **Hide every mirrored face copy, not just the floor ones** (user 2026-12-13, BRAILLE `652` `punkis 4 (2)` in `lineup`; `docs/plans/mirror/hide-all-copies-plan.md`):
     - `safeMirrorCrop3x3(..., { hideCopies: 'all' })` prefers face-free headroom and face-free sides first, but when a photo with detected faces still needs extra width (up to **`MAX_SIDE_MIRROR = 0.35`** of photo width per side) or extra top headroom (after using the full floor reflection), it allows the 3×3 mirror and passes **every** visible mirrored face box (`copyBoxes(crop, faces, 'all')`) to `mirrorFaces` (same light VHS / VHS+ / soft blur style as the floor reflection).
     - Photos with **no** detected faces still never get sideways mirrors (rule 7), and extreme kaleidoscope strips exceeding 35% per side are still refused.
 16. **Liked:** 706/707 (night, punkis 4 (4)).
-17. **Hide every mirrored face** (built; `docs/plans/hide-all-copies-plan.md`).
+17. **Hide every mirrored face** (built; `docs/plans/mirror/hide-all-copies-plan.md`).
 
 ### Third review (2026-12-14)
 18. **A hidden copy never touches the real photo** (017–020, 227/228, 231/232 "wrong face blurred").
@@ -111,11 +111,16 @@ Persistent record of visual design decisions and layout preferences from real sh
 19. **No full-bleed poster when most of the band has no detected face** (233–236, punkis 3: "covering a band member face").
     - The rule: 2+ faces found and over half the band outline faceless (`posterHidesUnseenMembers`). Its text can't avoid faces nobody detected. Framed layouts keep the photo.
     - IMPERIO's stage photo (crowd faces outside the mask) falls under it too, so its posters are gone; the user had judged them bad anyway.
-    - **User (2026-12-14): "don't drop those that easily".** To be replaced by better member detection (`docs/plans/face-detection-plan.md`): first, text avoids the faceless parts of the band instead of dropping the poster.
-20b. **Ask before dropping** (user 2026-12-14, **built**: `docs/plans/band-faces-plan.md` §3.3b). No flyer of the first batch is dropped for a face reason without first offering the user to mark the band members' faces.
+    - **User (2026-12-14): "don't drop those that easily".** To be replaced by better member detection (`docs/plans/faces/face-detection-plan.md`): first, text avoids the faceless parts of the band instead of dropping the poster.
+    - **Replaced 2026-12-15 by soft faces** (user OK'd the preview; `face-detection-plan.md` §2.5).
+      - For exactly these photos, each faceless part of the band outline gets a head box about one face in size (`posterSoftFaces`), and the poster's text avoids it after the real faces.
+      - The poster is dropped (held back) only when no layout clears them.
+      - Other photos don't get soft faces: a guitar or drum kit in the outline would move text for nothing.
+      - BRAILLE: punkis 3 233–236 and IMPERIO 191/192 kept.
+20b. **Ask before dropping** (user 2026-12-14, **built**: `docs/plans/faces/band-faces-plan.md` §3.3b). No flyer of the first batch is dropped for a face reason without first offering the user to mark the band members' faces.
     - A bar → the Faces dialog; held-back flyers are rebuilt with the user's faces.
     - Photos the user checked are trusted: only a real cut of a marked member drops a flyer.
-    - Next: the engine learns from these picks (`docs/plans/face-learning-plan.md`).
-20. **Known limit:** a member whose face isn't detected, standing at the photo's edge, gets mirrored without being hidden. Example: BRAILLE punkis 2 house 225, the red-haired member at the bottom left looks doubled. Fix: mark the face (Mark faces…, or the planned Faces dialog). Planned automatic fix: a second face search on the photo's edges (`docs/plans/edge-faces-plan.md`).
+    - Next: the engine learns from these picks (`docs/plans/faces/face-learning-plan.md`).
+20. **Known limit:** a member whose face isn't detected, standing at the photo's edge, gets mirrored without being hidden. Example: BRAILLE punkis 2 house 225, the red-haired member at the bottom left looks doubled. Fix: mark the face (Mark faces…, or the planned Faces dialog). Planned automatic fix: a second face search on the photo's edges (`docs/plans/faces/edge-faces-plan.md`).
    - IMPERIO's posters cover a member face in every zoom option because about 15 crowd faces leave no clean layout. The user judged them all bad.
 - **Running order for bands (`ITINERARIO`):** bold typographic look (`02`-black and `08`-colour), never a corporate table; always Spanish; fan set-times (`HORARIOS`) uses start times only, band logo, and no venue/date/doors (user 2026-12-12).

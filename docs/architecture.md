@@ -42,7 +42,7 @@ How the code is organised and how data flows. For *why* (product decisions) see 
 | `tests/e2e/` | End-to-end tests (puppeteer-core + Edge), runner, fixtures. |
 | `docs/` | All project docs: reference docs at the top, `plans/` (one per feature or port), `handoffs/` (finished), current handoff(s) at the top. Index: `docs/README.md`. |
 | `reference/` | Study + test material (git-ignored contents): `repos/`, `flyers/`, `test-shows/`. |
-| `scripts/` | Dev helpers: clone reference repos, make the exe shortcut, `release.mjs` (installers), `build-wasm.mjs`, `bench-rust-ab.mjs`, `mirror-preview.py` (before/after sheets for the mirror guards; `docs/plans/mirror-guards-plan.md` §7), `mirror-face-styles.py` (style × strength samples for the hidden floor faces). |
+| `scripts/` | Dev helpers: clone reference repos, make the exe shortcut, `release.mjs` (installers), `build-wasm.mjs`, `bench-rust-ab.mjs`, `mirror-preview.py` (before/after sheets for the mirror guards; `docs/plans/mirror/mirror-guards-plan.md` §7), `mirror-face-styles.py` (style × strength samples for the hidden floor faces). |
 
 ## Two views, two stores
 

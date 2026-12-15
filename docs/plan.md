@@ -93,7 +93,7 @@ src-tauri/     Rust shell: fonts.rs (font scan + bytes), files.rs (dialogs + pro
 - `npm test` → unit tests (Vitest)
 - `npm run tauri build` → release installer
 - `cd src-tauri; cargo test` → Rust tests
-- `.\scripts\clone-reference-repos.ps1` → restore `reference/repos/`
+- `.\scripts\setup\clone-reference-repos.ps1` → restore `reference/repos/`
 
 ## Conventions
 - Docs in English. Every finished task moves from `todo.md` to `done.md` with the date.

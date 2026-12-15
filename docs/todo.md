@@ -1,100 +1,83 @@
 # TODO
 
-## Next up (suggested order)
-Last reconciled with the completion log and working tree: **2026-12-13**. Completed implementation details live in `done.md`.
+## What's left (reconciled 2026-12-15)
+Finished work lives in `done.md`. Rules that shape everything below:
+- **Rust A/B:** port computing functions to Rust, A/B them, and keep the faster path **only if its outputs are identical**. It switches at a repeatable gain of ≥ 5% (`CLAUDE.md`).
+- **Preview before wiring** for layout/crop changes.
 
-**Decisions (user, 2026-11-21)**: logo outline subtler (0.6 trigger, 40%, white logos only); bundle ID `com.flyerengine.desktop`; no code signing for now (accept the SmartScreen warning); clean-VM tests skipped for now; subject-detection model up to ~50 MB; image clean-up safe fixes apply automatically with Revert; work through the list in a row, one commit per item.
+### 1. Pending checks (stopped on request, run before using or committing)
+- [ ] Re-run the full check set on the current code:
+  - `npm run build`, `npm test`, `npm run test:e2e`, `cargo test --lib`;
+  - rebuild the exe (`npx tauri build --no-bundle`), then `npm run test:e2e:desktop`.
 
-**Done 2026-11-21/22** (details in done.md): logo outline, batch switches, faster batches, photo pool controls, low-res warning, ARM64 installer + bundle ID, image clean-up M1 & M2, grain & folds & paper+folds finishes (xerox/riso rejected by user decision), subject masks on by default, show-info extras (2d: room/stage, free-with-RSVP, release note, extras), editor follow-ups (store unit tests, inspector controls for duotone, crop/pan, stretch, shadow, re-fit font size, palette bg picker), smarter choices (2b: calibrated clutter signal penalizing busy backgrounds in photo weights/lineup, empty-space text placement using brightness grid calmness, wall-poster face filtering via memberFaces), cleanup review & calibration (tuned tag & screenshot UI detection, labelled fixture cases). Skipped by decision: clean-VM tests, code signing.
+  The exe on disk may predate the per-model AI switches.
+- [ ] `node scripts/bench/u0b-native-identity.mjs`: confirm the fixed RGB PDF is now byte-identical to `pdf.ts`.
+- [ ] `node scripts/bench/bench-session.mjs`: session timings with the new per-model defaults (native face boxes, masks and inpaint off).
+- [ ] Commit everything since `6ae11be`, when the user asks. Uncommitted:
+  - soft faces;
+  - native SFace;
+  - U0/U0b and the switch changes;
+  - the benchmarks;
+  - the plans;
+  - the restructure.
 
-**Done later on 2026-11-22**: neon in sampled batches, gallery drag + lock chips, brand kits, labels/badges/arc text, tour dates, .ttc fonts, 6 new layouts (admat, grid, collage, promo, centerpiece, cutout), "for fans of", QR codes, print PDF, masking tape, background removal. WebGL2 measured and not built.
+### 2. Speed with identical outputs (`plans/performance/`)
+- [ ] **U1, one renderer** for editor + gallery + export (`rust-ui-port-plan.md`).
+  - Rust thumbnails/export are off because they were 0/60 pixel-identical to Konva. One shared renderer brings the speed back (thumbnails 8.1 → about 6 s for ~345, export of 24 1.7 → about 0.45 s) with identical pixels by construction.
+  - The user sees a before/after preview first (letter edges may shift slightly).
+- [ ] **AI models with identical output.** Native UltraFace, u2netp and MI-GAN differ from the web path in the last digits (ORT's native vs WebAssembly kernels), so they're off.
+  - u2netp was 4× faster (16 s → 4 s of background work at import).
+  - Look for a way to run the *same* kernels on both sides, e.g. the web path everywhere vs the native path everywhere, decided per model by A/B.
+- [ ] **`--check` mode + the margin rule** in the bench scripts:
+  - interleaved runs, every new-path run faster than the old path's best, ≥ 5%, re-confirmed;
+  - per-platform defaults (ARM64 only for now; no x64 PC yet).
+- [ ] Re-test native photo import (R4) and profile the thumbnail batch per step (`rust-ab-round-2-plan.md`).
+- [ ] Later stages:
+  - U2: editor interaction in Rust/WASM.
+  - U4: native Rust UI prototype for RAM/start-up. The user accepts losing the browser build if it wins.
+  - U3: stores + actions, only with the model port (`rust-someday-plan.md`).
 
-**Planned (2026-11-27):** Android port — `android-port-plan.md`; waiting for the user's answers to its 6 questions before the spike.
+### 3. Memory: must run on an 8 GB laptop (`plans/performance/memory-plan.md`)
+- [ ] §2: measure what holds the about 3.3 GB after a BRAILLE batch (per process, per worker, the app's caches).
+- [ ] Free fixes for every PC (no speed cost):
+  - close idle workers;
+  - don't load web copies of models the desktop runs natively;
+  - drop rarely used ONNX sessions;
+  - thumbnails as Blob URLs.
+- [ ] Tight mode on PCs under 16 GB (RAM read from Rust):
+  - decode photos on demand (LRU);
+  - cap the mirror-crop cache;
+  - a smaller Rust thumbnail cache.
 
-**Planned (2026-11-28):** macOS and Linux ports — `desktop-ports-plan.md`; user answered: **Linux first** (AppImage, built under WSL2), macOS later (no Mac yet; macOS 14+; signing question to confirm). Next: phase 1, the WebKit check with Playwright.
+  Target about 1.5 GB. PCs with plenty of RAM keep today's speed.
 
-**Done (2026-12-12):** set-times image for fans (`set-times-plan.md`) and running-order image for the bands (`band-schedule-plan.md`, "ITINERARIO" + Copy as text) — both built and verified (`done.md` 2026-12-12).
+### 4. Finding every band member (`plans/faces/`)
+- [ ] **Member counts:** the user confirmed 18 of 36 BRAILLE photos through the Faces dialog (`reference/test-shows/braille/member-counts.json`).
+  - Still my guesses: photos 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (sheets: `output/member-count-sheet-1/2.png`).
+- [ ] **Edge faces** (`edge-faces-plan.md`): all 3 answers in (only hidden in mirrors; leave unexplained seams for now; search at import). Ready to build:
+  - edge-strip detection;
+  - hidden copies;
+  - preview sheets of the changed mirrored flyers first.
+- [ ] **Tiled detection + pose model for heads** (`face-detection-plan.md` §2.2, §2.4; the user OK'd the pose model, about 9 MB). Measure recall against the member counts; ship only if better.
+  - Built with both paths and A/B'd under the identical-output rule (R2/R3).
+- [ ] Open question (`face-detection-plan.md` Q4): should crowd photos (IMPERIO) be handled by the pose step (members = the big people in front), or left to the Faces dialog?
 
-**Planned (2026-12-14):** the engine learns from the faces the user picks (`plans/face-learning-plan.md`).
-- Recognise the same members across a show's photos (local face fingerprints).
-- A member/other guess model refitted from the user's labels.
-- Detector sensitivity tuned to what the user draws or removes.
-- User answered yes to all 4 (fingerprints local per show; learning across shows with Reset; auto after 5 confirmations; BRAILLE marks as the first examples).
-- **Step 1 built** (labels recorded, About → what was learned + Reset).
-- **Step 2 built** (the learned member guess; switches on by itself once it beats the rules with ≥ 5 checked photos / 30 faces).
-- To feed it: the user marks a few BRAILLE photos in "Band faces…".
-- **Step 3 built** (near misses kept; detector threshold learned from drawn and removed faces; new imports use it).
-- Step 4 feasibility done: SFace (Apache-2.0, int8 9.9 MB) recognises most BRAILLE members across photos, even without alignment. There are some mix-ups (glasses, stage light).
-- **Step 4 built** (same people across a show's photos; small int8 SFace + YuNet; background fingerprints; pre-marks in the dialog; automatic after 5 kept guesses).
-- Open: the desktop native ONNX path for YuNet / SFace (web workers work meanwhile); the installer grows by about 10 MB.
+### 5. Temporary settings for BRAILLE review runs (user, 2026-12-14)
+- No editorial layout (Show details → "Layouts in batches"; `EDITORIAL=1` brings it back).
+- No B&W twins (`BW=1` brings them back). The app's own defaults are unchanged.
 
-**Built (2026-12-14): Faces dialog + ask before dropping + the "check faces" tag + held-back flyers saved in the project** (see `done.md`). Was planned: (`plans/band-faces-plan.md` §3.3b; user: "ask the user to select band member faces before dropping photos or flyers").
-- Face-related drops are held back.
-- A "Check faces" bar after the first batch opens the Faces dialog photo by photo; held-back flyers are rebuilt with the user's faces.
-- "Skip them" drops them as today.
+### 6. Waiting on others / deferred by the user
+- Android port (`plans/platform/android-port-plan.md`): 6 design questions.
+- One formal Acrobat Preflight (PDF/X-1a) check of a CMYK PDF by a print shop.
+- Code signing (Windows; Apple notarization) before a public release.
+- Clean-VM checks on fresh W10/W11.
+- macOS build when a Mac is available (code prep done; Linux AppImage built).
 
-**Planned (2026-12-14):** find every band member, so flyers aren't dropped so easily (`plans/face-detection-plan.md`; user: "don't drop those that easily").
-- Planned layers:
-  - stop dropping; keep text off the faceless parts of the band;
-  - a member-count ground truth;
-  - tiled detection;
-  - a pose model for heads (members looking down);
-  - YuNet only if needed.
-- Waiting for 4 answers.
-
-**Planned (2026-12-14):** find faces at a mirrored edge before mirroring them (`plans/edge-faces-plan.md`; BRAILLE 225 punkis 2, an undetected face copied by the mirror).
-- A second face search on the photo's edge strips; its faces are only hidden in mirrors.
-- Waiting for 3 answers.
-
-**For a while (user, 2026-12-14): no editorial layout for BRAILLE** ("too indie for a punk/metal show").
-- Show details → "Layouts in batches" (`show.batch.skipLayouts`).
-- The review run unticks it; `EDITORIAL=1` brings it back.
-
-**For a while (user, 2026-12-14): no B&W renders in BRAILLE review runs.**
-- `npm run test:e2e:braille` unticks "Colour + B&W twin"; `BW=1` brings them back.
-- The app's own default is unchanged.
-
-**Done (2026-12-14):** the 2-line joined lineup on photo posters (see `done.md`). Open: re-time the batch build on a quiet machine.
-
-**Was planned (2026-12-14):** bring back the 2-line joined lineup on photo posters (`plans/joined-lineup-plan.md`).
-- A prototype is uncommitted in `poster.ts`: 16 of 168 BRAILLE posters switch.
-- Sheets are in `review-2026-12-14-lineup-after/`.
-- User answered:
-  - the column or the joined lines, whichever doesn't hide a member's face, only when it helps;
-  - small fine-print joined lines;
-  - other layouts unchanged;
-  - keep the prototype.
-- Next, after the go-ahead: build the small size (plan §0 "Remaining work").
-
-**Was planned, now built (2026-12-13/14):** hide every mirrored face, not just the floor ones: `plans/hide-all-copies-plan.md`. Waiting for answers to 4 questions; preview sheets come before any wiring.
-
-**Done and wired (2026-12-13):** mirror guards (see `done.md`, `design-rules.md` §4). The notes below are kept for the record.
-
-**Was: built, not wired (2026-12-13):** mirror guards — `plans/mirror-guards-plan.md`.
-- Today 17 of the 36 mirrored BRAILLE frames show a copy of a face.
-- `safeMirrorCrop3x3` and its tests are done. Before/after sheets are in `reference/test-shows/braille/output/mirror-guards-preview/`.
-- User: face copies in the floor reflection get blurred instead of refused (`blurFloor`). With that, 4 frames keep a blurred mirror and 12 are refused.
-- The user asked for "artsy" options. There are style × strength samples (blur, glitch, pixel sort, ripple, mosaic, VHS) in `mirror-guards-preview/styles-*`; User decided:
-- **light VHS is the default**;
-- medium VHS and blur are ◐ Variations;
-- the blur should be even softer than light. User picked option B (radius 0.035, feather 0.2).
-
-Only the zoom question is still open. Pictures are in `mirror-guards-preview/zoom-*.png` (9 cases). Found: dependientes 2 at zoom 1.3 today keeps a crop that cuts a member.
-- Waiting for the user to review the sheets and answer the zoom question. Then wire it into `photoBox` and add the blur to the Canvas2D and Rust renderers.
-
-**Planned (2026-12-13):** pick the band's real faces in the interface — `plans/band-faces-plan.md`. A Faces dialog on the whole photo (members vs other faces), `memberFaces` trusts the user's choice, and a "check faces" badge. User answers:
-- the dialog goes in the Photos panel plus the editor;
-- the mirror also guards crowd faces;
-- text ignores crowd faces;
-- yes to the "check faces" tag.
-
-Ready to build when asked.
-
-**Remaining, suggested order**
-- All active roadmap features completed and verified.
-- Declined / not needed (user decision 2026-11-22): textured logo background extraction (bands deliver clean digital files: PNG/JPEG on black or white, which flat/gradient keying already handles).
-- Waiting on others: one Acrobat Preflight (PDF/X-1a) check of a CMYK PDF by a print shop.
-- Done or decided 2026-11-22 (`on-hold-plan.md`): faster face detection (worker pool), second face model (not adopted), CMYK PDF (built), plastic wrap (rejected), cut-out body check (built).
+### Closed in this reconciliation (details in `done.md`)
+- Mirror guards, hiding every mirrored face, the joined lineup, the Faces dialog + ask before dropping + "check faces" tag + held-back flyers saved, and face learning steps 1–4: all built.
+- The joined-lineup "re-time the batch build on a quiet machine": done by `bench-session.mjs` (build about 1.3–2.1 s for ~345 flyers).
+- Soft faces: on by default.
+- Native SFace: identical, 4.75×.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).
@@ -188,11 +171,11 @@ Face detection (UltraFace-320, ~1 MB) runs on the CPU: onnxruntime-web WASM, 1 t
 - [x] DirectML redistribution notice added (`public/licenses/directml-LICENSE.txt` + About dialog).
 - [x] Stage C: parallel Rust gallery thumbnail renderer (`src-tauri/src/thumbs.rs`, 6.40× faster on 60 BRAILLE flyers across all templates) visually verified side-by-side against Konva.
 - [x] Track 5: faster pixel-identical `patchFill` (4.0–5.3× TS, 11.7–15.5× WASM).
-- [x] Desktop ports (`plans/desktop-ports-plan.md`): Phase 1 WebKit `HTMLCanvasElement` fallback (`canvas2d.ts`, verified in Playwright WebKit 27.2), Phase 2 Linux/macOS Rust portability (`fonts.rs`, `print.rs`, `tests/e2e/lib.mjs`), Phase 3 Linux ARM64 AppImage built & smoke-tested in WSL2, Phase 4 macOS code prep (`RunEvent::Opened`, native menu bar, `⌘` labels), Phase 5 GitHub Actions CI + cross-platform release workflows (`plans/ci-release-plan.md`), bundled CC0 CMYK ICC profile (`plans/cmyk-profile-plan.md`), and 7 additional bundled OFL font families (`plans/bundled-fonts-plan.md`).
-- [x] Photo analysis parity (`plans/analysis-parity-plan.md`): resolved via `browser_resize.rs` + decoded-pixel analysis + 1-ULP saturation fix (36/38 BRAILLE palette parity).
+- [x] Desktop ports (`plans/platform/desktop-ports-plan.md`): Phase 1 WebKit `HTMLCanvasElement` fallback (`canvas2d.ts`, verified in Playwright WebKit 27.2), Phase 2 Linux/macOS Rust portability (`fonts.rs`, `print.rs`, `tests/e2e/lib.mjs`), Phase 3 Linux ARM64 AppImage built & smoke-tested in WSL2, Phase 4 macOS code prep (`RunEvent::Opened`, native menu bar, `⌘` labels), Phase 5 GitHub Actions CI + cross-platform release workflows (`plans/platform/ci-release-plan.md`), bundled CC0 CMYK ICC profile (`plans/platform/cmyk-profile-plan.md`), and 7 additional bundled OFL font families (`plans/flyers/bundled-fonts-plan.md`).
+- [x] Photo analysis parity (`plans/performance/analysis-parity-plan.md`): resolved via `browser_resize.rs` + decoded-pixel analysis + 1-ULP saturation fix (36/38 BRAILLE palette parity).
 
 **Still open (waiting on user input / external hardware):**
-- Android port (`plans/android-port-plan.md`): waiting on answers to its 6 design questions.
+- Android port (`plans/platform/android-port-plan.md`): waiting on answers to its 6 design questions.
 - Print-shop check: one formal Acrobat Preflight (PDF/X-1a) check of an exported CMYK PDF.
 - Optional signing: Windows code signing and Apple Developer signing/notarization secrets for public releases.
 

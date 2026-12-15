@@ -26,7 +26,7 @@ User answers (2026-12-13):
    - Code: `safeMirrorCrop3x3(…, { blurFloor: true })` and `floorBlurBoxes(crop, faces)`, which returns the areas to blur (photo coordinates, hair margin included).
 
 5. **User (2026-12-13): "can the blurred faces look more 'artsy', perhaps like a glitch"**, then "different blur strengths and styles for me to judge".
-   - Samples were made with `scripts/mirror-face-styles.py`: 6 styles × 3 strengths, preview only.
+   - Samples were made with `scripts/preview/mirror-face-styles.py`: 6 styles × 3 strengths, preview only.
      - Styles: blur (current), glitch slices (shifted bands plus a red/blue split), pixel sort (columns sorted by brightness into drips), water ripple, mosaic, VHS scanlines.
      - Strengths: light 0.5×, medium 1×, strong 1.8×.
    - For each of the 4 frames with floor faces there are two sheets in `mirror-guards-preview/`:
@@ -42,7 +42,7 @@ User answers (2026-12-13):
        - B: 0.035, feather 0.2;
        - C: 0.025, feather 0.26.
      - At C the upside-down faces are almost readable.
-     - **User picked B (2026-12-13):** Gaussian radius **0.035 × box width** over an oval mask (inset 10%) feathered by **0.2 × box width**. The box is the floor-copy box grown to 1.7 × width and 1.5 × height (`apply` in `scripts/mirror-face-styles.py`).
+     - **User picked B (2026-12-13):** Gaussian radius **0.035 × box width** over an oval mask (inset 10%) feathered by **0.2 × box width**. The box is the floor-copy box grown to 1.7 × width and 1.5 × height (`apply` in `scripts/preview/mirror-face-styles.py`).
 
      The engine and renderers get only these three.
      - Light blur: Gaussian radius 0.075 × box width, soft oval.
@@ -67,7 +67,7 @@ Related: `band-faces-plan.md` (let the user pick which faces are band members). 
   - a 4,000-case random test: every returned crop shows every face, shows no copies and stays in the grid;
   - `cropCutsBand`.
 - `src/model/__tests__/mirrorGuards.preview.test.ts`: skipped unless `MIRROR_PREVIEW` is set. It reads a saved project and compares each photo frame's current crop with the guarded one, then writes `cases.json` and `summary.json`.
-- `scripts/mirror-preview.py`: Pillow before/after sheets. The left half shows today's crop, the right half the guarded one.
+- `scripts/preview/mirror-preview.py`: Pillow before/after sheets. The left half shows today's crop, the right half the guarded one.
   - **Green boxes:** faces.
   - **Red boxes:** their mirrored copies, with margins.
   - **Magenta:** area outside the 3×3 grid, where today's renderer smears the edge pixels.
@@ -75,7 +75,7 @@ Related: `band-faces-plan.md` (let the user pick which faces are band members). 
 **How to run the preview:**
 ```powershell
 $env:MIRROR_PREVIEW='reference/test-shows/braille/output/braille.flyer'; npx vitest run mirrorGuards.preview; Remove-Item Env:MIRROR_PREVIEW
-python scripts/mirror-preview.py reference/test-shows/braille/output/braille.flyer
+python scripts/preview/mirror-preview.py reference/test-shows/braille/output/braille.flyer
 ```
 The output goes to `reference/test-shows/braille/output/mirror-guards-preview/` (17 PNG sheets plus the two JSON files).
 

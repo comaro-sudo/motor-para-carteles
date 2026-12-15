@@ -33,7 +33,7 @@ Relevant (committed):
 - `src/lib/actions.ts` `ensureCutouts()` — makes 320×320 mask assets (`asset.cutoutId` / `cutoutOf`).
 - `src/lib/clean.ts`, `src/model/imaging/clean.ts` — logo clean-up today: `borderColour` + `keyFlatBackground` (flat), gradient logo key (M2, Clean… → "Preview gradient logo key"), `Tint` filter uses alpha. This is where item 2 would plug in.
 - `src/lib/ai.ts`, `src/lib/aiWorker.ts` — lazy ONNX worker (MI-GAN fill, PP-OCR text det); a pattern for any new model.
-- Docs: `docs/todo.md` (two open items at "Remaining, suggested order"), `docs/done.md`, `docs/plans/on-hold-plan.md`, `docs/plans/image-cleanup-plan.md` (M3 section), `docs/templates.md` (cutout section).
+- Docs: `docs/todo.md` (two open items at "Remaining, suggested order"), `docs/done.md`, `docs/plans/on-hold-plan.md`, `docs/plans/flyers/image-cleanup-plan.md` (M3 section), `docs/templates.md` (cutout section).
 
 ## Open Issues / Blockers
 - Item 1 not yet visually confirmed: need BRAILLE samples showing the singer now falls back to a plain photo while the good group cut-outs stay cut out.

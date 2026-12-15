@@ -33,7 +33,7 @@ All heavy per-pixel kernels from `src/model/imaging/clean.ts` and `src/model/ima
 
 ### Parity & Benchmark
 - **Parity:** render a real batch of flyers (all templates: poster with grain, house, editorial, lineup, etc.) with both Konva and Rust full-res PNG; verify identical dimensions (`1080×1440`) and visually inspect side-by-side.
-- **Benchmark:** time exporting 24 starred flyers (full 1080×1440 PNGs written to disk) via Konva (`rustAb.nativeExport = false`) vs Rust parallel (`rustAb.nativeExport = true`) inside the release desktop app (`scripts/bench-rust-ab.mjs`).
+- **Benchmark:** time exporting 24 starred flyers (full 1080×1440 PNGs written to disk) via Konva (`rustAb.nativeExport = false`) vs Rust parallel (`rustAb.nativeExport = true`) inside the release desktop app (`scripts/bench/bench-rust-ab.mjs`).
 - **Decision rule:** enable `rustAb.nativeExport = true` by default if Rust is substantially faster (expected 3–6×) with crisp, matching output; otherwise keep `false`.
 
 ---

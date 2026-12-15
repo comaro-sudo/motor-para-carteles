@@ -9,11 +9,19 @@ target/
 *.profraw
 src-tauri/gen/schemas/
 /release/
-# Legacy ONNX Runtime Web copy (Vite bundles ORT; scripts/copy-ort.mjs removes this)
+# Legacy ONNX Runtime Web copy (Vite bundles ORT; scripts/build/copy-ort.mjs removes this)
 public/ort/
+# Vite / tool caches
+.vite/
+vite.config.ts.timestamp-*
+.eslintcache
+# Tauri Windows installer tooling (downloaded by `tauri build`)
+src-tauri/WixTools/
 # e2e and scratch output
 tests/e2e/output/
 /output/
+# Benchmarks: bench/results/*.json are kept (measured A/B evidence); scratch runs are not
+bench/tmp/
 # Future Playwright WebKit runs (docs/plans/desktop-ports-plan.md, phase 1)
 /test-results/
 /playwright-report/
@@ -42,11 +50,14 @@ exports/
 *.pfx
 *.p12
 
-# --- Python helper scripts / spikes -----------------------------------------
+# --- Python helper scripts (scripts/preview/) / spikes ----------------------
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # --- Scratch & temporary files ---------------------------------------------
 tmp/
@@ -77,4 +88,6 @@ CLAUDE.md
 *.sw?
 .DS_Store
 Thumbs.db
+ehthumbs.db
 desktop.ini
+$RECYCLE.BIN/

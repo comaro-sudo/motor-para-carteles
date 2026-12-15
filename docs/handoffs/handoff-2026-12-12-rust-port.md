@@ -2,7 +2,7 @@
 
 ## 1. Current Git State
 - **Branch:** `main` at `7bef308` (`origin/main`, pushed to `https://github.com/comaro-sudo/motor-para-carteles`).
-- **Uncommitted changes in working tree** (Phases 1, 2, and 4 of `docs/plans/rust-port-plan.md` — ready to review and commit once the user asks):
+- **Uncommitted changes in working tree** (Phases 1, 2, and 4 of `docs/plans/performance/rust-port-plan.md` — ready to review and commit once the user asks):
   - **Modified:**
     - `crates/flyer-imaging/Cargo.toml`
     - `crates/flyer-imaging/src/lib.rs`
@@ -11,10 +11,10 @@
     - `src-tauri/src/files.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/print.rs`
     - `src/main.tsx`, `src/canvas/attrs.ts`, `src/lib/repairWorker.ts`
     - `src/lib/backend.ts`, `src/lib/assets.ts`, `src/lib/actions.ts`, `src/components/ShowDialog.tsx`
-    - `package.json`, `docs/plans/rust-port-plan.md`, `docs/done.md`
+    - `package.json`, `docs/plans/performance/rust-port-plan.md`, `docs/done.md`
   - **Untracked:**
     - `public/wasm/flyer_imaging.wasm` (45.3 KB built binary)
-    - `scripts/build-wasm.mjs`
+    - `scripts/build/build-wasm.mjs`
     - `src/lib/imagingWasm.ts`
     - `src/lib/imagingWasm.test.ts`
     - `src-tauri/src/imaging.rs`
@@ -30,7 +30,7 @@
     - `wasm_alloc`, `wasm_free`, `wasm_alloc_f64`, `wasm_free_f64` (8-byte aligned for `Float64Array` box slices)
     - `wasm_grain`, `wasm_paper`, `wasm_folds`, `wasm_cutout_alpha`, `wasm_patch_fill` (returns `0` = Ok, `1` = >30% mask, `2` = no surrounding texture, `3` = no nearby patch)
   - Release profile in `Cargo.toml` (`opt-level = 3`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`, `crate-type = ["rlib", "cdylib"]`).
-- **Build script:** `scripts/build-wasm.mjs` (`npm run build:wasm`) compiles `crates/flyer-imaging` for `wasm32-unknown-unknown` and copies to `public/wasm/flyer_imaging.wasm` (**45.3 KB**, no `wasm-pack` needed).
+- **Build script:** `scripts/build/build-wasm.mjs` (`npm run build:wasm`) compiles `crates/flyer-imaging` for `wasm32-unknown-unknown` and copies to `public/wasm/flyer_imaging.wasm` (**45.3 KB**, no `wasm-pack` needed).
 - **Frontend loader & wiring:**
   - `src/lib/imagingWasm.ts`: `initImagingWasm(bytes?)` loads `/wasm/flyer_imaging.wasm` once asynchronously (or accepts raw bytes in Node/Vitest) and exposes synchronous wrappers (`runWasmGrain`, `runWasmPaper`, `runWasmFolds`, `runWasmCutoutAlpha`, `runWasmPatchFill`). Always re-reads `memory.buffer` after `wasm_alloc` / kernel calls in case WASM linear memory grows, frees buffers in `finally`, and maps `wasm_patch_fill` error codes to the exact TS error messages.
   - `src/main.tsx`: kicks off `void initImagingWasm()` at startup and exposes `isImagingWasmReady` on `window.__flyer`.
@@ -62,7 +62,7 @@
 
 ## 3. Verification Status
 All of the following passed after the final edit:
-- `crates/flyer-imaging`: `cargo test` — **2/2 passed**; `node scripts/build-wasm.mjs` — **45.3 KB** built cleanly.
+- `crates/flyer-imaging`: `cargo test` — **2/2 passed**; `node scripts/build/build-wasm.mjs` — **45.3 KB** built cleanly.
 - `src-tauri`: `cargo test --lib` — **17/17 passed** (2.60 s), including 3 new `imaging::tests` and `print::tests::rgb_pdf_structure`.
 - TypeScript: `npx tsc --noEmit -p .` — **0 errors**.
 - Unit tests: `npx vitest run` — **284/284 passed** (26 test files, 1 perf file skipped), including `src/lib/imagingWasm.test.ts` (6/6 bit-for-bit parity).
@@ -77,8 +77,8 @@ All of the following passed after the final edit:
 
 ## 4. What's Next / Open Items
 1. **Commit & push Phases 1, 2, and 4** when the user asks (also run `npm run test:e2e:desktop` first if verifying the full Tauri binary).
-2. **Phase 3 (optional, in `docs/plans/rust-port-plan.md`):** Native ONNX inference via the `ort` crate for the 4 models (`ultraface-RFB-320.onnx`, `u2netp.onnx`, `ppocr-det.onnx`, `migan-pipeline-v2.onnx`). Medium–High risk because it requires native ONNX Runtime libraries (~15–25 MB) and Windows ARM64 / DirectML verification; mainly valuable when targeting Linux/macOS without WebGPU. Confirm with the user before starting.
-3. **Optional perf follow-up:** If `patchFill` on very large repair regions still feels slow, apply the algorithmic improvement noted in `docs/plans/rust-port-plan.md` (frontier priority queue + early-exit SSD) in both TS and `crates/flyer-imaging`.
+2. **Phase 3 (optional, in `docs/plans/performance/rust-port-plan.md`):** Native ONNX inference via the `ort` crate for the 4 models (`ultraface-RFB-320.onnx`, `u2netp.onnx`, `ppocr-det.onnx`, `migan-pipeline-v2.onnx`). Medium–High risk because it requires native ONNX Runtime libraries (~15–25 MB) and Windows ARM64 / DirectML verification; mainly valuable when targeting Linux/macOS without WebGPU. Confirm with the user before starting.
+3. **Optional perf follow-up:** If `patchFill` on very large repair regions still feels slow, apply the algorithmic improvement noted in `docs/plans/performance/rust-port-plan.md` (frontier priority queue + early-exit SSD) in both TS and `crates/flyer-imaging`.
 
 ---
 

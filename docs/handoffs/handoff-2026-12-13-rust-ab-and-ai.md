@@ -10,14 +10,14 @@ For Claude (next session). Read `CLAUDE.md` first. Everything below is **uncommi
 - **Root cause in `src-tauri/src/imaging.rs`:** `d / (1.0 - (2.0 * l - 1.0).abs())` differed by **1 ULP** from `src/model/color.ts`'s `d / (2 - max - min)` right on the `s = 0.25` bucket threshold (e.g. `RGB(200, 222, 201)` in `WhatsApp 11.55.20` gave `0.25000000000000006` > 0.25 in TS vs `0.25` in Rust, dropping 21 green pixels from bucket 4).
 - Updated `rgb_to_hsl` and `hsl_to_rgb` in `src-tauri/src/imaging.rs` to match `src/model/color.ts` operation-for-operation and added `imaging::tests::rgb_to_hsl_matches_typescript_bucket_edges`.
 - **38-photo BRAILLE parity after fix:** palette match **30/38 → 36/38**, tie flags **35/38 → 36/38** (the only 2 remaining diffs are near-tied buckets within a few JPEG-decode pixels); `size`, `bg`, `content`, `palN`, `mean`, `blown` all **38/38**; sharpness max diff **0.247%**, grid ≤ **0.01**, levels ≤ **0.001**.
-- Corrected the superseded "JPEG/YUV draw path" notes to the verified **GPU-backed canvas vs CPU source** explanation in `docs/plans/analysis-parity-plan.md`, `docs/plans/rust-port-plan.md`, and `src/lib/assets.ts`.
+- Corrected the superseded "JPEG/YUV draw path" notes to the verified **GPU-backed canvas vs CPU source** explanation in `docs/plans/performance/analysis-parity-plan.md`, `docs/plans/performance/rust-port-plan.md`, and `src/lib/assets.ts`.
 
 ### B. Full A/B Plan & Benchmark Harness (Stages A, B, and C)
 - Created 3 linked A/B plans:
-  - `docs/plans/rust-ab-plan.md` (master 7-track plan + all measured results)
-  - `docs/plans/rust-ab-stage-b-onnx.md` (Phase 3 ONNX `ort` plan + results)
-  - `docs/plans/rust-ab-stage-c-renderer.md` (parallel Rust thumbnail renderer plan + results)
-- Added runtime A/B switches in `src/lib/rustAb.ts` (exposed on `window.__flyer.ab`) and an in-app desktop benchmark runner `scripts/bench-rust-ab.mjs` (connects to release `flyer-engine.exe` over WebView2 CDP on all 38 BRAILLE photos).
+  - `docs/plans/performance/rust-ab-plan.md` (master 7-track plan + all measured results)
+  - `docs/plans/performance/rust-ab-stage-b-onnx.md` (Phase 3 ONNX `ort` plan + results)
+  - `docs/plans/performance/rust-ab-stage-c-renderer.md` (parallel Rust thumbnail renderer plan + results)
+- Added runtime A/B switches in `src/lib/rustAb.ts` (exposed on `window.__flyer.ab`) and an in-app desktop benchmark runner `scripts/bench/bench-rust-ab.mjs` (connects to release `flyer-engine.exe` over WebView2 CDP on all 38 BRAILLE photos).
 
 #### Complete Measured A/B Scorecard (Windows ARM64, BRAILLE dataset)
 | Stage / Track | Workload | A: Now (TS / WebView2) | B: Rust | Speedup | Status / Default |
@@ -56,14 +56,14 @@ For Claude (next session). Read `CLAUDE.md` first. Everything below is **uncommi
 - `npm run test:e2e:features` — **passed**
 - `npm run test:e2e:braille` — **passed** (802 flyers, 0 cut members, 0 overlapping text blocks, 8 `-c2` second-colour versions visually checked)
 - `npx tauri build --no-bundle` + `npm run test:e2e:desktop` — **19/19 passed** (`ep: "ort-directml"`, 58 flyers in **1.9 s** vs 4.6 s previously, offline guard clean with 212 local requests, 0 page errors)
-- `node scripts/bench-rust-ab.mjs` — **passed** (Tracks 1–4 measured inside release `flyer-engine.exe`)
+- `node scripts/bench/bench-rust-ab.mjs` — **passed** (Tracks 1–4 measured inside release `flyer-engine.exe`)
 
 ---
 
 ## 3. Open Items & Things to Check Before Committing / Releasing
 1. **NSIS installer packaging for `DirectML.dll`:** `ort-sys` copies `DirectML.dll` (17.59 MB) next to `src-tauri/target/release/flyer-engine.exe`, so `test:e2e:desktop` uses DirectML automatically. Before running `npm run release` / NSIS bundle, ensure `DirectML.dll` is included in `tauri.conf.json` (e.g. `bundle.resources` or `externalBin`) so installed builds also get DirectML (if missing, `ai.rs` falls back cleanly to `ort-cpu`, which is still ~2× faster than WebGPU).
 2. **Decide whether to keep or remove Phase 2 (`src-tauri/src/imaging.rs`):** `nativeImport` and `nativeMirror` are currently `false` by default (0.65× and 0.26× vs WebView2 GPU). Ask the user if they want to keep `imaging.rs` behind `rustAb` for future A/B or delete it (and drop `browser_resize.rs` / `image` / `rayon` deps if not needed for Stage C) before committing.
-3. **Optional — Stage C (Parallel Rust gallery thumbnails):** The standalone `tiny-skia` + `cosmic-text` + `rayon` prototype in scratch rendered **802 `poster` thumbnails at 270×360 in 0.33 s (PNG) / 0.43 s (JPEG)** vs Konva's **17.7 s** (**41×–53× faster**). Plan is in `docs/plans/rust-ab-stage-c-renderer.md`; ask the user whether to build it or commit Phases 1, 3, and 4 first.
+3. **Optional — Stage C (Parallel Rust gallery thumbnails):** The standalone `tiny-skia` + `cosmic-text` + `rayon` prototype in scratch rendered **802 `poster` thumbnails at 270×360 in 0.33 s (PNG) / 0.43 s (JPEG)** vs Konva's **17.7 s** (**41×–53× faster**). Plan is in `docs/plans/performance/rust-ab-stage-c-renderer.md`; ask the user whether to build it or commit Phases 1, 3, and 4 first.
 4. **Move finished handoffs:** Once committed, move `docs/handoffs/handoff-2026-12-12-rust-port.md` and `docs/handoffs/handoff-2026-12-12-analysis-parity.md` into `docs/handoffs/` per `docs/README.md`.
 
 ---

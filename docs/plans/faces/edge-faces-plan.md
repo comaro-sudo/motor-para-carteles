@@ -49,6 +49,7 @@ For a mirrored side where the band outline touches the seam and **no** face (nor
 - Preview first (`docs/` rule, user preference): BRAILLE before/after sheets of every mirrored flyer whose hidden boxes change (225–228 and the others), before wiring.
 
 ## 4. Questions for the user
-1. Should an edge-found face also **count as a member** (the crop must keep it whole), or only be hidden in mirrors? Recommended: **only hidden**, because the lower score finds more false faces.
-2. Safety net for an unexplained band at a mirrored seam: **(a)** don't mirror that side, **(b)** hide that strip, or **(c)** leave it? Recommended: **(c) for now**, then decide from the preview.
-3. Edge search at import (+150–300 ms per photo) or only for photos that get mirrored (cheaper, but the first batch waits on it)? Recommended: **at import**, in the same worker pool.
+All answered 2026-12-14 ("recommended"):
+1. Should an edge-found face also **count as a member** (the crop must keep it whole), or only be hidden in mirrors? **User: only hidden** (the lower score finds more false faces).
+2. Safety net for an unexplained band at a mirrored seam: **(a)** don't mirror that side, **(b)** hide that strip, or **(c)** leave it? **User: (c) for now**, then decide from the preview.
+3. Edge search at import (+150–300 ms per photo) or only for photos that get mirrored? **User: at import**, in the same worker pool.
