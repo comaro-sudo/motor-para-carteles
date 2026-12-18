@@ -2,11 +2,12 @@
  * Offscreen rendering of any FlyerDoc (no editor needed): used for gallery
  * thumbnails, PNG export and batch export.
  */
-import Konva from 'konva';
-import { getImage } from '../lib/assets';
+import { getBlob, getImage } from '../lib/assets';
+import { releaseCanvas } from '../lib/canvas2d';
+import { renderBitmap } from './renderPool';
 import { ensureFamily } from '../lib/fonts';
 import type { FlyerDoc } from '../model/types';
-import { imageAttrs, isFiltered, labelAttrs, outlinePad, tapeAttrs, textAttrs, textPathAttrs } from './attrs';
+import { drawDoc } from './draw';
 
 /** Loads every font and image the flyer uses. */
 export async function prepare(doc: FlyerDoc): Promise<Map<string, HTMLImageElement>> {
@@ -28,45 +29,40 @@ export async function prepare(doc: FlyerDoc): Promise<Map<string, HTMLImageEleme
 }
 
 /** Renders the flyer; `scale` 1 = true size. */
-export async function renderCanvas(doc: FlyerDoc, scale = 1): Promise<HTMLCanvasElement> {
+export async function renderCanvas(doc: FlyerDoc, scale = 1, software = false): Promise<HTMLCanvasElement> {
   const imgs = await prepare(doc);
-  const ab = doc.artboard;
-  const container = document.createElement('div');
-  const stage = new Konva.Stage({ container, width: ab.width, height: ab.height });
+  if (!software) return drawDoc(doc, scale, (id) => imgs.get(id) ?? null);
+  // Software renders draw the same bitmap copies a render worker gets (renderPool.ts), so both match.
+  const bitmaps = new Map<string, HTMLImageElement>();
+  for (const [id, img] of imgs) {
+    if (getBlob(id)?.type === 'image/svg+xml') bitmaps.set(id, img);
+    else bitmaps.set(id, (await renderBitmap(img)) as unknown as HTMLImageElement);
+  }
   try {
-    const layer = new Konva.Layer();
-    stage.add(layer);
-    layer.add(new Konva.Rect({ width: ab.width, height: ab.height, fill: ab.background }));
-    for (const el of doc.elements) {
-      if (el.type === 'text') {
-        const label = labelAttrs(el, ab);
-        if (label) layer.add(new Konva.Shape(label));
-        layer.add(el.arc ? new Konva.TextPath(textPathAttrs(el, ab)) : new Konva.Text(textAttrs(el, ab)));
-      } else {
-        const img = imgs.get(el.assetId) ?? null;
-        const node = new Konva.Image(imageAttrs(el, ab, img, el.cutout ? imgs.get(el.cutout.maskId) : null));
-        layer.add(node);
-        if (img && isFiltered(el)) node.cache({ pixelRatio: Math.min(1, scale * 1.5) || 1, offset: outlinePad(el, ab) });
-        const tape = tapeAttrs(el, ab);
-        if (tape) layer.add(new Konva.Shape(tape));
-      }
-    }
-    layer.draw();
-    return stage.toCanvas({ pixelRatio: scale });
+    return drawDoc(doc, scale, (id) => bitmaps.get(id) ?? null, true);
   } finally {
-    stage.destroy();
+    for (const [id, b] of bitmaps) if (b !== imgs.get(id)) (b as unknown as ImageBitmap).close();
   }
 }
 
-export async function renderPng(doc: FlyerDoc): Promise<Blob> {
-  const canvas = await renderCanvas(doc, 1);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encoding failed'))), 'image/png'),
-  );
+/** `software`: CPU canvases (the same pixels a render worker draws; `draw.ts`). */
+export async function renderPng(doc: FlyerDoc, software = false): Promise<Blob> {
+  const canvas = await renderCanvas(doc, 1, software);
+  try {
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encoding failed'))), 'image/png'),
+    );
+  } finally {
+    releaseCanvas(canvas);
+  }
 }
 
 /** Small JPEG data URL for the gallery. */
-export async function renderThumbnail(doc: FlyerDoc, width = 320): Promise<string> {
-  const canvas = await renderCanvas(doc, width / doc.artboard.width);
-  return canvas.toDataURL('image/jpeg', 0.85);
+export async function renderThumbnail(doc: FlyerDoc, width = 320, software = false): Promise<string> {
+  const canvas = await renderCanvas(doc, width / doc.artboard.width, software);
+  try {
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } finally {
+    releaseCanvas(canvas);
+  }
 }

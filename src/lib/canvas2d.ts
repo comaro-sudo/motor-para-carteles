@@ -6,6 +6,16 @@
 export type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
 export type AnyCtx2D = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 
+/**
+ * Frees a canvas's pixels now (memory-plan.md: Chromium keeps a canvas's GPU memory until garbage collection,
+ * so an import of 36 photos piled up about 1 GB in the GPU process). Use only when the canvas is done with.
+ */
+export function releaseCanvas(c: { width: number; height: number } | null | undefined): void {
+  if (!c) return;
+  c.width = 0;
+  c.height = 0;
+}
+
 export function makeCanvas(width: number, height: number): AnyCanvas {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
   const c = document.createElement('canvas');

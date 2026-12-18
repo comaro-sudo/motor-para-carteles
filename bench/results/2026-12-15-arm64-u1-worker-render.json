@@ -1,0 +1,25 @@
+{
+  "project": "reference\\test-shows\\braille\\output\\soft-on\\braille.flyer",
+  "sample": 60,
+  "pngSame": 60,
+  "jpgSame": 60,
+  "nulls": 0,
+  "maxDiff": 0,
+  "differ": [],
+  "thumbs": 332,
+  "timesPage": [
+    5282,
+    5147,
+    5180
+  ],
+  "timesPageSoftware": [
+    13188,
+    13358,
+    12515
+  ],
+  "timesWorkers": [
+    7632,
+    3332,
+    2705
+  ]
+}

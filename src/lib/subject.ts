@@ -89,7 +89,25 @@ function pump() {
       waiting.set(job.id, job.done);
       s.worker.postMessage({ type: 'run', id: job.id, bitmap: job.bitmap }, [job.bitmap]);
     }
+    scheduleIdleClose(slots);
   });
+}
+
+/**
+ * The mask workers close after this long with nothing to do (memory-plan.md M3): each holds ONNX Runtime and
+ * u2netp, and the WebGPU one its GPU buffers. The next mask starts them again (same backend on the same PC,
+ * so the same masks).
+ */
+const IDLE_CLOSE_MS = 20_000;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleIdleClose(slots: Slot[]) {
+  clearTimeout(idleTimer);
+  if (queue.length || slots.some((s) => s.busy)) return;
+  idleTimer = setTimeout(() => {
+    if (queue.length || slots.some((s) => s.busy) || !pool) return;
+    for (const s of slots) s.worker.terminate();
+    pool = null;
+  }, IDLE_CLOSE_MS);
 }
 
 async function runNativeSubject(bitmap: ImageBitmap): Promise<{ grid: number[]; mask: Uint8Array }> {

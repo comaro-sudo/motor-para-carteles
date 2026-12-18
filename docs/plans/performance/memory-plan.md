@@ -1,6 +1,6 @@
 # Plan: bring the app's memory down (about 3 GB after a BRAILLE batch)
 
-Status: **planned 2026-12-15, no code; user's answers in §6 (8 GB laptop; savings that cost speed only on machines that need them, §7).** The user asked to plan this after R0 of `rust-ab-round-2-plan.md`. There, the release exe used about 3.1 GB (the exe plus all its WebView2 processes) after importing BRAILLE (36 photos) and building the first batch (about 345 flyers). It stayed about the same after export.
+Status: **measured, free fixes built 2026-12-15 (§5b). The user accepted the 2.4–2.5 GB peak (2026-12-18), so the tight mode (§7) is not built.** The user asked to plan this after R0 of `rust-ab-round-2-plan.md`. There, the release exe used about 3.1 GB (the exe plus all its WebView2 processes) after importing BRAILLE (36 photos) and building the first batch (about 345 flyers). It stayed about the same after export.
 
 Rule for every change here: **no slower.** `scripts/bench/bench-session.mjs` must not get more than 5% slower on any step, and flyers stay identical.
 
@@ -50,6 +50,45 @@ Then rank §1 by measured size and fix the biggest first.
 1. §2 measurement (½ day).
 2. The biggest one or two of M1–M6 by measured size (½–1 day each). Re-measure after each.
 3. Add the memory gate to `--check`.
+
+## 5b. Measured (2026-12-15, §2) and the free fixes
+
+**Tool:** `node scripts/bench/memory-report.mjs` (release exe, BRAILLE). It reports private memory per process kind, JS heaps of the page and each worker, and the app's caches; `FLAGS='{…}'` compares switch settings. Raw data in `bench/results/2026-12-15-arm64-memory.json` and `bench/tmp/`.
+
+**Before the fixes:**
+
+| Checkpoint | Total | GPU process | Renderer | Rust exe | Decoded photos | Mirror canvases |
+|---|---:|---:|---:|---:|---:|---:|
+| Start | 0.27 GB | 0.15 | 0.05 | 0.01 | – | – |
+| Folder imported | 2.2–2.3 GB | 1.2–1.4 | 0.86 | 0.01 | – | – |
+| First batch | 2.4–2.5 GB | 1.46–1.54 | 0.8 | 0.06 | 374 MB | 27 = 100 MB |
+| Idle 30 s + GC | 1.5–1.8 GB | 0.74–1.0 | 0.63 | 0.06 | 374 MB | 100 MB |
+
+**Findings:**
+- The **web workers** hold most of it: three face workers plus the WebGPU mask worker, each with ONNX Runtime and its models. They never closed. Their JS heaps are small (under 25 MB); the weight is WebAssembly memory (in the renderer) and the mask worker's GPU buffers (in the GPU process).
+- Masks in Rust (`nativeMasks`) don't help: GPU −0.4 GB, but the Rust exe +0.7 GB (DirectML).
+- The mirror cache (100 MB) and the thumbnails (35 MB of strings) are small.
+- Decoded photos (374 MB) are only the third biggest.
+
+**Free fixes (no output change, no speed cost), built:**
+- **M3, idle workers close** after 20 s with nothing to do (`faces.ts`, `subject.ts`); they restart on the next job.
+- **Canvases freed right after use** (`releaseCanvas` in `canvas2d.ts`):
+  - the import's full-size analysis canvas and resize canvas;
+  - Konva's layer and filter canvases after each render (`draw.ts`);
+  - the rendered canvas after encoding (`render.ts`).
+
+  Chromium otherwise keeps their memory until garbage collection.
+
+**After:**
+
+| Checkpoint | Before | After |
+|---|---:|---:|
+| Folder imported | 2.2–2.3 GB | 2.55 GB |
+| First batch | 2.4–2.5 GB | 2.43 GB |
+| **Idle 30 s** | 1.5–1.8 GB | **0.67 GB** (GPU process 0.22, renderer 0.31, no workers) |
+
+- **Speed** (`bench-session.mjs`, median of 3): every step within ±5% of before. First batch 19.5 s vs 19.7 s, thumbnails 6.7 s vs 7.0 s, import 8.5 s vs 8.3 s.
+- **Left:** the **peak during import and the first batch (about 2.4–2.5 GB)**, when all workers are busy. The steady state is well under the 1.5 GB target. Options for the tight mode (§7) on PCs under 16 GB: fewer face workers (1 instead of 3), photos decoded on demand. Whether the peak needs it on an 8 GB laptop is the user's call.
 
 ## 6. Questions for the user (answered 2026-12-15)
 1. **Target:** **User: it must run on an 8 GB laptop.** On such a laptop, Windows and a browser already use about 3–4 GB, so the app should stay at **about 1.5 GB or less** for a BRAILLE-size show (36 photos, about 350 flyers).

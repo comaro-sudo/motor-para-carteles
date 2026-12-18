@@ -94,6 +94,15 @@ async function doInit() {
  * Registers every face of a family with the FontFace API, once.
  * Resolves when the faces are usable by canvas text.
  */
+/** The loaded font files per family, kept so render workers can load the very same fonts (`fontSources`). */
+const faceFiles = new Map<string, { family: string; weight: string; style: string; buf: ArrayBuffer }[]>();
+
+/** The family's font files (loads the family first), as copies a worker can take. */
+export async function fontSources(name: string): Promise<{ key: string; family: string; weight: string; style: string; buf: ArrayBuffer }[]> {
+  await ensureFamily(name);
+  return (faceFiles.get(name) ?? []).map((f) => ({ ...f, key: `${f.family}|${f.weight}|${f.style}`, buf: f.buf.slice(0) }));
+}
+
 export function ensureFamily(name: string): Promise<void> {
   const existing = loading.get(name);
   if (existing) return existing;
@@ -110,6 +119,9 @@ export function ensureFamily(name: string): Promise<void> {
         });
         await ff.load();
         document.fonts.add(ff);
+        const files = faceFiles.get(name) ?? [];
+        files.push({ family: name, weight: String(face.weight), style: face.italic ? 'italic' : 'normal', buf });
+        faceFiles.set(name, files);
       } catch (e) {
         console.warn(`Font face failed: ${name} ${face.style}`, e);
       }

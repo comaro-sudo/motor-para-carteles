@@ -60,6 +60,23 @@ function pump() {
     s.busy = true;
     s.worker.postMessage(job, [job.bitmap]);
   }
+  scheduleIdleClose();
+}
+
+/**
+ * Workers close after this long with nothing to do (memory-plan.md M3): each holds its own ONNX Runtime and
+ * models (UltraFace, YuNet, SFace). They start again on the next job, so a later import only pays a short start.
+ */
+const IDLE_CLOSE_MS = 20_000;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleIdleClose() {
+  clearTimeout(idleTimer);
+  if (!slots || queue.length || slots.some((s) => s.busy)) return;
+  idleTimer = setTimeout(() => {
+    if (!slots || queue.length || slots.some((s) => s.busy)) return;
+    for (const s of slots) s.worker.terminate();
+    slots = null;
+  }, IDLE_CLOSE_MS);
 }
 
 /**

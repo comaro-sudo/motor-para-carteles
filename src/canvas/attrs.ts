@@ -156,6 +156,26 @@ export function Cutout(this: Konva.Node, imageData: ImageData) {
 const mirror3x3Cache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
 
 /**
+ * Software (CPU) canvases for offscreen renders (rust-ui-port-plan.md U1 option B): the page's default canvases
+ * may be drawn by the GPU, a render worker's by the CPU, and photo resampling then differs by a few levels.
+ * With `willReadFrequently` both use the same CPU rasteriser. `draw.ts` turns this on around a render.
+ */
+/** Mirrored-crop canvases made so far (memory report, memory-plan.md §2). */
+export const mirrorCacheStats = { made: 0, mb: 0 };
+
+let softwareCanvases = false;
+export function setSoftwareCanvases(on: boolean): void {
+  softwareCanvases = on;
+}
+/** Makes a canvas's 2D context CPU-backed (any canvas-like object with `getContext`). */
+export function softwareCanvas<T>(c: T): T {
+  const cc = c as unknown as { getContext: (type: string, opts?: object) => unknown };
+  const orig = cc.getContext.bind(cc);
+  cc.getContext = (type: string, opts?: object) => orig(type, { ...(opts ?? {}), willReadFrequently: true });
+  return c;
+}
+
+/**
  * Renders a virtual 3×3 seamless mirrored crop onto a cached canvas at native target resolution
  * (docs/plans/mirror/mirror-3x3-plan.md). Tiles outside [0, 1]×[0, 1] are flipped seamlessly across the
  * 0/1 seams and subtly darkened away from the joins (`0 → 0.5` alpha).
@@ -163,7 +183,7 @@ const mirror3x3Cache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasEleme
 export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW: number, dstH: number, faces?: ImageElement['mirrorFaces']): HTMLCanvasElement {
   const cw = Math.max(1, Math.round(dstW));
   const ch = Math.max(1, Math.round(dstH));
-  const key = `${cw}x${ch}:${crop.x.toFixed(4)},${crop.y.toFixed(4)},${crop.w.toFixed(4)},${crop.h.toFixed(4)}` + (faces ? `:${faces.style}:${faces.seed}:${faces.boxes.length}` : '');
+  const key = `${cw}x${ch}:${crop.x.toFixed(4)},${crop.y.toFixed(4)},${crop.w.toFixed(4)},${crop.h.toFixed(4)}` + (faces ? `:${faces.style}:${faces.seed}:${faces.boxes.length}` : '') + (softwareCanvases ? ':sw' : '');
   let map = mirror3x3Cache.get(img);
   if (!map) {
     map = new Map();
@@ -172,9 +192,11 @@ export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW:
   const hit = map.get(key);
   if (hit) return hit;
 
-  const c = document.createElement('canvas');
+  const c = softwareCanvases ? softwareCanvas(document.createElement('canvas')) : document.createElement('canvas');
   c.width = cw;
   c.height = ch;
+  mirrorCacheStats.made++;
+  mirrorCacheStats.mb += (cw * ch * 4) / 2 ** 20;
   const g = c.getContext('2d')!;
   const tw = cw / crop.w;
   const th = ch / crop.h;

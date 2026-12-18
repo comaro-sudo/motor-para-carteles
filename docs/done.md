@@ -456,3 +456,18 @@
   - The BRAILLE review moved to `docs/reviews/`.
   - Every path reference was rewritten: code comments, docs, `package.json`, `CLAUDE.md`.
   - `.gitignore`: tool caches (Vite, ESLint, pytest/mypy/ruff), Tauri's WixTools, `bench/tmp/`, more OS files. `bench/results/` stays tracked as A/B evidence.
+
+## 2026-12-15 — TODO items 1–3 (user: "do 1 then 2 then 3")
+- [x] 1: every check passed; the RGB PDF is byte-identical to `pdf.ts`; committed as `2b7552e` + `c7e370e`.
+- [x] 2: `scripts/bench/check.mjs`.
+  - It re-runs the A/B benchmarks and decides each switch by the rule: identical output, interleaved runs, every Rust run under the web/TS path's best, ≥ 5%.
+  - Result: **every default is the winner** (`bench/results/2026-12-15-arm64-check.json`).
+- [x] 2: U1 option B prototype (`rust-ui-port-plan.md` §4d), not wired.
+  - The editor's own Konva code in render workers (`draw.ts`, `renderWorker.ts`, `renderPool.ts`, `workerShim.ts`).
+  - **60/60 PNG and thumbnail JPEG byte-identical** to the page, once both use software canvases and the same bitmap copy of each image.
+  - Thumbnails 2.7–3.3 s vs 5.2 s today (warm); round 1 is 7.6 s (cold).
+- [x] 3: memory measured (`scripts/bench/memory-report.mjs`). Free fixes built: idle workers close after 20 s; canvases freed right after use.
+  - Idle memory 1.5–1.8 GB → **0.67 GB**, speed unchanged. The peak during import/batch stays about 2.4–2.5 GB (`memory-plan.md` §5b).
+
+## 2026-12-18 — Face search on tiles and at mirrored edges, measured (not wired)
+- [x] `model/edgeFaces.ts` (tested), `searchEdges` (`faceDetect.ts`), report `tests/e2e/edge-faces-report.e2e.mjs`, sheets `scripts/preview/edge-faces-sheet.py`. Tiles find 9 of 19 missed faces; the mirrored search finds punkis 2's cut-off member (`plans/faces/edge-faces-plan.md` §5).

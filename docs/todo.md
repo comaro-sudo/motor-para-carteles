@@ -1,72 +1,30 @@
 # TODO
 
-## What's left (reconciled 2026-12-15)
-Finished work lives in `done.md`. Rules that shape everything below:
-- **Rust A/B:** port computing functions to Rust, A/B them, and keep the faster path **only if its outputs are identical**. It switches at a repeatable gain of ≥ 5% (`CLAUDE.md`).
-- **Preview before wiring** for layout/crop changes.
+## What's left (updated 2026-12-18)
+Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
-### 1. Pending checks (stopped on request, run before using or committing)
-- [ ] Re-run the full check set on the current code:
-  - `npm run build`, `npm test`, `npm run test:e2e`, `cargo test --lib`;
-  - rebuild the exe (`npx tauri build --no-bundle`), then `npm run test:e2e:desktop`.
+### 1. Waiting for the user's decision
+- [ ] **A. Extra face search (tiles)** (`plans/faces/edge-faces-plan.md` §5): add the new finds to the detected faces? Finds 9 of the 19 faces the detector missed, for about 0.3 s more per photo. It changes crops and text on those photos, so before/after flyer sheets come first.
+- [ ] **B. Band-outline masks:** keep the web path (identical output, first batch about 19.5 s) or use only the Rust path on the desktop (about 9.8 s; 2 of 39 photos differ by 1 level)?
+- [ ] **C. One renderer in workers** for thumbnails and export (`plans/performance/rust-ui-port-plan.md` §4d): about 2× faster once warm, 60/60 identical between page and workers, but today's pixels shift slightly once (GPU → CPU).
+- [ ] **E. Crowd photos like IMPERIO:** let the pose step pick the band, or leave them to the Faces dialog (`face-detection-plan.md` Q4)?
 
-  The exe on disk may predate the per-model AI switches.
-- [ ] `node scripts/bench/u0b-native-identity.mjs`: confirm the fixed RGB PDF is now byte-identical to `pdf.ts`.
-- [ ] `node scripts/bench/bench-session.mjs`: session timings with the new per-model defaults (native face boxes, masks and inpaint off).
-- [ ] Commit everything since `6ae11be`, when the user asks. Uncommitted:
-  - soft faces;
-  - native SFace;
-  - U0/U0b and the switch changes;
-  - the benchmarks;
-  - the plans;
-  - the restructure.
+### 2. Ready to build (no decision needed)
+- [ ] **Hide the mirrored copy of faces cut by the edge** (punkis 2): the mirrored search finds her. Store `edgeFaces`, hide their copies, before/after sheets, then wire.
+- [ ] Load photos and fonts into the render workers during import, so the first round is fast too (needed for C; round 1 is 7.6 s against 5.3 s today).
+- [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
+- [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3).
 
-### 2. Speed with identical outputs (`plans/performance/`)
-- [ ] **U1, one renderer** for editor + gallery + export (`rust-ui-port-plan.md`).
-  - Rust thumbnails/export are off because they were 0/60 pixel-identical to Konva. One shared renderer brings the speed back (thumbnails 8.1 → about 6 s for ~345, export of 24 1.7 → about 0.45 s) with identical pixels by construction.
-  - The user sees a before/after preview first (letter edges may shift slightly).
-- [ ] **AI models with identical output.** Native UltraFace, u2netp and MI-GAN differ from the web path in the last digits (ORT's native vs WebAssembly kernels), so they're off.
-  - u2netp was 4× faster (16 s → 4 s of background work at import).
-  - Look for a way to run the *same* kernels on both sides, e.g. the web path everywhere vs the native path everywhere, decided per model by A/B.
-- [ ] **`--check` mode + the margin rule** in the bench scripts:
-  - interleaved runs, every new-path run faster than the old path's best, ≥ 5%, re-confirmed;
-  - per-platform defaults (ARM64 only for now; no x64 PC yet).
-- [ ] Re-test native photo import (R4) and profile the thumbnail batch per step (`rust-ab-round-2-plan.md`).
-- [ ] Later stages:
-  - U2: editor interaction in Rust/WASM.
-  - U4: native Rust UI prototype for RAM/start-up. The user accepts losing the browser build if it wins.
-  - U3: stores + actions, only with the model port (`rust-someday-plan.md`).
+### 3. Later
+- [ ] Pose model for heads (user OK'd, about 9 MB): members with hair over the face or looking down (photos 1, 8, 19). No face search can find those.
+- [ ] Member counts for the 18 unchecked BRAILLE photos: 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (`output/member-count-sheet-1/2.png`).
+- [ ] Rust UI stages U2 (editor interaction), U4 (native UI prototype), U3 (with the model port). Native import re-test: low value, its analysis isn't identical (36/38).
 
-### 3. Memory: must run on an 8 GB laptop (`plans/performance/memory-plan.md`)
-- [ ] §2: measure what holds the about 3.3 GB after a BRAILLE batch (per process, per worker, the app's caches).
-- [ ] Free fixes for every PC (no speed cost):
-  - close idle workers;
-  - don't load web copies of models the desktop runs natively;
-  - drop rarely used ONNX sessions;
-  - thumbnails as Blob URLs.
-- [ ] Tight mode on PCs under 16 GB (RAM read from Rust):
-  - decode photos on demand (LRU);
-  - cap the mirror-crop cache;
-  - a smaller Rust thumbnail cache.
-
-  Target about 1.5 GB. PCs with plenty of RAM keep today's speed.
-
-### 4. Finding every band member (`plans/faces/`)
-- [ ] **Member counts:** the user confirmed 18 of 36 BRAILLE photos through the Faces dialog (`reference/test-shows/braille/member-counts.json`).
-  - Still my guesses: photos 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (sheets: `output/member-count-sheet-1/2.png`).
-- [ ] **Edge faces** (`edge-faces-plan.md`): all 3 answers in (only hidden in mirrors; leave unexplained seams for now; search at import). Ready to build:
-  - edge-strip detection;
-  - hidden copies;
-  - preview sheets of the changed mirrored flyers first.
-- [ ] **Tiled detection + pose model for heads** (`face-detection-plan.md` §2.2, §2.4; the user OK'd the pose model, about 9 MB). Measure recall against the member counts; ship only if better.
-  - Built with both paths and A/B'd under the identical-output rule (R2/R3).
-- [ ] Open question (`face-detection-plan.md` Q4): should crowd photos (IMPERIO) be handled by the pose step (members = the big people in front), or left to the Faces dialog?
-
-### 5. Temporary settings for BRAILLE review runs (user, 2026-12-14)
+### 4. Temporary settings for BRAILLE review runs (user, 2026-12-14)
 - No editorial layout (Show details → "Layouts in batches"; `EDITORIAL=1` brings it back).
 - No B&W twins (`BW=1` brings them back). The app's own defaults are unchanged.
 
-### 6. Waiting on others / deferred by the user
+### 5. Waiting on others / deferred by the user
 - Android port (`plans/platform/android-port-plan.md`): 6 design questions.
 - One formal Acrobat Preflight (PDF/X-1a) check of a CMYK PDF by a print shop.
 - Code signing (Windows; Apple notarization) before a public release.
@@ -78,6 +36,7 @@ Finished work lives in `done.md`. Rules that shape everything below:
 - The joined-lineup "re-time the batch build on a quiet machine": done by `bench-session.mjs` (build about 1.3–2.1 s for ~345 flyers).
 - Soft faces: on by default.
 - Native SFace: identical, 4.75×.
+- Memory: the peak of about 2.4–2.5 GB during import and the first batch is OK (user, 2026-12-18), so the lean mode for PCs under 16 GB is not built. Idle is 0.67 GB.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).

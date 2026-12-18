@@ -9,150 +9,150 @@
   "runs": [
     {
       "run": 1,
-      "startupMs": 3064,
-      "w1FolderReadyMs": 9153,
-      "w3First24Ms": 13433,
-      "w3AllMs": 19844,
+      "startupMs": 3056,
+      "w1FolderReadyMs": 8496,
+      "w3First24Ms": 14189,
+      "w3AllMs": 20049,
       "photos": 39,
       "importSumMs": {
-        "decode": 2576,
-        "resize": 3313,
-        "analyze": 1829,
-        "faces": 9101,
+        "decode": 2371,
+        "resize": 3016,
+        "analyze": 1708,
+        "faces": 8405,
         "subject": 0
       },
-      "subjectMsEach": 296,
+      "subjectMsEach": 302,
       "prep": {
         "mirrors": 0,
-        "env": 135
+        "env": 130
       },
       "firstBatch": {
-        "flyers": 354,
-        "buildMs": 993,
-        "thumbsMs": 7283
+        "flyers": 337,
+        "buildMs": 1424,
+        "thumbsMs": 6746
       },
-      "held": 34,
-      "ramAfterBatchMb": 3937,
+      "held": 37,
+      "ramAfterBatchMb": 3663,
       "fingerprinted": 26,
-      "w2FingerprintsWaitMs": 1957,
-      "w4MoreMs": 408,
+      "w2FingerprintsWaitMs": 2025,
+      "w4MoreMs": 440,
       "w4More": {
         "flyers": 12,
-        "buildMs": 12,
-        "thumbsMs": 339
+        "buildMs": 16,
+        "thumbsMs": 359
       },
       "w5Export": {
         "n": 24,
         "path": "konva",
-        "totalMs": 1650,
+        "totalMs": 1655,
         "konvaRenders": 24
       },
-      "ramEndMb": 4038,
+      "ramEndMb": 3773,
       "exported": 0
     },
     {
       "run": 2,
-      "startupMs": 3033,
-      "w1FolderReadyMs": 8246,
-      "w3First24Ms": 13483,
-      "w3AllMs": 19650,
+      "startupMs": 3038,
+      "w1FolderReadyMs": 8474,
+      "w3First24Ms": 13930,
+      "w3AllMs": 19501,
       "photos": 39,
       "importSumMs": {
-        "decode": 2537,
-        "resize": 2812,
-        "analyze": 1635,
-        "faces": 8210,
+        "decode": 2465,
+        "resize": 3050,
+        "analyze": 1743,
+        "faces": 8473,
         "subject": 0
       },
-      "subjectMsEach": 290,
+      "subjectMsEach": 302,
       "prep": {
         "mirrors": 0,
-        "env": 127
+        "env": 133
       },
       "firstBatch": {
-        "flyers": 354,
-        "buildMs": 1128,
-        "thumbsMs": 7010
+        "flyers": 343,
+        "buildMs": 1188,
+        "thumbsMs": 6583
       },
-      "held": 36,
-      "ramAfterBatchMb": 4945,
+      "held": 37,
+      "ramAfterBatchMb": 3696,
       "fingerprinted": 26,
-      "w2FingerprintsWaitMs": 1904,
-      "w4MoreMs": 373,
+      "w2FingerprintsWaitMs": 1963,
+      "w4MoreMs": 395,
       "w4More": {
         "flyers": 12,
-        "buildMs": 4,
-        "thumbsMs": 325
-      },
-      "w5Export": {
-        "n": 24,
-        "path": "konva",
-        "totalMs": 1658,
-        "konvaRenders": 24
-      },
-      "ramEndMb": 5071,
-      "exported": 0
-    },
-    {
-      "run": 3,
-      "startupMs": 3028,
-      "w1FolderReadyMs": 8347,
-      "w3First24Ms": 13648,
-      "w3AllMs": 19581,
-      "photos": 39,
-      "importSumMs": {
-        "decode": 2555,
-        "resize": 2879,
-        "analyze": 1656,
-        "faces": 8275,
-        "subject": 0
-      },
-      "subjectMsEach": 294,
-      "prep": {
-        "mirrors": 0,
-        "env": 127
-      },
-      "firstBatch": {
-        "flyers": 350,
-        "buildMs": 1134,
-        "thumbsMs": 6825
-      },
-      "held": 34,
-      "ramAfterBatchMb": 3908,
-      "fingerprinted": 26,
-      "w2FingerprintsWaitMs": 1892,
-      "w4MoreMs": 419,
-      "w4More": {
-        "flyers": 12,
-        "buildMs": 15,
+        "buildMs": 8,
         "thumbsMs": 346
       },
       "w5Export": {
         "n": 24,
         "path": "konva",
-        "totalMs": 1535,
+        "totalMs": 1706,
         "konvaRenders": 24
       },
-      "ramEndMb": 4057,
+      "ramEndMb": 3874,
+      "exported": 0
+    },
+    {
+      "run": 3,
+      "startupMs": 3029,
+      "w1FolderReadyMs": 8299,
+      "w3First24Ms": 13491,
+      "w3AllMs": 19434,
+      "photos": 39,
+      "importSumMs": {
+        "decode": 2486,
+        "resize": 2821,
+        "analyze": 1635,
+        "faces": 8235,
+        "subject": 0
+      },
+      "subjectMsEach": 301,
+      "prep": {
+        "mirrors": 0,
+        "env": 131
+      },
+      "firstBatch": {
+        "flyers": 352,
+        "buildMs": 838,
+        "thumbsMs": 6796
+      },
+      "held": 34,
+      "ramAfterBatchMb": 3875,
+      "fingerprinted": 26,
+      "w2FingerprintsWaitMs": 2002,
+      "w4MoreMs": 392,
+      "w4More": {
+        "flyers": 12,
+        "buildMs": 18,
+        "thumbsMs": 319
+      },
+      "w5Export": {
+        "n": 24,
+        "path": "konva",
+        "totalMs": 1570,
+        "konvaRenders": 24
+      },
+      "ramEndMb": 3892,
       "exported": 0
     }
   ],
   "medians": {
-    "startupMs": 3033,
-    "w1FolderReadyMs": 8347,
-    "w3First24Ms": 13483,
-    "w3AllMs": 19650,
-    "firstBatch.buildMs": 1128,
-    "firstBatch.thumbsMs": 7010,
+    "startupMs": 3038,
+    "w1FolderReadyMs": 8474,
+    "w3First24Ms": 13930,
+    "w3AllMs": 19501,
+    "firstBatch.buildMs": 1188,
+    "firstBatch.thumbsMs": 6746,
     "prep.mirrors": 0,
-    "prep.env": 127,
-    "w2FingerprintsWaitMs": 1904,
-    "w4MoreMs": 408,
-    "w4More.buildMs": 12,
-    "w4More.thumbsMs": 339,
-    "w5Export.totalMs": 1650,
+    "prep.env": 131,
+    "w2FingerprintsWaitMs": 2002,
+    "w4MoreMs": 395,
+    "w4More.buildMs": 16,
+    "w4More.thumbsMs": 346,
+    "w5Export.totalMs": 1655,
     "w5Export.konvaRenders": 24,
-    "ramAfterBatchMb": 3937,
-    "ramEndMb": 4057
+    "ramAfterBatchMb": 3696,
+    "ramEndMb": 3874
   }
 }

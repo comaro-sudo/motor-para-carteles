@@ -20,7 +20,7 @@ import {
   type FolderImage,
 } from './backend';
 import { rustAb } from './rustAb';
-import { canvasToBlob, get2d, makeCanvas, type AnyCanvas } from './canvas2d';
+import { canvasToBlob, get2d, makeCanvas, releaseCanvas, type AnyCanvas } from './canvas2d';
 
 /** Imported photos are downscaled to this long side (plenty for 1080-wide social formats and A5 print). */
 export const MAX_SIDE = 2560;
@@ -56,6 +56,21 @@ export function getImage(id: string): Promise<HTMLImageElement> {
     images.set(id, p);
   }
   return p;
+}
+
+/** What the asset caches hold, for the memory report (docs/plans/performance/memory-plan.md §2). */
+export async function assetMemoryStats() {
+  let blobBytes = 0;
+  for (const b of blobs.values()) blobBytes += b.size;
+  let decoded = 0;
+  let decodedBytes = 0;
+  for (const p of images.values()) {
+    const img = await p.catch(() => null);
+    if (!img) continue;
+    decoded++;
+    decodedBytes += img.naturalWidth * img.naturalHeight * 4;
+  }
+  return { blobs: blobs.size, blobMb: +(blobBytes / 2 ** 20).toFixed(1), decodedImages: decoded, decodedMb: +(decodedBytes / 2 ** 20).toFixed(1) };
 }
 
 export function clearAssets() {
@@ -114,6 +129,7 @@ export async function relinkAsset(id: string, file: Blob): Promise<void> {
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(bmp, 0, 0, c.width, c.height);
         blob = await canvasToBlob(c, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92);
+        releaseCanvas(c);
       }
     } finally {
       bmp.close();
@@ -328,6 +344,7 @@ export async function importImageFile(file: File): Promise<Asset> {
       ctx.drawImage(bmp, 0, 0, width, height);
       const keepPng = file.type === 'image/png';
       blob = await canvasToBlob(c, keepPng ? 'image/png' : 'image/jpeg', 0.92);
+      releaseCanvas(c);
     }
     t.resize = performance.now() - tt;
     tt = performance.now();
@@ -335,7 +352,9 @@ export async function importImageFile(file: File): Promise<Asset> {
     // CPU sources differently when shrinking (up to 3 levels on ~32 % of values), whereas a GPU-backed
     // canvas uses plain bilinear matching Rust's `browser_resize` (user OK 2026-12-12;
     // docs/plans/performance/analysis-parity-plan.md → "Found 2026-12-12 (later)").
-    const analysis = analyze(...decodedPixels(bmp));
+    const decoded = decodedPixels(bmp);
+    const analysis = analyze(...decoded);
+    releaseCanvas(decoded[0]);
     t.analyze = performance.now() - tt;
     tt = performance.now();
     // Faces, so crops can aim for them (best effort: no faces → previous cropping rule).

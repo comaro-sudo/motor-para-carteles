@@ -1,6 +1,6 @@
 # Plan: find the faces at a mirrored edge before mirroring them
 
-Status: **planned (2026-12-14), no code.**
+Status: **search built and measured 2026-12-18 (§5), not wired into imports.**
 
 The user asked to plan this BRAILLE 225 (punkis 2, house) problem: the red-haired member at the bottom left stands at the photo's edge, her face was never detected, and the 3×3 mirror copies it unhidden, so it looks doubled.
 
@@ -53,3 +53,19 @@ All answered 2026-12-14 ("recommended"):
 1. Should an edge-found face also **count as a member** (the crop must keep it whole), or only be hidden in mirrors? **User: only hidden** (the lower score finds more false faces).
 2. Safety net for an unexplained band at a mirrored seam: **(a)** don't mirror that side, **(b)** hide that strip, or **(c)** leave it? **User: (c) for now**, then decide from the preview.
 3. Edge search at import (+150–300 ms per photo) or only for photos that get mirrored? **User: at import**, in the same worker pool.
+
+## 5. Measured (2026-12-18)
+`node tests/e2e/run.mjs edge-faces-report` (about 50 s), on the 36 BRAILLE photos. The truth is the faces the user marked on 18 of them; the detector had missed 19. Sheets: `output/face-search-tiles-2026-12-18.png`, `output/face-search-mirrored-2026-12-18.png`.
+
+**§2.1's strips were wrong.** A full-height side strip of a portrait photo is limited by its height, so the detector sees it no larger than in the whole photo. Built instead (`model/edgeFaces.ts`, `searchEdges` in `faceDetect.ts`): overlapping windows shown twice as large ("tiles"), and the photo extended with its own mirror image ("mirrored"), which turns a half face into a whole one.
+
+| Search, score ≥ 0.75 | Missed faces found | False finds | Per photo |
+|---|---:|---|---:|
+| Tiles | **9 of 19** (punkis 3: all 3 missing, so 5 of 5) | 1: a jacket logo (35) | 309 ms |
+| Mirrored | 1 of 19: **punkis 2's cut-off member** | 2: a lamp (19), a blurred passer-by's corner (24) | 65 ms |
+
+- Also found, real people but not members: the crowd in IMPERIO (22) and two background figures (30).
+- Zoom 3 and YuNet on the mirrored photo found fewer, or added more false finds.
+- Not findable by any face search: hair over the whole face (1, 8), turned away in smoke (19). That needs the pose model.
+- Small sample: one cut-off face. Treat the mirrored result as promising, not proven.
+- So: **mirrored finds only hide mirrored copies** (a false one just blurs a bit of mirrored background). **Tile finds could become real faces**, which moves crops and text: the user decides, with flyer sheets first.

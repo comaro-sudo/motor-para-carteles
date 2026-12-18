@@ -94,7 +94,7 @@ try {
   console.log(JSON.stringify(result, null, 2));
   const dir = path.join(ROOT, 'bench/results');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${new Date().toISOString().slice(0, 10)}-${os.arch()}-face-ids.json`), JSON.stringify(result, null, 2));
+  fs.writeFileSync(path.resolve(dir, process.env.BENCH_OUT || `${new Date().toISOString().slice(0, 10)}-${os.arch()}-face-ids.json`), JSON.stringify(result, null, 2));
   await browser.disconnect();
 } finally {
   try {

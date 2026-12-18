@@ -1,0 +1,167 @@
+[
+  {
+    "name": "start",
+    "totalMb": 304,
+    "byKind": {
+      "rust-exe": 7,
+      "main": 37,
+      "crashpad-handler": 3,
+      "gpu-process": 187,
+      "utility": 22,
+      "renderer": 48
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 0,
+      "blobMb": 0,
+      "decodedImages": 0,
+      "decodedMb": 0,
+      "thumbs": 0,
+      "thumbsMb": 0,
+      "variants": 0
+    },
+    "workers": 0,
+    "workerHeapMb": 0,
+    "pageHeapMb": 9.3,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "http://tauri.localhost/",
+        "usedMb": 4.8,
+        "totalMb": 9.3
+      }
+    ]
+  },
+  {
+    "name": "folder ready",
+    "totalMb": 2326,
+    "byKind": {
+      "rust-exe": 8,
+      "main": 61,
+      "crashpad-handler": 3,
+      "gpu-process": 1373,
+      "utility": 22,
+      "renderer": 859
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 39,
+      "blobMb": 17.4,
+      "decodedImages": 0,
+      "decodedMb": 0,
+      "thumbs": 0,
+      "thumbsMb": 0,
+      "variants": 0
+    },
+    "workers": 0,
+    "workerHeapMb": 0,
+    "pageHeapMb": 14,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "http://tauri.localhost/",
+        "usedMb": 4.2,
+        "totalMb": 14
+      }
+    ]
+  },
+  {
+    "name": "first batch",
+    "totalMb": 2528,
+    "byKind": {
+      "rust-exe": 61,
+      "main": 66,
+      "crashpad-handler": 4,
+      "gpu-process": 1541,
+      "utility": 23,
+      "renderer": 833
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 76,
+      "blobMb": 19,
+      "decodedImages": 38,
+      "decodedMb": 374,
+      "thumbs": 356,
+      "thumbsMb": 36.3,
+      "variants": 356
+    },
+    "workers": 0,
+    "workerHeapMb": 0,
+    "pageHeapMb": 46,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "http://tauri.localhost/",
+        "usedMb": 18,
+        "totalMb": 46
+      }
+    ]
+  },
+  {
+    "name": "fingerprints",
+    "totalMb": 2543,
+    "byKind": {
+      "rust-exe": 61,
+      "main": 66,
+      "crashpad-handler": 4,
+      "gpu-process": 1536,
+      "utility": 23,
+      "renderer": 853
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 76,
+      "blobMb": 19,
+      "decodedImages": 38,
+      "decodedMb": 374,
+      "thumbs": 356,
+      "thumbsMb": 36.3,
+      "variants": 356
+    },
+    "workers": 0,
+    "workerHeapMb": 0,
+    "pageHeapMb": 51.3,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "http://tauri.localhost/",
+        "usedMb": 33.9,
+        "totalMb": 51.3
+      }
+    ]
+  },
+  {
+    "name": "idle 30 s + GC",
+    "totalMb": 1788,
+    "byKind": {
+      "rust-exe": 60,
+      "main": 59,
+      "crashpad-handler": 3,
+      "gpu-process": 1007,
+      "utility": 22,
+      "renderer": 637
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 76,
+      "blobMb": 19,
+      "decodedImages": 38,
+      "decodedMb": 374,
+      "thumbs": 356,
+      "thumbsMb": 36.3,
+      "variants": 356
+    },
+    "workers": 0,
+    "workerHeapMb": 0,
+    "pageHeapMb": 12.5,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "http://tauri.localhost/",
+        "usedMb": 11.8,
+        "totalMb": 12.5
+      }
+    ]
+  }
+]

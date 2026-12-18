@@ -159,7 +159,7 @@ try {
   });
   console.log('text/inpaint', JSON.stringify(out.ai));
   fs.mkdirSync(path.join(ROOT, 'bench/results'), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toISOString().slice(0, 10)}-${os.arch()}-u0b.json`), JSON.stringify(out, null, 2));
+  fs.writeFileSync(path.resolve(ROOT, 'bench/results', process.env.BENCH_OUT || `${new Date().toISOString().slice(0, 10)}-${os.arch()}-u0b.json`), JSON.stringify(out, null, 2));
   await browser.disconnect();
 } finally {
   try {

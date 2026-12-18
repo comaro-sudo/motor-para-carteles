@@ -136,6 +136,45 @@ These are the speed gains U1 can win back with identical output.
 - As with YuNet (R1), the differences are ORT's different kernels: native CPU/DirectML against WebAssembly/WebGPU. No setting removes them.
 - Getting the masks and inpaint speed back with identical output would need the **same** kernels on both sides. That's the same problem as U1 for drawing: one implementation.
 
+## 4d. U1, option B: the editor's own Konva code in render workers (prototype 2026-12-15, not wired)
+
+Instead of matching the browser's text and resampling from Rust (cosmic-text, tiny-skia; 0/60 identical in U0), run **the same Konva drawing code** in a pool of Web Workers.
+
+**Code:**
+- `src/canvas/draw.ts`: `drawDoc`, shared by `render.ts` and the worker.
+- `workerShim.ts`: OffscreenCanvas for `document.createElement('canvas')`; Konva runs in its non-browser mode.
+- `renderWorker.ts`, `renderPool.ts`: images and fonts are sent once per worker.
+- `fonts.ts` `fontSources`.
+
+**Test:** `node scripts/bench/u1-worker-render.mjs` (release exe, 60 BRAILLE flyers, 332 thumbnails, 3 interleaved rounds). Diagnosis: `scripts/bench/diag-worker-render.mjs`.
+
+| Try | Identical PNG | Identical thumbnail JPEG |
+|---|---:|---:|
+| Page (default canvases) vs worker | 1/60 | 2/60 |
+| Both on **software** (CPU) canvases (`willReadFrequently`; `drawDoc(…, software)`) | 39/60 | 5/60 |
+| … and both drawing the **same bitmap copy** of each image (`renderBitmap`), not `<img>` on the page | **60/60** | **60/60** |
+
+**Why the first two tries differed:**
+- The page's default canvases are GPU-backed and a worker's are CPU-backed, so photo resampling differed by up to about 35 levels. Text differed by 1–2 levels at letter edges.
+- Then the logos with transparency (tint/outline): an `<img>` and an `ImageBitmap` hold alpha differently.
+- The page drawn twice is always identical (12/12).
+
+**Speed (thumbnails, 332 flyers):**
+
+| Path | Round 1 (cold) | Rounds 2–3 |
+|---|---:|---:|
+| Today: page, GPU | 5.3 s | 5.1–5.2 s |
+| Page, software | 13.2 s | 12.5–13.4 s |
+| **Workers, software (3 workers)** | 7.6 s | **2.7–3.3 s** |
+
+**What it would take to switch (needs the user's decision):**
+1. **Software rendering becomes the one renderer** for thumbnails and exports (the worker pool, with the page's software path as fallback).
+   - Today's GPU-drawn images shift slightly, **once** (most pixels off by 5–35 levels on photos).
+   - From then on, gallery, export, page and workers all give the same pixels, **on every PC whatever its graphics card**. GPU output can vary between machines and drivers.
+   - The on-screen editor stays Konva on the GPU: it's a display, not a stored output.
+2. **Cold start:** round 1 is slower than today (7.6 s vs 5.3 s) because every photo and font goes to each worker first. To pass the rule (every run faster), send photos and fonts to the workers during import, before the first batch, and re-measure.
+3. The Rust thumbnail/export renderer (`thumbs.rs`) then has no role. It stays behind its switch (off), and is proposed for removal after two lost rounds (§4.4 of round 2).
+
 ## 5. Answers (user, 2026-12-15)
 1. **Yes:** if U0 shows the Rust thumbnails/export aren't pixel-identical to Konva, `nativeThumbs` and `nativeExport` go off until U1 makes them identical (the rule wins over speed).
 2. **Acceptable:** a native Rust UI (U4) may end the browser build if its numbers are good.

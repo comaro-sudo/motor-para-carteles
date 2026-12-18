@@ -6,7 +6,8 @@
 import type { InferenceSession } from 'onnxruntime-web';
 import type { Crop } from '../model/types';
 import { aiUltraface } from './backend';
-import { get2d, makeCanvas } from './canvas2d';
+import { get2d, makeCanvas, releaseCanvas } from './canvas2d';
+import { edgeWindows, fromWindow } from '../model/edgeFaces';
 
 const W = 320;
 const H = 240;
@@ -204,4 +205,21 @@ async function detectPass(src: CanvasImageSource, w: number, h: number, pass: Pa
     if (box.w > 0.005 && box.h > 0.005) found.push({ box, score });
   }
   return found;
+}
+
+/**
+ * Every detection (score ≥ `minScore`) in the windows along the photo's edges, in photo fractions
+ * (edge-faces-plan.md). Not used by imports yet: preview and measurement first.
+ */
+export async function searchEdges(src: CanvasImageSource, w: number, h: number, minScore = NEAR_MISS, zoom = 2): Promise<{ box: Crop; score: number }[]> {
+  const out: { box: Crop; score: number }[] = [];
+  for (const win of edgeWindows(w, h, zoom)) {
+    const pw = Math.max(1, Math.round(win.w * w));
+    const ph = Math.max(1, Math.round(win.h * h));
+    const c = makeCanvas(pw, ph);
+    get2d(c).drawImage(src, Math.round(win.x * w), Math.round(win.y * h), pw, ph, 0, 0, pw, ph);
+    for (const f of await detectPass(c, pw, ph, { stepped: true, stretch: false, minScore })) out.push({ box: fromWindow(f.box, win), score: f.score });
+    releaseCanvas(c);
+  }
+  return out;
 }
