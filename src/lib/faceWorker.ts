@@ -12,7 +12,7 @@ import { detectFacesAndCandidates, type FaceCandidate } from './faceDetect';
 import { alignedFaces, computeFaceIds, webYunet } from './faceIds';
 
 self.onmessage = async (e: MessageEvent) => {
-  const { id, bitmap, threshold, boxes, align } = e.data as { id: number; bitmap: ImageBitmap; threshold?: number; boxes?: Crop[]; align?: boolean };
+  const { id, bitmap, threshold, tiles, boxes, align } = e.data as { id: number; bitmap: ImageBitmap; threshold?: number; tiles?: boolean; boxes?: Crop[]; align?: boolean };
   if (boxes && align) {
     let aligned: { box: Crop; px: Uint8ClampedArray }[] = [];
     try {
@@ -41,7 +41,7 @@ self.onmessage = async (e: MessageEvent) => {
   let faces: Crop[] = [];
   let candidates: FaceCandidate[] = [];
   try {
-    ({ faces, candidates } = await detectFacesAndCandidates(bitmap, bitmap.width, bitmap.height, threshold));
+    ({ faces, candidates } = await detectFacesAndCandidates(bitmap, bitmap.width, bitmap.height, threshold, tiles));
   } catch (err) {
     console.warn('face detection failed', err);
   } finally {

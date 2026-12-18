@@ -471,3 +471,6 @@
 
 ## 2026-12-18 — Face search on tiles and at mirrored edges, measured (not wired)
 - [x] `model/edgeFaces.ts` (tested), `searchEdges` (`faceDetect.ts`), report `tests/e2e/edge-faces-report.e2e.mjs`, sheets `scripts/preview/edge-faces-sheet.py`. Tiles find 9 of 19 missed faces; the mirrored search finds punkis 2's cut-off member (`plans/faces/edge-faces-plan.md` §5).
+- [x] Extra face search on at import (user OK'd the before/after flyers) (`addTileFaces`; BRAILLE 332 → 340 flyers, held back 42 → 34).
+- [x] `memberFaces`: a smaller member outside the band outline counts from 40 % size when the outline holds half the faces or fewer (dependientes' drummer was cut out of the posters).
+- [x] Band outlines run in Rust by default (user exception to the identical-output rule); the model is released after 20 s idle (`ai_release_subject`). Not yet measured in a rebuilt exe.

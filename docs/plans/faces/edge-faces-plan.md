@@ -1,6 +1,6 @@
 # Plan: find the faces at a mirrored edge before mirroring them
 
-Status: **search built and measured 2026-12-18 (§5), not wired into imports.**
+Status: **tile search on at import since 2026-12-18 (§6); hiding the mirrored copies of edge-cut faces is next.**
 
 The user asked to plan this BRAILLE 225 (punkis 2, house) problem: the red-haired member at the bottom left stands at the photo's edge, her face was never detected, and the 3×3 mirror copies it unhidden, so it looks doubled.
 
@@ -69,3 +69,11 @@ All answered 2026-12-14 ("recommended"):
 - Not findable by any face search: hair over the whole face (1, 8), turned away in smoke (19). That needs the pose model.
 - Small sample: one cut-off face. Treat the mirrored result as promising, not proven.
 - So: **mirrored finds only hide mirrored copies** (a false one just blurs a bit of mirrored background). **Tile finds could become real faces**, which moves crops and text: the user decides, with flyer sheets first.
+
+## 6. Tiles at import: on (user OK'd the flyers, 2026-12-18)
+The user said yes to the search. `addTileFaces` (`model/edgeFaces.ts`) adds new finds to the detector's own, whose boxes stay exactly as they were. It skips photos with more than 6 faces already (crowds) and finds under a quarter of the smallest known face. Switch: `setTileSearch` (`faces.ts`), `TILES=1` in the BRAILLE run. Sheets: `output/face-search-flyers-1…5.png`, `output/face-search-dependientes-fixed.png` (`scripts/preview/batch-before-after.py`).
+
+- Full BRAILLE run: 332 → 340 flyers, held back 42 → 34, 46 changed, 8 new, none lost. Faces: punkis 3 2 → 5, punkis 4 (1) 0 → 2, punkis 4 (5) 4 → 5, dependientes 1 → 2, two stage photos 0 → 1, punkis 4 (3) 4 → 7 (background people, no flyer changed). The jacket logo was not picked up in this run.
+- **Fixed on the way:** the dependientes posters lost the drummer. `memberFaces` dropped him as "outside the outline and under half the guitarist's size" (46 %). When the outline holds half the faces or fewer, 40 % is now enough. No other BRAILLE photo changes; the wall-poster test (28 %) still passes. One real photo supports the 40 %.
+- Weak spots left: in stage photo 7 the poster now shows the singer but cuts the guitarist (only the singer's face is found); punkis 3 posters 234 and 236 get a very small lineup to keep all 5 faces clear.
+- Photo import in the browser run: 9.6 s → 13.8 s for 36 photos (two runs at once, so only indicative).

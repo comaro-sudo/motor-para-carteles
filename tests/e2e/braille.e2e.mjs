@@ -32,6 +32,8 @@ export default async function () {
   // FLYER_SEED=<n> makes a NEW batch in output/batch-<n>/ instead (the regression set is left alone).
   const seed = Number(process.env.FLYER_SEED) || 20270116;
   await page.evaluate((s) => (window.__flyerSeed = s), seed);
+  // TILES=1 / TILES=0: the closer face search at import on or off (edge-faces-plan.md §5).
+  if (process.env.TILES) await page.evaluate((on) => window.__flyer.setTileSearch(on), process.env.TILES === '1');
   const filled = await fillShow(page, {
     photos,
     bandLogo: logo && path.join(src, logo),

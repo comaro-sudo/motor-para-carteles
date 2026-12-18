@@ -62,11 +62,13 @@ function guessMembers(faces: Crop[], a?: Asset): Crop[] {
       // When the mask holds fewer than half of the faces it missed the band (dark photo), not the
       // other way round: then a face of similar size is a member wherever it is (user, 2026-12-13:
       // BRAILLE punkis 4 (2) has 5 members, the mask held 1 face, the one on top was cut off in 639/642/652).
-      const maskMissed = inSubject.length * 2 < faces.length;
+      // Half is enough, and from 40 % of the size up: dependientes' drummer, behind the guitarist the mask did
+      // hold, is 46 % of his size and was cut out of the posters (2026-12-18). Wall posters are smaller still.
+      const maskMissed = inSubject.length * 2 <= faces.length;
       const groupMate = (f: Crop) =>
         inSubject.some((m) => {
           const ratio = (f.w * f.h) / (m.w * m.h);
-          return ratio >= 0.5 && ratio <= 2 && (maskMissed || Math.abs(cy(f) - cy(m)) <= 1.5 * Math.max(f.h, m.h));
+          return ratio >= (maskMissed ? 0.4 : 0.5) && ratio <= 2 && (maskMissed || Math.abs(cy(f) - cy(m)) <= 1.5 * Math.max(f.h, m.h));
         });
       return faces.filter((f) => inSubject.includes(f) || groupMate(f));
     }

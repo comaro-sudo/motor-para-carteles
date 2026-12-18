@@ -46,7 +46,7 @@ export const rustAb: RustAbFlags = {
   nativeExport: false, // off 2026-12-15: same reason (user rule: A/B winners need identical outputs)
   nativeFaceIds: true,
   nativeFaces: false,
-  nativeMasks: false,
+  nativeMasks: true, // user exception 2026-12-18: 37/39 identical (2 differ by one level), first batch about twice as fast
   nativeText: true,
   nativeInpaint: false,
 };

@@ -4,18 +4,19 @@
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
-- [ ] **A. Extra face search (tiles)** (`plans/faces/edge-faces-plan.md` §5): add the new finds to the detected faces? Finds 9 of the 19 faces the detector missed, for about 0.3 s more per photo. It changes crops and text on those photos, so before/after flyer sheets come first.
-- [ ] **B. Band-outline masks:** keep the web path (identical output, first batch about 19.5 s) or use only the Rust path on the desktop (about 9.8 s; 2 of 39 photos differ by 1 level)?
-- [ ] **C. One renderer in workers** for thumbnails and export (`plans/performance/rust-ui-port-plan.md` §4d): about 2× faster once warm, 60/60 identical between page and workers, but today's pixels shift slightly once (GPU → CPU).
-- [ ] **E. Crowd photos like IMPERIO:** let the pose step pick the band, or leave them to the Faces dialog (`face-detection-plan.md` Q4)?
+- Nothing right now.
 
-### 2. Ready to build (no decision needed)
+### 2. Next, in this order
+- [ ] **Finish the Rust outlines** (on in the code; the one exception to the identical-output rule). Rebuild the exe (the installed one is from 2026-12-15), run the desktop test, then measure the first batch and the idle memory on a quiet PC. Expected from earlier runs, not confirmed: first batch about 19.5 s → 10 s.
 - [ ] **Hide the mirrored copy of faces cut by the edge** (punkis 2): the mirrored search finds her. Store `edgeFaces`, hide their copies, before/after sheets, then wire.
-- [ ] Load photos and fonts into the render workers during import, so the first round is fast too (needed for C; round 1 is 7.6 s against 5.3 s today).
+- [ ] One renderer in workers for thumbnails and export (`plans/performance/rust-ui-port-plan.md` §4d): load photos and fonts into the workers during import, so the first round is fast too, then show the user a comparison (round 1 is 7.6 s against 5.3 s today).
+- [ ] **Port the helper scripts to Rust** (user: yes, 2026-12-18), one at a time: same output as the original on the same inputs, then time both, keep the faster, delete the other, record in `docs/ab-results.md`. Order: `scripts/preview/*.py` (sheets), then `scripts/build/` and `scripts/setup/`, then `scripts/bench/*.mjs`. Code that runs inside the app's web page stays JavaScript.
 - [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
 - [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3).
 
 ### 3. Later
+- [ ] Crowd photos (IMPERIO): marked by hand for now. Idea from the user: detect instruments and who is holding them (`face-detection-plan.md` Q4).
+- [ ] Face search weak spots: posters 053/054 cut the guitarist (only the singer is found); posters 234/236 get a very small lineup.
 - [ ] Pose model for heads (user OK'd, about 9 MB): members with hair over the face or looking down (photos 1, 8, 19). No face search can find those.
 - [ ] Member counts for the 18 unchecked BRAILLE photos: 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (`output/member-count-sheet-1/2.png`).
 - [ ] Rust UI stages U2 (editor interaction), U4 (native UI prototype), U3 (with the model port). Native import re-test: low value, its analysis isn't identical (36/38).

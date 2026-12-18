@@ -106,6 +106,15 @@ describe('making the companion only when it can be used', () => {
     expect(mirrorUseful(asset, POSTER)).toBe(false);
   });
 
+  it('keeps a smaller member behind the one the mask holds (dependientes, 2026-12-18)', async () => {
+    const { memberFaces } = await import('../mirror');
+    const guitarist = { x: 0.331, y: 0.255, w: 0.127, h: 0.12 };
+    const drummer = { x: 0.774, y: 0.523, w: 0.077, h: 0.092 };
+    const subject = Array.from({ length: 24 * 32 }, (_, i) => ((i % 24) / 24 >= 0.2 && (i % 24) / 24 <= 0.55 ? 1 : 0));
+    const a = makeAsset({ width: 1440, height: 1440, analysis: { faces: [guitarist, drummer], subject } as Asset['analysis'] });
+    expect(memberFaces([guitarist, drummer], a)).toHaveLength(2);
+  });
+
   it('keeps members the mask missed when they line up with the band (busy wall; user 2026-11-24)', async () => {
     const { memberFaces, mirrorUseful } = await import('../mirror');
     // BRAILLE's 213 Quintas photo: four members in a row, the mask only found two (x 0.34 and 0.83).

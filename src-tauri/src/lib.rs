@@ -18,6 +18,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ai::ai_subject_backend,
             ai::ai_subject_mask,
+            ai::ai_release_subject,
             ai::ai_ultraface,
             ai::ai_ppocr_det,
             ai::ai_migan_inpaint,

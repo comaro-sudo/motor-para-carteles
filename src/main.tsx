@@ -18,7 +18,7 @@ import * as experimental from "./model/effects/experimental";
 import { useDoc } from "./store/docStore";
 import { useProject } from "./store/projectStore";
 import { refreshMemberModel } from "./lib/faceLearning";
-import { fingerprintFaces } from "./lib/faces";
+import { fingerprintFaces, setTileSearch } from "./lib/faces";
 import { renderInWorker, setBitmapOptions } from "./canvas/renderPool";
 import { mirrorCacheStats } from "./canvas/attrs";
 import { searchEdges } from "./lib/faceDetect";
@@ -47,7 +47,7 @@ refreshMemberModel();
   clean: { cleanPhoto, cleanLogo, dupes },
   photoResolution, useProject, useDoc, actions, renderPng, renderThumbnail,
   importImage: importImageFile, importTimings, batchTimings, prepTimings, openFromJson,
-  isImagingWasmReady, backfillFaceIds, setSoftFaces,
+  isImagingWasmReady, backfillFaceIds, setSoftFaces, setTileSearch,
   ab: {
     flags: rustAb, setFlags: setRustAb, initImagingWasm,
     ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf },

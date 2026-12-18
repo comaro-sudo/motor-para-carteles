@@ -7,7 +7,7 @@
  * Best effort: when the model can't run, photos simply have no mask.
  */
 import { getBlob } from './assets';
-import { aiSubjectBackend, aiSubjectMask, inTauri } from './backend';
+import { aiSubjectBackend, aiReleaseSubject, aiSubjectMask, inTauri } from './backend';
 import { get2d, makeCanvas } from './canvas2d';
 import { rustAb } from './rustAb';
 import { maskToBytes, maskToGrid, SIZE } from './subjectMath';
@@ -110,6 +110,9 @@ function scheduleIdleClose(slots: Slot[]) {
   }, IDLE_CLOSE_MS);
 }
 
+let nativeRunning = 0;
+let nativeIdleTimer: ReturnType<typeof setTimeout> | undefined;
+
 async function runNativeSubject(bitmap: ImageBitmap): Promise<{ grid: number[]; mask: Uint8Array }> {
   const t0 = performance.now();
   const c = makeCanvas(SIZE, SIZE);
@@ -117,7 +120,15 @@ async function runNativeSubject(bitmap: ImageBitmap): Promise<{ grid: number[]; 
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height, 0, 0, SIZE, SIZE);
   bitmap.close();
-  const y = await aiSubjectMask(ctx.getImageData(0, 0, SIZE, SIZE).data);
+  clearTimeout(nativeIdleTimer);
+  nativeRunning++;
+  let y: Float32Array;
+  try {
+    y = await aiSubjectMask(ctx.getImageData(0, 0, SIZE, SIZE).data);
+  } finally {
+    // Like the web workers: let go of the model after a while with nothing to do (memory-plan.md M5).
+    if (--nativeRunning === 0) nativeIdleTimer = setTimeout(() => void aiReleaseSubject().catch(() => {}), IDLE_CLOSE_MS);
+  }
   subjectStats.ms.push(performance.now() - t0);
   if (!subjectStats.ep || !subjectStats.ep.startsWith('ort-')) {
     subjectStats.ep = (await aiSubjectBackend()) ?? 'ort-cpu';

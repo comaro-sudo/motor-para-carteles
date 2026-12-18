@@ -336,6 +336,11 @@ export async function aiSubjectBackend(): Promise<'ort-directml' | 'ort-cpu' | n
   return invoke<'ort-directml' | 'ort-cpu' | null>('ai_subject_backend');
 }
 
+/** Frees the native u2netp session (about 0.7 GB with DirectML); the next mask loads it again. */
+export async function aiReleaseSubject(): Promise<void> {
+  if (inTauri) await invoke('ai_release_subject');
+}
+
 /** Runs `u2netp.onnx` natively on 320×320 RGBA bytes; returns 320×320 float32 output. */
 export async function aiSubjectMask(rgba: Uint8ClampedArray): Promise<Float32Array> {
   const buf = await invoke<ArrayBuffer>('ai_subject_mask', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength));

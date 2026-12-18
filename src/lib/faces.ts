@@ -24,7 +24,13 @@ type Found = { faces: Crop[]; candidates: FaceCandidate[] };
 type FaceIds = { box: Crop; id: string }[];
 type Aligned = { box: Crop; px: Uint8ClampedArray }[];
 const waiting = new Map<number, (data: { faces?: Crop[]; candidates?: FaceCandidate[]; ids?: FaceIds; aligned?: Aligned }) => void>();
-const queue: { id: number; bitmap: ImageBitmap; threshold?: number; boxes?: Crop[]; align?: boolean }[] = [];
+const queue: { id: number; bitmap: ImageBitmap; threshold?: number; tiles?: boolean; boxes?: Crop[]; align?: boolean }[] = [];
+
+/** Second, closer face search at import (edge-faces-plan.md §6). On since the user OK'd the before/after flyers, 2026-12-18. */
+let tileSearch = true;
+export function setTileSearch(on: boolean): void {
+  tileSearch = on;
+}
 
 /** Workers in the pool: one per spare core, 1–3 (each holds its own 1.2 MB model). */
 export const FACE_WORKERS = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency || 2) - 1));
@@ -99,13 +105,13 @@ export async function detectFacesFull(src: CanvasImageSource, w: number, h: numb
       console.warn('native ultraface failed, falling back to web worker', e);
     }
   }
-  if (!pool()) return detectFacesAndCandidates(src, w, h, threshold);
+  if (!pool()) return detectFacesAndCandidates(src, w, h, threshold, tileSearch);
   // A copy for the worker (the caller keeps using its own bitmap).
   const bitmap = await createImageBitmap(src as ImageBitmapSource);
   const id = nextId++;
   return new Promise<Found>((resolve) => {
     waiting.set(id, (d) => resolve({ faces: d.faces ?? [], candidates: d.candidates ?? [] }));
-    queue.push({ id, bitmap, threshold });
+    queue.push({ id, bitmap, threshold, tiles: tileSearch });
     pump();
   });
 }

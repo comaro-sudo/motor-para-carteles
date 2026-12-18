@@ -226,6 +226,13 @@ pub async fn ai_subject_mask(
     Ok(tauri::ipc::Response::new(out))
 }
 
+/// Drops the u2netp session (DirectML holds about 0.7 GB for it); the next mask loads it again.
+#[tauri::command]
+pub async fn ai_release_subject(state: tauri::State<'_, AiState>) -> Result<(), String> {
+    let slot = Arc::clone(&state.u2netp);
+    tauri::async_runtime::spawn_blocking(move || *slot.lock().unwrap() = None).await.map_err(|e| e.to_string())
+}
+
 /// Runs `ultraface-RFB-320.onnx` on raw 320×240 RGBA bytes + `x-min-score` header.
 /// Returns `[x1, y1, x2, y2, score]` detections above `min_score`.
 #[tauri::command]

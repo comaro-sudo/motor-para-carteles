@@ -71,10 +71,13 @@ const def = (k) => {
   const m = src.match(new RegExp(`^\\s*${k}:\\s*(true|false)`, 'm'));
   return m ? m[1] === 'true' : undefined;
 };
+/** Exceptions the user made to the identical-output rule. */
+const ALLOWED = { nativeMasks: 'user exception 2026-12-18 (2 of 39 masks differ by one level)' };
 let bad = 0;
 const rows = Object.entries(switches).map(([k, v]) => {
   const now = def(k);
-  const ok = now === v.rustWins;
+  const ok = now === v.rustWins || k in ALLOWED;
+  if (k in ALLOWED) v.why += ` · ${ALLOWED[k]}`;
   if (!ok) bad++;
   return { switch: k, default: now, shouldBe: v.rustWins, ok, ...v };
 });

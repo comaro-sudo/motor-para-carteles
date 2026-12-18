@@ -52,3 +52,26 @@ export function newEdgeFaces(found: { box: Crop; score: number }[], known: Crop[
   }
   return out;
 }
+
+/** More faces than this from the normal search is a crowd (as `facesUnsure`): looking closer only adds audience. */
+const CROWD = 6;
+/** A find much smaller than every known face is background (a poster, someone far away). */
+const MIN_AREA_SHARE = 0.25;
+
+/**
+ * The detector's faces plus the ones only the enlarged windows show (user, 2026-12-18: "yes to the face search").
+ * Known faces keep their exact boxes, so photos with nothing new to find don't change.
+ */
+export function addTileFaces(known: Crop[], found: { box: Crop; score: number }[], minScore: number): { faces: Crop[]; added: { box: Crop; score: number }[] } {
+  if (known.length > CROWD) return { faces: known, added: [] };
+  const area = (b: Crop) => b.w * b.h;
+  const least = known.length ? MIN_AREA_SHARE * Math.min(...known.map(area)) : 0;
+  const added: { box: Crop; score: number }[] = [];
+  for (const f of [...found].sort((a, b) => b.score - a.score)) {
+    if (f.score < minScore || area(f.box) < least) continue;
+    if (known.some((k) => sameFace(k, f.box)) || added.some((a) => sameFace(a.box, f.box))) continue;
+    added.push(f);
+  }
+  if (!added.length) return { faces: known, added };
+  return { faces: [...known, ...added.map((a) => a.box)].sort((a, b) => area(b) - area(a)).slice(0, 12), added };
+}
