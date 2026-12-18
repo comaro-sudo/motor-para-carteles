@@ -53,6 +53,29 @@ export function newEdgeFaces(found: { box: Crop; score: number }[], known: Crop[
   return out;
 }
 
+/** How much of its own mirror image a photo is extended with, per side, to make faces cut by the edge whole. */
+export const MIRROR_PAD = 0.25;
+
+/** A box on the extended photo → the part of it inside the photo, or undefined when it's only in the mirror. */
+export function fromMirrorPad(b: Crop): Crop | undefined {
+  const k = 1 + 2 * MIRROR_PAD;
+  const x0 = Math.max(0, b.x * k - MIRROR_PAD);
+  const y0 = Math.max(0, b.y * k - MIRROR_PAD);
+  const x1 = Math.min(1, (b.x + b.w) * k - MIRROR_PAD);
+  const y1 = Math.min(1, (b.y + b.h) * k - MIRROR_PAD);
+  return x1 - x0 > 0.01 && y1 - y0 > 0.01 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : undefined;
+}
+
+/** Faces found on the extended photo that the edge really cuts, and that aren't known faces. */
+export function cutFaces(found: { box: Crop; score: number }[], known: Crop[], minScore: number): Crop[] {
+  const touches = (b: Crop) => b.x < 0.005 || b.y < 0.005 || b.x + b.w > 0.995 || b.y + b.h > 0.995;
+  const inside = found.flatMap((f) => {
+    const box = fromMirrorPad(f.box);
+    return box && touches(box) ? [{ box, score: f.score }] : [];
+  });
+  return newEdgeFaces(inside, known, minScore).map((f) => f.box);
+}
+
 /** More faces than this from the normal search is a crowd (as `facesUnsure`): looking closer only adds audience. */
 const CROWD = 6;
 /** A find much smaller than every known face is background (a poster, someone far away). */

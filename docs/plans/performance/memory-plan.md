@@ -90,6 +90,17 @@ Then rank §1 by measured size and fix the biggest first.
 - **Speed** (`bench-session.mjs`, median of 3): every step within ±5% of before. First batch 19.5 s vs 19.7 s, thumbnails 6.7 s vs 7.0 s, import 8.5 s vs 8.3 s.
 - **Left:** the **peak during import and the first batch (about 2.4–2.5 GB)**, when all workers are busy. The steady state is well under the 1.5 GB target. Options for the tight mode (§7) on PCs under 16 GB: fewer face workers (1 instead of 3), photos decoded on demand. Whether the peak needs it on an 8 GB laptop is the user's call.
 
+## 5c. With the Rust outlines (2026-12-18)
+`memory-report.mjs`, rebuilt exe, private memory:
+
+| Checkpoint | Web outlines (§5b) | Rust outlines |
+|---|---:|---:|
+| Folder imported | 2.55 GB | 2.34 GB |
+| First batch | 2.43 GB | **1.77 GB** |
+| Idle 30 s | 0.67 GB | 0.76 GB |
+
+The model's 0.7 GB in the exe is released after 20 s idle (683 → 66 MB), as intended. Speeds are still to be measured: another project was compiling (65–85 % CPU), which made every step about 3× slower.
+
 ## 6. Questions for the user (answered 2026-12-15)
 1. **Target:** **User: it must run on an 8 GB laptop.** On such a laptop, Windows and a browser already use about 3–4 GB, so the app should stay at **about 1.5 GB or less** for a BRAILLE-size show (36 photos, about 350 flyers).
 2. **Trade-off** (the editor up to about 0.15 s slower the first time a photo opens): **User: OK, but not on a PC with great specs.** So the savings that cost speed only kick in when the machine needs them (§7).

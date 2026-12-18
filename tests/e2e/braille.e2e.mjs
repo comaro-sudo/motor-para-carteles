@@ -34,6 +34,8 @@ export default async function () {
   await page.evaluate((s) => (window.__flyerSeed = s), seed);
   // TILES=1 / TILES=0: the closer face search at import on or off (edge-faces-plan.md §5).
   if (process.env.TILES) await page.evaluate((on) => window.__flyer.setTileSearch(on), process.env.TILES === '1');
+  // EDGES=1 / EDGES=0: look for faces cut by the photo's edge, to hide their mirrored copies.
+  if (process.env.EDGES) await page.evaluate((on) => window.__flyer.setEdgeSearch(on), process.env.EDGES === '1');
   const filled = await fillShow(page, {
     photos,
     bandLogo: logo && path.join(src, logo),

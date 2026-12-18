@@ -224,6 +224,11 @@ export interface PhotoAnalysis {
   /** Every detection down to a score of 0.5, with its score (faces = those at the threshold; face-learning-plan.md §2.3). */
   faceCandidates?: { box: Crop; score: number }[];
   /**
+   * Faces cut by the photo's edge that only show up when the photo is extended with its mirror image
+   * (edge-faces-plan.md). Never members: only their mirrored copies are hidden.
+   */
+  edgeFaces?: Crop[];
+  /**
    * Face fingerprints (SFace on a YuNet-aligned crop; int8 base64, 128 numbers) per face box, to recognise
    * the same person in the show's other photos (face-learning-plan.md §2.1). Local to the project.
    */

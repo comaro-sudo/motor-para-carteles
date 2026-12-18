@@ -7,7 +7,7 @@ import type { InferenceSession } from 'onnxruntime-web';
 import type { Crop } from '../model/types';
 import { aiUltraface } from './backend';
 import { get2d, makeCanvas, releaseCanvas } from './canvas2d';
-import { addTileFaces, edgeWindows, fromWindow } from '../model/edgeFaces';
+import { addTileFaces, cutFaces, edgeWindows, fromWindow, MIRROR_PAD } from '../model/edgeFaces';
 
 const W = 320;
 const H = 240;
@@ -66,7 +66,7 @@ export async function detectFacesHere(src: CanvasImageSource, w: number, h: numb
  * every candidate down to `NEAR_MISS` with its score. Same detector runs as before: the passes simply
  * keep the lower scores too.
  */
-export async function detectFacesAndCandidates(src: CanvasImageSource, w: number, h: number, threshold = MIN_SCORE, tiles = false): Promise<{ faces: Crop[]; candidates: FaceCandidate[] }> {
+export async function detectFacesAndCandidates(src: CanvasImageSource, w: number, h: number, threshold = MIN_SCORE, tiles = false, edges = false): Promise<{ faces: Crop[]; candidates: FaceCandidate[]; edgeFaces?: Crop[] }> {
   // Two downscales see different faces (the direct one keeps small sharp faces, the stepped one
   // dim ones), so both run and their faces are merged.
   const found = [...(await detectPass(src, w, h, { stepped: false, stretch: false, minScore: NEAR_MISS })), ...(await detectPass(src, w, h, { stepped: true, stretch: false, minScore: NEAR_MISS }))];
@@ -74,12 +74,34 @@ export async function detectFacesAndCandidates(src: CanvasImageSource, w: number
   // coloured light, e.g. BRAILLE's magenta-lit singer). Stricter score, since it is a retry.
   const retry = found.some((f) => f.score >= threshold) ? [] : await detectPass(src, w, h, { stepped: true, stretch: true, minScore: NEAR_MISS });
   const normal = finalizeAll(found, retry, threshold);
-  if (!tiles) return normal;
+  const cut = async (known: Crop[]) => (edges ? { edgeFaces: cutFaces(await searchMirrored(src, w, h), known, MIN_SCORE).map(round3) } : {});
+  if (!tiles) return { ...normal, ...(await cut(normal.faces)) };
   // A closer look at enlarged windows for faces too small or dim above (edge-faces-plan.md §5: 9 of 19 missed BRAILLE faces).
-  const r = (v: number) => Math.round(v * 1000) / 1000;
-  const close = (await searchEdges(src, w, h)).map(({ box: b, score }) => ({ box: { x: r(b.x), y: r(b.y), w: r(b.w), h: r(b.h) }, score: r(score) }));
+  const close = (await searchEdges(src, w, h)).map(({ box, score }) => ({ box: round3(box), score: r3(score) }));
   const { faces, added } = addTileFaces(normal.faces, close, Math.max(threshold, MIN_SCORE));
-  return { faces, candidates: [...normal.candidates, ...added] };
+  return { faces, candidates: [...normal.candidates, ...added], ...(await cut(faces)) };
+}
+
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+const round3 = (b: Crop): Crop => ({ x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h) });
+
+/** Detections on the photo extended with its own mirror image: half a face and its reflection read as a whole one. */
+async function searchMirrored(src: CanvasImageSource, w: number, h: number): Promise<FaceCandidate[]> {
+  // Half size is plenty for a 320×240 detector and keeps the extended canvas small.
+  const k = Math.min(1, 1280 / Math.max(w, h));
+  const pw = Math.round(w * k);
+  const ph = Math.round(h * k);
+  const c = makeCanvas(Math.round(pw * (1 + 2 * MIRROR_PAD)), Math.round(ph * (1 + 2 * MIRROR_PAD)));
+  const g = get2d(c);
+  g.imageSmoothingQuality = 'high';
+  for (const ty of [-1, 0, 1])
+    for (const tx of [-1, 0, 1]) {
+      g.setTransform(tx ? -1 : 1, 0, 0, ty ? -1 : 1, pw * MIRROR_PAD + (tx > 0 ? 2 * pw : 0), ph * MIRROR_PAD + (ty > 0 ? 2 * ph : 0));
+      g.drawImage(src, 0, 0, pw, ph);
+    }
+  const out = await detectPass(c, c.width, c.height, { stepped: true, stretch: false, minScore: NEAR_MISS });
+  releaseCanvas(c);
+  return out;
 }
 
 /** NMS over everything (highest score first), then the faces = candidates at the threshold (retry pass: stricter). */

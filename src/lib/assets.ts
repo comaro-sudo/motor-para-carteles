@@ -361,9 +361,10 @@ export async function importImageFile(file: File): Promise<Asset> {
     try {
       // At the threshold learned from the user's corrections (0.75 until there is evidence); the near misses
       // are kept so faces drawn by hand can teach it (face-learning-plan.md §2.3).
-      const { faces, candidates } = await detectFacesFull(bmp, bmp.width, bmp.height, learnedFaceThreshold());
+      const { faces, candidates, edgeFaces } = await detectFacesFull(bmp, bmp.width, bmp.height, learnedFaceThreshold());
       if (faces.length) analysis.faces = faces;
       if (candidates.length) analysis.faceCandidates = candidates;
+      if (edgeFaces?.length) analysis.edgeFaces = edgeFaces;
     } catch (e) {
       console.warn('face detection failed', e);
     }
@@ -442,9 +443,10 @@ export async function importFolderImages(files: FolderImage[]): Promise<Asset[]>
       try {
         const bmp = await createImageBitmap(blob);
         try {
-          const { faces, candidates } = await detectFacesFull(bmp, bmp.width, bmp.height, learnedFaceThreshold());
+          const { faces, candidates, edgeFaces } = await detectFacesFull(bmp, bmp.width, bmp.height, learnedFaceThreshold());
           if (faces.length) analysis.faces = faces;
           if (candidates.length) analysis.faceCandidates = candidates;
+      if (edgeFaces?.length) analysis.edgeFaces = edgeFaces;
         } finally {
           bmp.close();
         }

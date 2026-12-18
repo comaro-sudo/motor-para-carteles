@@ -1,6 +1,6 @@
 # Plan: find the faces at a mirrored edge before mirroring them
 
-Status: **tile search on at import since 2026-12-18 (§6); hiding the mirrored copies of edge-cut faces is next.**
+Status: **tile search on at import since 2026-12-18 (§6); and photos end where their edge cuts a face (§7).**
 
 The user asked to plan this BRAILLE 225 (punkis 2, house) problem: the red-haired member at the bottom left stands at the photo's edge, her face was never detected, and the 3×3 mirror copies it unhidden, so it looks doubled.
 
@@ -77,3 +77,11 @@ The user said yes to the search. `addTileFaces` (`model/edgeFaces.ts`) adds new 
 - **Fixed on the way:** the dependientes posters lost the drummer. `memberFaces` dropped him as "outside the outline and under half the guitarist's size" (46 %). When the outline holds half the faces or fewer, 40 % is now enough. No other BRAILLE photo changes; the wall-poster test (28 %) still passes. One real photo supports the 40 %.
 - Weak spots left: in stage photo 7 the poster now shows the singer but cuts the guitarist (only the singer's face is found); punkis 3 posters 234 and 236 get a very small lineup to keep all 5 faces clear.
 - Photo import in the browser run: 9.6 s → 13.8 s for 36 photos (two runs at once, so only indicative).
+
+## 7. Faces cut by the edge: end the photo there (2026-12-18)
+- **First try, rejected:** hide the mirrored copy of the cut face (§2.2). It found and blurred punkis 2's member, but half a face joined to its reflection still reads as one symmetrical "alien" face.
+- **Built instead** (user: yes): `cutSides` / `noMirror` in `mirror.ts`. Where the edge cuts a face (`analysis.edgeFaces`, found at import on the photo extended with its mirror image), that side isn't mirrored. All the extra width comes from the other side, within the 35 % per side limit, with slightly less height if needed. If the members still don't fit, the layout is skipped for that photo.
+- Punkis 2, house layout: crop x −0.19…1.19 → 0…1.35. Trade-off: the blurred copy on the other side is now a whole face. Sheet: `output/edge-fix-punkis2.png`.
+- **On since 2026-12-18** (user OK'd the pictures). Switch: `setEdgeSearch` (`faces.ts`), `EDGES=1` in the BRAILLE run.
+- Only cut faces the crop actually shows count (`safeCropAtEdges`). In the full batch a passer-by cut in the top corner had shifted the strips 217/218, where that corner isn't even visible; they are unchanged now.
+- Full BRAILLE run: 342 → 340 flyers; only punkis 2 changes. Its two house flyers with the band logo can't fit everyone without mirroring that side, so they wait behind "Check faces".

@@ -20,14 +20,19 @@ interface Slot {
 let slots: Slot[] | null = null;
 let broken = false;
 let nextId = 1;
-type Found = { faces: Crop[]; candidates: FaceCandidate[] };
+type Found = { faces: Crop[]; candidates: FaceCandidate[]; edgeFaces?: Crop[] };
 type FaceIds = { box: Crop; id: string }[];
 type Aligned = { box: Crop; px: Uint8ClampedArray }[];
-const waiting = new Map<number, (data: { faces?: Crop[]; candidates?: FaceCandidate[]; ids?: FaceIds; aligned?: Aligned }) => void>();
-const queue: { id: number; bitmap: ImageBitmap; threshold?: number; tiles?: boolean; boxes?: Crop[]; align?: boolean }[] = [];
+const waiting = new Map<number, (data: { faces?: Crop[]; candidates?: FaceCandidate[]; edgeFaces?: Crop[]; ids?: FaceIds; aligned?: Aligned }) => void>();
+const queue: { id: number; bitmap: ImageBitmap; threshold?: number; tiles?: boolean; edges?: boolean; boxes?: Crop[]; align?: boolean }[] = [];
 
 /** Second, closer face search at import (edge-faces-plan.md §6). On since the user OK'd the before/after flyers, 2026-12-18. */
 let tileSearch = true;
+/** Faces cut by the photo's edge: the photo isn't mirrored on that side (§7). On since the user OK'd it, 2026-12-18. */
+let edgeSearch = true;
+export function setEdgeSearch(on: boolean): void {
+  edgeSearch = on;
+}
 export function setTileSearch(on: boolean): void {
   tileSearch = on;
 }
@@ -105,13 +110,13 @@ export async function detectFacesFull(src: CanvasImageSource, w: number, h: numb
       console.warn('native ultraface failed, falling back to web worker', e);
     }
   }
-  if (!pool()) return detectFacesAndCandidates(src, w, h, threshold, tileSearch);
+  if (!pool()) return detectFacesAndCandidates(src, w, h, threshold, tileSearch, edgeSearch);
   // A copy for the worker (the caller keeps using its own bitmap).
   const bitmap = await createImageBitmap(src as ImageBitmapSource);
   const id = nextId++;
   return new Promise<Found>((resolve) => {
-    waiting.set(id, (d) => resolve({ faces: d.faces ?? [], candidates: d.candidates ?? [] }));
-    queue.push({ id, bitmap, threshold, tiles: tileSearch });
+    waiting.set(id, (d) => resolve({ faces: d.faces ?? [], candidates: d.candidates ?? [], edgeFaces: d.edgeFaces }));
+    queue.push({ id, bitmap, threshold, tiles: tileSearch, edges: edgeSearch });
     pump();
   });
 }

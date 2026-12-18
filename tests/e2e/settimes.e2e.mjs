@@ -2,7 +2,7 @@
  * Set times for fans (docs/plans/flyers/set-times-plan.md), on the real BRAILLE show (skipped if absent):
  * paste the user's running order in Show details, check what was kept and left out, make the
  * set-times images from the gallery and from a flyer (◐ → "Set times in this look"), and write
- * them to reference/test-shows/braille/output/set-times-2026-12-12/ for review.
+ * them to reference/test-shows/braille/output/schedules-2026-12-18/ for review.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,9 +10,12 @@ import { check, failed, fillShow, openBrowser, ROOT } from './lib.mjs';
 
 const SHOW = path.join(ROOT, 'reference/test-shows/braille');
 
-/** The user's running order (2026-12-12), as pasted: table cells glued together. */
+/**
+ * The user's running order, as pasted: table cells glued together. Order changed 2026-12-18 (Punkis 8:00 PM,
+ * Funeral Hymn, Dependientes, BRAILLE, 213 Quintas, Imperio); set lengths and changeovers from 2026-12-12.
+ */
 const ORDER =
-  'tinerario Oficial (8:00 PM – 1:00 AM)HorarioBanda / BloqueDuración8:00 – 8:35 PMDependientes35 min8:35 – 8:50 PMCambio de escenario 115 min8:50 – 9:25 PMPunkis35 min9:25 – 9:40 PMCambio de escenario 215 min9:40 – 10:15 PMFuneral Hymn35 min10:15 – 10:30 PMCambio de escenario 315 min10:30 – 11:00 PMBRAILLE30 min11:00 – 11:15 PMCambio de escenario 415 min11:15 – 11:50 PM213 Quintas35 min11:50 PM – 12:05 AMCambio de escenario 515 min12:05 – 12:40 AMImperio35 min12:40 – 1:00 AMMargen de seguridad / cierre20 min';
+  'tinerario Oficial (8:00 PM – 1:00 AM)HorarioBanda / BloqueDuración8:00 – 8:35 PMPunkis35 min8:35 – 8:50 PMCambio de escenario 115 min8:50 – 9:25 PMFuneral Hymn35 min9:25 – 9:40 PMCambio de escenario 215 min9:40 – 10:15 PMDependientes35 min10:15 – 10:30 PMCambio de escenario 315 min10:30 – 11:00 PMBRAILLE30 min11:00 – 11:15 PMCambio de escenario 415 min11:15 – 11:50 PM213 Quintas35 min11:50 PM – 12:05 AMCambio de escenario 515 min12:05 – 12:40 AMImperio35 min12:40 – 1:00 AMMargen de seguridad / cierre20 min';
 
 export default async function () {
   if (!fs.existsSync(SHOW)) {
@@ -38,7 +41,7 @@ export default async function () {
     headliner: 'BRAILLE',
     eventName: 'Braille y amigos',
     date: '2027-01-16',
-    doorsTime: '19:30',
+    doorsTime: '20:00',
     venue: 'Nodriza Estudio',
     address: 'C. Mariano Matamoros 534, Centro',
     city: 'Monterrey',
@@ -62,12 +65,12 @@ export default async function () {
   const note = await page.$eval('[data-testid=running-order-note]', (e) => e.textContent);
   check(
     'running order read: six acts for fans, stage changes and closing left out',
-    /8:00 PM Dependientes · 8:50 PM Punkis · 9:40 PM Funeral Hymn · 10:30 PM BRAILLE · 11:15 PM 213 Quintas · 12:05 AM Imperio/.test(note) && (note.match(/Cambio de escenario/g) ?? []).length === 5 && /cierre/.test(note) && !/added/.test(note),
+    /8:00 PM Punkis · 8:50 PM Funeral Hymn · 9:40 PM Dependientes · 10:30 PM BRAILLE · 11:15 PM 213 Quintas · 12:05 AM Imperio/.test(note) && (note.match(/Cambio de escenario/g) ?? []).length === 5 && /cierre/.test(note) && !/added/.test(note),
     note,
   );
   const starts = await page.$$eval('.support-row input.start', (els) => els.map((e) => e.value));
   const mainStart = await page.$eval('input[name=headlinerStart]', (e) => e.value);
-  check('start times filled in on the lineup', mainStart === '22:30' && starts.join(',') === '20:50,20:00,23:15,00:05,21:40', `${mainStart} | ${starts.join(',')}`);
+  check('start times filled in on the lineup', mainStart === '22:30' && starts.join(',') === '20:00,21:40,23:15,00:05,20:50', `${mainStart} | ${starts.join(',')}`);
 
   await page.click('.show-dialog button[type=submit]');
   await page.waitForFunction(() => !document.querySelector('.gallery .busy') && document.querySelectorAll('.card').length > 0 && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length, { timeout: 600000 });
@@ -133,7 +136,7 @@ export default async function () {
   await page.waitForFunction(() => !document.querySelector('.gallery .busy'), { timeout: 30000 });
 
   // --- Review set in a NEW folder (never overwrites earlier review folders/files) ---
-  const reviewDir = path.join(SHOW, 'output', 'itinerario-v2-2026-12-12');
+  const reviewDir = path.join(SHOW, 'output', 'schedules-2026-12-18');
   fs.mkdirSync(reviewDir, { recursive: true });
   const review = await page.evaluate(async () => {
     const { useProject, blockOverlaps, renderPng, actions } = window.__flyer;
@@ -161,7 +164,10 @@ export default async function () {
       });
     }
     const text = await actions.copyRunsheetText();
-    return { runCount: runs.length, runFiles, text };
+    const fans = [];
+    for (const [i, v] of st.variants.filter((x) => x.recipe?.templateId === 'settimes').entries())
+      fans.push({ name: `horarios-${String(i + 1).padStart(2, '0')}-${v.recipe.style.backdrop}.png`, acts: [0, 1, 2, 3, 4, 5].map((k) => { const e = v.doc.elements.find((x) => x.bind === `setAct:${k}`); return e?.type === 'image' ? 'BRAILLE' : e?.text; }), png: await enc(v.doc) });
+    return { runCount: runs.length, runFiles, fans, text };
   });
 
   check(
@@ -172,17 +178,20 @@ export default async function () {
           r.preset === 'ig-3x4' &&
           r.title === 'ITINERARIO' &&
           r.sub === 'BRAILLE Y AMIGOS' &&
-          r.footer?.includes('PUERTAS 7:30 PM') &&
+          r.footer?.includes('PUERTAS 8:00 PM') &&
           r.notes === 'Load-in 7:00 PM · Backline compartido' &&
           r.rows.filter((x) => x?.startsWith('Cambio de escenario')).length === 5 &&
           r.rows[11]?.startsWith('Margen de seguridad / cierre') &&
           r.overlaps === 0,
       ) &&
-      review.text.includes('PUERTAS 7:30 PM') &&
+      review.text.includes('PUERTAS 8:00 PM') &&
       review.text.includes('Load-in 7:00 PM · Backline compartido'),
     JSON.stringify(review.runFiles.map((r) => ({ backdrop: r.backdrop, overlaps: r.overlaps, footer: r.footer }))),
   );
-  for (const f of review.runFiles) {
+  const playing = 'punkis|funeral hymn|dependientes|braille|213 quintas|imperio';
+  check('set-times images for fans: the bands in playing order', review.fans.length > 0 && review.fans.every((f) => f.acts.map((a) => a?.toLowerCase().split('\n')[0].replace(/ \(.*/, '')).join('|') === playing), JSON.stringify(review.fans[0]?.acts));
+  fs.writeFileSync(path.join(reviewDir, 'itinerario.txt'), review.text);
+  for (const f of [...review.fans, ...review.runFiles]) {
     fs.writeFileSync(path.join(reviewDir, f.name), Buffer.from(f.png, 'base64'));
   }
   check('wrote 2 new itinerario review images without touching earlier samples', review.runFiles.length === 2, reviewDir);

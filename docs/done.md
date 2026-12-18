@@ -474,3 +474,5 @@
 - [x] Extra face search on at import (user OK'd the before/after flyers) (`addTileFaces`; BRAILLE 332 → 340 flyers, held back 42 → 34).
 - [x] `memberFaces`: a smaller member outside the band outline counts from 40 % size when the outline holds half the faces or fewer (dependientes' drummer was cut out of the posters).
 - [x] Band outlines run in Rust by default (user exception to the identical-output rule); the model is released after 20 s idle (`ai_release_subject`). Not yet measured in a rebuilt exe.
+- [x] **New BRAILLE running order** (user): Punkis 8:00 PM, Funeral Hymn 8:50, Dependientes 9:40, BRAILLE 10:30, 213 Quintas 11:15, Imperio 12:05; doors 8:00 PM. Set lengths and changeovers unchanged. The user's three picked designs re-rendered in `output/schedules-2026-12-18/` (`horarios-foto-bn`, `horarios-negro`, `itinerario-negro`) with `tests/e2e/schedule-remake.e2e.mjs`; with the old order it reproduces the originals (two identical, the photo one within 2 levels).
+- [x] Photos end where their edge cuts a face, instead of mirroring half a face (`cutSides`, `edge-faces-plan.md` §7); on, the user OK'd the pictures.

@@ -7,8 +7,7 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 - Nothing right now.
 
 ### 2. Next, in this order
-- [ ] **Finish the Rust outlines** (on in the code; the one exception to the identical-output rule). Rebuild the exe (the installed one is from 2026-12-15), run the desktop test, then measure the first batch and the idle memory on a quiet PC. Expected from earlier runs, not confirmed: first batch about 19.5 s → 10 s.
-- [ ] **Hide the mirrored copy of faces cut by the edge** (punkis 2): the mirrored search finds her. Store `edgeFaces`, hide their copies, before/after sheets, then wire.
+- [ ] **Speed test of the Rust outlines: when the PC is quiet, ask the user first** (user, 2026-12-18: "later"). `node scripts/bench/bench-session.mjs`, app closed. It only counts if the export of 24 takes about 1.7 s; it took 5.2 s on the busy PC. The exe is built and its desktop test passes; memory is measured (`memory-plan.md` §5c).
 - [ ] One renderer in workers for thumbnails and export (`plans/performance/rust-ui-port-plan.md` §4d): load photos and fonts into the workers during import, so the first round is fast too, then show the user a comparison (round 1 is 7.6 s against 5.3 s today).
 - [ ] **Port the helper scripts to Rust** (user: yes, 2026-12-18), one at a time: same output as the original on the same inputs, then time both, keep the faster, delete the other, record in `docs/ab-results.md`. Order: `scripts/preview/*.py` (sheets), then `scripts/build/` and `scripts/setup/`, then `scripts/bench/*.mjs`. Code that runs inside the app's web page stays JavaScript.
 - [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
@@ -16,6 +15,7 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 
 ### 3. Later
 - [ ] Crowd photos (IMPERIO): marked by hand for now. Idea from the user: detect instruments and who is holding them (`face-detection-plan.md` Q4).
+- [ ] Set-times images with a photo at the top: the mirrored copy of a person still reads as a double when only the face is blurred (`schedules-2026-12-18/horarios-06-split.png`).
 - [ ] Face search weak spots: posters 053/054 cut the guitarist (only the singer is found); posters 234/236 get a very small lineup.
 - [ ] Pose model for heads (user OK'd, about 9 MB): members with hair over the face or looking down (photos 1, 8, 19). No face search can find those.
 - [ ] Member counts for the 18 unchecked BRAILLE photos: 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (`output/member-count-sheet-1/2.png`).

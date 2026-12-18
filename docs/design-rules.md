@@ -44,6 +44,7 @@ Persistent record of visual design decisions and layout preferences from real sh
 - **First batches always use natural `color` + `bw`** (user 2026-12-13, BRAILLE `637` → `658`); `duotone` (like `neon`) stays in **Generate more** and **◐ Variations** so every photo × layout always gets a natural colour flyer and a B&W twin.
 - **Film grain on posters by default** in both colour and B&W (user 2026-12-03, Option B); other layouts stay clean; no-grain remains an option in Show details, Variations, and Inspector.
 - **Band logos:** bands deliver clean digital files (PNG/JPEG on black or white); flat/gradient keying handles them. White logos over light photos get a subtle black outline (0.5% of logo height, 1–3 px, 40% opacity; user 2026-11-21).
+- **Band order:** the playing order belongs only on the schedules. Flyers list the bands in whatever order fits the layout best (user, 2026-12-18).
 - **Faces & members:** never cover a face; skip layouts where a photo's crop would cut off a band member (`cutsFaces`); keep wall-poster faces filtered out via `memberFaces`. In `lineup.ts`, when 2+ faces span vertically, grow the photo strip from `0.27` up to `0.36` of safe height so both faces fit cleanly.
 - **Virtual 3×3 seamless mirroring (`mirrorPad`):** unified replacement for baked 1×3 (`_mirrors`) and 3×1 (`_mirrors_h`) companions across both tall (`poster`, `9:16`) and wide (`lineup`, `house`) frames (see `docs/plans/mirror/mirror-3x3-plan.md`). Renders mirrored neighbor tiles directly from the original full-resolution photo at render time (Canvas2D + Rust `thumbs.rs`), with **0 s prep time** and **100% native resolution** (matching `I-liked-these-the-best/old but gold/02-poster-color-full-logo(1).png` and BRAILLE `419`–`422` `dependientes.jpg`). In `lineup.ts`, the strip also grows up to `0.36` when `subjectTop` + a face span vertically, shrinking edge overhang to a few percent of plain background (user 2026-12-13).
 
@@ -106,6 +107,7 @@ Persistent record of visual design decisions and layout preferences from real sh
 17. **Hide every mirrored face** (built; `docs/plans/mirror/hide-all-copies-plan.md`).
 
 ### Third review (2026-12-14)
+17b. **Where the photo's edge cuts a face, the photo ends there** (user, 2026-12-18, punkis 2): no mirror on that side, the extra width comes from the other one. Blurring the copy isn't enough, half a face plus its reflection reads as an "alien". On since the user OK'd the pictures.
 18. **A hidden copy never touches the real photo** (017–020, 227/228, 231/232 "wrong face blurred").
     - The box around a mirrored face is clipped to its own tile. For a face at the photo's top edge, the hair margin used to reach across the seam and scramble the real face.
 19. **No full-bleed poster when most of the band has no detected face** (233–236, punkis 3: "covering a band member face").

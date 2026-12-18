@@ -4,7 +4,7 @@
  */
 import { luminance } from '../color';
 import { wrapCount } from '../wrap';
-import { copyBoxes, cropCutsBand, cropNeedsMirror, facesFit, memberFaces, safeMirrorCrop3x3, subjectSpanX, subjectTop, zoomedInCrop } from '../mirror';
+import { copyBoxes, cropCutsBand, cropNeedsMirror, facesFit, memberFaces, safeCropAtEdges, subjectSpanX, subjectTop, zoomedInCrop } from '../mirror';
 import { DEFAULT_MIRROR_FACE_STYLE } from '../effects/mirrorFaces';
 import { makeImage, makeText } from '../doc';
 import { autoLevels, leveledLuma, regionLuma, treatedLuma } from '../photoMetrics';
@@ -227,7 +227,10 @@ export function photoBox(
   let hidden: Crop[] = [];
   // Mirrored copies of the crowd / poster faces the user marked as "other" are hidden too
   // (band-faces-plan.md, user 2026-12-13: "the mirror also guards crowd faces").
-  const hideFaces = [...faces, ...(photo.analysis?.otherFaces ?? [])];
+  // So are faces cut by the photo's edge, which the detector misses (edge-faces-plan.md, BRAILLE 225), unless
+  // the user marked this photo's faces: then theirs are the truth.
+  const cut = photo.analysis?.facesManual ? [] : (photo.analysis?.edgeFaces ?? []);
+  const hideFaces = [...faces, ...(photo.analysis?.otherFaces ?? []), ...cut];
   // The "zoomed in" version (user, 2026-12-13, BRAILLE 736/760): tight around the members.
   const tight = style.zoomIn ? zoomedInCrop(photo.aspect, frameAspect, faces, cropOpts.faceY) : undefined;
   if (tight) {
@@ -235,7 +238,7 @@ export function photoBox(
     mirrorPad = cropNeedsMirror(tight);
     if (mirrorPad) hidden = copyBoxes(tight, hideFaces, 'all');
   } else if (cropCutsBand(photo, frameAspect, crop)) {
-    const safe = safeMirrorCrop3x3(photo.aspect, frameAspect, faces, subjectTop(photo), { hideCopies: 'all' });
+    const safe = safeCropAtEdges(photo.aspect, frameAspect, faces, subjectTop(photo), photo.analysis?.edgeFaces);
     if (safe && cropNeedsMirror(safe)) {
       // Today's zoomed-out mirror look, kept first (user liked it, BRAILLE 738/762);
       // hides mirrored face copies on every side (docs/plans/mirror/hide-all-copies-plan.md).

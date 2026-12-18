@@ -12,7 +12,7 @@ import { detectFacesAndCandidates, type FaceCandidate } from './faceDetect';
 import { alignedFaces, computeFaceIds, webYunet } from './faceIds';
 
 self.onmessage = async (e: MessageEvent) => {
-  const { id, bitmap, threshold, tiles, boxes, align } = e.data as { id: number; bitmap: ImageBitmap; threshold?: number; tiles?: boolean; boxes?: Crop[]; align?: boolean };
+  const { id, bitmap, threshold, tiles, edges, boxes, align } = e.data as { id: number; bitmap: ImageBitmap; threshold?: number; tiles?: boolean; edges?: boolean; boxes?: Crop[]; align?: boolean };
   if (boxes && align) {
     let aligned: { box: Crop; px: Uint8ClampedArray }[] = [];
     try {
@@ -40,12 +40,13 @@ self.onmessage = async (e: MessageEvent) => {
   }
   let faces: Crop[] = [];
   let candidates: FaceCandidate[] = [];
+  let edgeFaces: Crop[] | undefined;
   try {
-    ({ faces, candidates } = await detectFacesAndCandidates(bitmap, bitmap.width, bitmap.height, threshold, tiles));
+    ({ faces, candidates, edgeFaces } = await detectFacesAndCandidates(bitmap, bitmap.width, bitmap.height, threshold, tiles, edges));
   } catch (err) {
     console.warn('face detection failed', err);
   } finally {
     bitmap.close();
   }
-  (self as unknown as Worker).postMessage({ id, faces, candidates });
+  (self as unknown as Worker).postMessage({ id, faces, candidates, edgeFaces });
 };

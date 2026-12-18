@@ -315,14 +315,16 @@ export function mirrorCoordSafe(crop: Crop): boolean {
  * - Wide frame: same zoom and shifting as `mirrorCrop3x3`, but no mirroring past the face-free sides.
  * - `blurFloor`: the floor reflection may go past the reflected faces (down to the grid's edge);
  *   those face copies are then blurred (`floorBlurBoxes`). Copies above or at the sides still refuse.
+ * - `noMirror`: sides where the photo must simply end, because the edge cuts a face there (`cutSides`).
  */
 export function safeMirrorCrop3x3(
   photoAspect: number,
   frameAspect: number,
   faces: Crop[] = [],
   subTop?: number,
-  opts: { blurFloor?: boolean; hideCopies?: 'none' | 'floor' | 'all' } = {},
+  opts: { blurFloor?: boolean; hideCopies?: 'none' | 'floor' | 'all'; noMirror?: CutSides } = {},
 ): Crop | undefined {
+  const no = opts.noMirror ?? {};
   const hide: 'none' | 'floor' | 'all' = opts.hideCopies ?? (opts.blurFloor ? 'floor' : 'none');
   let crop: Crop;
   if (frameAspect >= photoAspect) {
@@ -339,7 +341,9 @@ export function safeMirrorCrop3x3(
     }
     cleanTop = Math.min(1, cleanTop);
     botRoom = Math.min(1, botRoom);
-    const topRoom = hide === 'all' && faces.length ? 1 : cleanTop;
+    if (no.top) cleanTop = 0;
+    if (no.bottom) botRoom = 0;
+    const topRoom = no.top ? 0 : hide === 'all' && faces.length ? 1 : cleanTop;
     if (need > topRoom + botRoom + EPS) return undefined;
     // Prefer clean face-free headroom first; only extend above the heads past `cleanTop` if the
     // full floor reflection below still isn't enough (e.g. very wide photo in 9:16).
@@ -363,8 +367,17 @@ export function safeMirrorCrop3x3(
       yTop = 0.05;
       yBot = 0.7;
     }
-    const h = Math.min(1, Math.max(yBot - yTop, frameAspect / photoAspect));
-    const w = h * (photoAspect / frameAspect);
+    let h = Math.min(1, Math.max(yBot - yTop, frameAspect / photoAspect));
+    let w = h * (photoAspect / frameAspect);
+    if (no.left || no.right) {
+      // All the extra width comes from the side(s) still allowed; a little less height when that's too much
+      // (the check at the end still needs every face whole).
+      const most = 1 + (no.left && no.right ? 0 : MAX_SIDE_MIRROR);
+      if (w > most) {
+        w = most;
+        h = w * (frameAspect / photoAspect);
+      }
+    }
     const y = Math.max(0, Math.min(1 - h, yTop));
     const extraX = w - 1;
     if (extraX <= EPS) {
@@ -374,9 +387,9 @@ export function safeMirrorCrop3x3(
         : 0.5;
       crop = { x: Math.max(0, Math.min(1 - w, cx - w / 2)), y, w, h };
     } else {
-      let addLeft = extraX / 2;
-      let addRight = extraX / 2;
-      if (faces.length) {
+      let addLeft = no.left ? 0 : no.right ? extraX : extraX / 2;
+      let addRight = extraX - addLeft;
+      if (faces.length && !no.left && !no.right) {
         const cleanL = Math.max(0, Math.min(...faces.map((f) => f.x)) - COPY_EDGE);
         const cleanR = Math.max(0, 1 - Math.max(...faces.map((f) => f.x + f.w)) - COPY_EDGE);
         if (extraX <= cleanL + cleanR + EPS) {
@@ -412,6 +425,36 @@ export function safeMirrorCrop3x3(
   if (faces.length && !facesFit(crop, faces)) return undefined;
   if (faces.length && hide !== 'all' && mirrorShowsCopies(crop, faces, hide === 'floor')) return undefined;
   return crop;
+}
+
+/** Sides of a photo that must not be mirrored. */
+export interface CutSides {
+  left?: boolean;
+  right?: boolean;
+  top?: boolean;
+  bottom?: boolean;
+}
+
+/**
+ * The sides where the photo's edge cuts a face (`analysis.edgeFaces`). Mirroring there joins half a face to its
+ * reflection into a symmetrical "alien" one, and blurring the copy doesn't help (user, 2026-12-18: BRAILLE 225,
+ * punkis 2: "don't mirror on that side").
+ */
+export function cutSides(edgeFaces: Crop[] | undefined): CutSides {
+  const any = (t: (f: Crop) => boolean) => !!edgeFaces?.some(t);
+  return { left: any((f) => f.x < 0.005), right: any((f) => f.x + f.w > 0.995), top: any((f) => f.y < 0.005), bottom: any((f) => f.y + f.h > 0.995) };
+}
+
+/**
+ * The guarded mirror (every copy hidden), then again without mirroring the sides where the photo's edge cuts a
+ * face the crop shows. A cut face outside the crop doesn't matter (a passer-by in the corner above a lineup
+ * strip, BRAILLE 217/218, 2026-12-18).
+ */
+export function safeCropAtEdges(photoAspect: number, frameAspect: number, faces: Crop[], subTop: number | undefined, edgeFaces: Crop[] | undefined): Crop | undefined {
+  const crop = safeMirrorCrop3x3(photoAspect, frameAspect, faces, subTop, { hideCopies: 'all' });
+  if (!crop || !cropNeedsMirror(crop)) return crop;
+  const shown = (edgeFaces ?? []).filter((f) => f.x < crop.x + crop.w && f.x + f.w > crop.x && f.y < crop.y + crop.h && f.y + f.h > crop.y);
+  return shown.length ? safeMirrorCrop3x3(photoAspect, frameAspect, faces, subTop, { hideCopies: 'all', noMirror: cutSides(shown) }) : crop;
 }
 
 /** Top and bottom (0–1) of the band in the subject mask (rows with a cell ≥ 0.45), or undefined. */
