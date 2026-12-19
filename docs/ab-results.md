@@ -12,10 +12,24 @@ Windows on ARM64, charger in, runs alternating (old, Rust, old, Rust…) after o
 | `release.mjs`, its own work only (two 46 MB installers, build commands faked) | 741 (734–755) | 655 (651–683) | 12 | Yes: 10 cases, 4 good and 6 failing | Rust |
 | `make-shortcut.ps1` | 312 (298–342) | 132 (127–145) | 15 | Yes, see below | Rust |
 | `clone-reference-repos.ps1`, all repos there | 258 (249–579) | 91 (88–909) | 15 | Yes: cloned, skipped and failed repos | Rust |
-| `copy-ort.mjs` | 82 (77–99) | 103 (96–122) | 15 | Yes: 4 cases | **Original**: starting cargo costs more than the script |
+| `copy-ort.mjs` | 82 (77–99) | 103 (96–122) | 15 | Yes: 4 cases | Original was faster; then deleted as not needed (user, 2026-12-19) |
 
 - **Shortcuts:** Windows writes dates and leftover memory into each one, so two runs of the original differ too. Over 6 original runs, the Rust one differed only in those values.
 - **Error text:** Node adds a stack trace and the tool doesn't. The message and the exit code are the same.
 - **Not run yet:** a full `npm run release` with the Rust tool (about 10 minutes). Its commands, files and messages were compared with stand-ins for `cargo` and `npx`.
 
 The recorded results of the originals are in `crates/flyer-tools/tests/golden/`; `cargo test --release` there compares the tool with them.
+
+## 2026-12-19: picture sheets
+
+Same PC and method, 6 runs each, real BRAILLE data. Python 3.12 with Pillow 12.3 against `crates/flyer-sheets` (through `cargo run`).
+
+| Script | Original | Rust | Same output? | Kept |
+|---|---:|---:|---|---|
+| `member-count-sheet.py`, 38 photos | 1384 (1367–1441) | 966 (952–998) | Yes | Rust |
+| `edge-faces-sheet.py`, all photos | 1656 (1626–1683) | 1308 (1277–1322) | Yes | Rust |
+| `batch-before-after.py`, 332 against 340 flyers | 3535 (3518–3575) | 715 (710–722) | Yes, see below | Rust |
+
+- **Same output** here means the same printed text and the same pixels: all 9 sheets, plus 21 hard cases that stay as a test (`crates/flyer-sheets/tests/golden/`). The PNG files themselves are packed differently (1% bigger).
+- **`batch-before-after.py` ordered flyers of the same photo at random**, differently on every run. It got a fixed order before comparing.
+- **How:** the Rust tool compiles in the libraries Pillow uses (libjpeg-turbo, FreeType) and repeats Pillow's rounding.

@@ -13,6 +13,7 @@
     "release": "cargo run --release --quiet --manifest-path crates/flyer-tools/Cargo.toml -- release",
     "shortcut": "cargo run --release --quiet --manifest-path crates/flyer-tools/Cargo.toml -- make-shortcut",
     "clone-repos": "cargo run --release --quiet --manifest-path crates/flyer-tools/Cargo.toml -- clone-repos",
+    "sheet": "cargo run --release --quiet --manifest-path crates/flyer-sheets/Cargo.toml --",
     "test:e2e": "node tests/e2e/run.mjs generator",
     "test:e2e:features": "node tests/e2e/run.mjs features",
     "test:e2e:braille": "node tests/e2e/run.mjs braille",
@@ -20,8 +21,6 @@
     "test:e2e:desktop": "node tests/e2e/run.mjs desktop",
     "test:e2e:braille-open": "node tests/e2e/run.mjs braille-open",
     "test:e2e:braille-variations": "node tests/e2e/run.mjs braille-variations",
-    "predev": "node scripts/build/copy-ort.mjs",
-    "prebuild": "node scripts/build/copy-ort.mjs",
     "test:e2e:relink": "node tests/e2e/run.mjs relink",
     "test:e2e:from-folder": "node tests/e2e/run.mjs from-folder"
   },

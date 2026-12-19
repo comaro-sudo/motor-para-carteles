@@ -42,7 +42,7 @@ How the code is organised and how data flows. For *why* (product decisions) see 
 | `tests/e2e/` | End-to-end tests (puppeteer-core + Edge), runner, fixtures. |
 | `docs/` | All project docs: reference docs at the top, `plans/` (one per feature or port), `handoffs/` (finished), current handoff(s) at the top. Index: `docs/README.md`. |
 | `reference/` | Study + test material (git-ignored contents): `repos/`, `flyers/`, `test-shows/`. |
-| `scripts/` | Dev helpers (the build, release and setup ones are the Rust tool `crates/flyer-tools`): `bench-rust-ab.mjs`, `mirror-preview.py` (before/after sheets for the mirror guards; `docs/plans/mirror/mirror-guards-plan.md` §7), `mirror-face-styles.py` (style × strength samples for the hidden floor faces). |
+| `scripts/bench/` | Benchmarks that drive the release exe. The other helpers are Rust tools: `crates/flyer-tools` (wasm build, installers, shortcut, study repos) and `crates/flyer-sheets` (contact and before/after sheets) |
 
 ## Two views, two stores
 

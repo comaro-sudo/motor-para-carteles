@@ -146,7 +146,7 @@ Instead of matching the browser's text and resampling from Rust (cosmic-text, ti
 - `renderWorker.ts`, `renderPool.ts`: images and fonts are sent once per worker.
 - `fonts.ts` `fontSources`.
 
-**Test:** `node scripts/bench/u1-worker-render.mjs` (release exe, 60 BRAILLE flyers, 332 thumbnails, 3 interleaved rounds). Diagnosis: `scripts/bench/diag-worker-render.mjs`.
+**Test:** `u1-worker-render.mjs`, since deleted (release exe, 60 BRAILLE flyers, 332 thumbnails, 3 interleaved rounds). Diagnosis: `scripts/bench/diag-worker-render.mjs`.
 
 | Try | Identical PNG | Identical thumbnail JPEG |
 |---|---:|---:|

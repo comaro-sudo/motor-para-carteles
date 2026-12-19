@@ -3,7 +3,7 @@
  * find that the normal detector missed? Reads a project saved by the desktop app (photos in <name>.assets/),
  * never writes to it. Where the user checked the faces (facesManual), their boxes are the truth.
  *   node tests/e2e/run.mjs edge-faces-report      # PROJECT=<path to .flyer> for another show
- * Writes bench/tmp/edge-faces.json (for scripts/preview/edge-faces-sheet.py).
+ * Writes bench/tmp/edge-faces.json (for `npm run sheet -- edge-faces <out.png>`).
  */
 import fs from 'node:fs';
 import path from 'node:path';

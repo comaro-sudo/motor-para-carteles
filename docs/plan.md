@@ -75,7 +75,7 @@ Background removal (evaluate in-process ONNX vs the rembg sidecar). This also en
 ```
 docs/          spec, review, plan, todo, done, research, architecture, generator, templates, file format, dev guide, image clean-up plan
 reference/     study + test material (git-ignored contents): repos/, flyers/, test-shows/<band>/
-scripts/       dev helpers (benchmarks, preview sheets); build and setup: crates/flyer-tools
+scripts/       dev helpers (benchmarks); build, setup and sheets: crates/flyer-tools, crates/flyer-sheets
 tests/e2e/     end-to-end tests (puppeteer-core + Edge) + small fixtures
 src/           React frontend
   model/       document types, presets, show layout, parse/migrate/serialize (+ __tests__)

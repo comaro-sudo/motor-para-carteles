@@ -159,7 +159,7 @@ In practice, still ordered by where the time goes (R0), so the biggest waits com
 | 1. YuNet + SFace both native (main thread prepares pixels) | 26.4 s | 7.8 s | 3.39× | **7 of 85** (rest: cosine ≥ 0.992, int8 off by ≤ 4) → not allowed |
 | 2. **YuNet + alignment in the worker, SFace native** | 29.1 s | **6.1 s** | **4.75×** | **85 of 85, byte for byte** → kept, `nativeFaceIds: true` |
 
-**Why try 1 differed** (`node scripts/bench/diag-face-ids.mjs`, each step on identical input):
+**Why try 1 differed** (`diag-face-ids.mjs`, since deleted, each step on identical input):
 - **Canvas:** the same in a worker and on the main thread (85/85).
 - **SFace:** native = web exactly (float difference 0, 85/85).
 - **YuNet:** native differs from web in the last digits, at most 6e-6 on the raw outputs and 7e-5 px on the face points. That moves the alignment by a hair, which changes the 112×112 crop.

@@ -66,16 +66,15 @@ Related: `band-faces-plan.md` (let the user pick which faces are band members). 
   - cases A–D refused;
   - a 4,000-case random test: every returned crop shows every face, shows no copies and stays in the grid;
   - `cropCutsBand`.
-- `src/model/__tests__/mirrorGuards.preview.test.ts`: skipped unless `MIRROR_PREVIEW` is set. It reads a saved project and compares each photo frame's current crop with the guarded one, then writes `cases.json` and `summary.json`.
-- `scripts/preview/mirror-preview.py`: Pillow before/after sheets. The left half shows today's crop, the right half the guarded one.
+- `src/model/__tests__/mirrorGuards.preview.test.ts` (deleted 2026-12-19): skipped unless `MIRROR_PREVIEW` is set. It reads a saved project and compares each photo frame's current crop with the guarded one, then writes `cases.json` and `summary.json`.
+- `scripts/preview/mirror-preview.py` (deleted 2026-12-19, with `mirror-face-styles.py`; both are in git before that): Pillow before/after sheets. The left half shows today's crop, the right half the guarded one.
   - **Green boxes:** faces.
   - **Red boxes:** their mirrored copies, with margins.
   - **Magenta:** area outside the 3×3 grid, where today's renderer smears the edge pixels.
 
 **How to run the preview:**
 ```powershell
-$env:MIRROR_PREVIEW='reference/test-shows/braille/output/braille.flyer'; npx vitest run mirrorGuards.preview; Remove-Item Env:MIRROR_PREVIEW
-python scripts/preview/mirror-preview.py reference/test-shows/braille/output/braille.flyer
+# Both scripts were deleted on 2026-12-19; they are in git at d1469d2.
 ```
 The output goes to `reference/test-shows/braille/output/mirror-guards-preview/` (17 PNG sheets plus the two JSON files).
 

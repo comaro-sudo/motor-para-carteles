@@ -1,0 +1,25 @@
+[package]
+name = "flyer-sheets"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Contact sheets of flyers and photos, pixel for pixel what the Pillow scripts drew (docs/plans/performance/scripts-port-plan.md)."
+license = "MIT"
+
+# Standalone, and apart from flyer-tools: it compiles two C libraries (libjpeg-turbo, FreeType) that builds don't need.
+[workspace]
+
+[dependencies]
+base64 = "0.22"
+freetype-sys = { package = "freetype-sys-nopng", version = "0.24", features = ["bundled"] }
+png = "0.18"
+rayon = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+# No `require-simd`: it needs NASM on x64. The pixels are the same either way.
+turbojpeg-sys = { version = "1.2", default-features = false, features = ["cmake"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

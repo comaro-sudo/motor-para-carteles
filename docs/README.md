@@ -26,7 +26,6 @@
 Outside `docs/`:
 - `scripts/bench/`: speed + identical-output A/B benchmarks; results in `bench/results/`.
 - `crates/flyer-tools/`: wasm build, release, reference repos, desktop shortcut (Rust).
-- `scripts/build/`: old ONNX Runtime copy clean-up.
-- `scripts/preview/`: Python contact and preview sheets.
+- `crates/flyer-sheets/`: contact and before/after sheets (Rust, `npm run sheet`).
 
 The root `CLAUDE.md` lists which doc to read for what.

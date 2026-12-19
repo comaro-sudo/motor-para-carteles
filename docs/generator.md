@@ -114,7 +114,6 @@ Replaced the pre-made `_mirrors` / `_mirrors_h` companions for new batches (`mir
      - Upside-down faces in the floor reflection are hidden (`ImageElement.mirrorFaces`): light VHS by default, VHS+ or soft blur via ◐.
   2. **No safe mirror, zoomed poster try:** zoom in only as far as every member fits (`fittingZoom`).
   3. **Otherwise:** the cut crop stays and the batch skips it (`cutsFaces`).
-- Preview the guards on an older project: `scripts/preview/mirror-preview.py`, see the plan §7.
 - **Zoomed-in posters** (2026-12-13): posters of a photo flatter than the frame with 2+ members get an extra version, `style.zoomIn` (`zoomedInCrop` in `mirror.ts`; planned in `planRecipes`, "every" mode, with its colour/B&W twin). The crop is tight around the members, with a mirror only above the heads' empty space and below. The gallery labels it "· zoomed in".
 - **Which faces are members, and when strips are skipped:** see `design-rules.md` §4.6–14:
   - faces down to 15% count;

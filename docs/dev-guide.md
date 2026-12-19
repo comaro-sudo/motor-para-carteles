@@ -21,7 +21,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Helper tool tests | `cd crates/flyer-tools; cargo test --release` (the Rust tool behind `build:wasm`, `release`, `shortcut` and `clone-repos`) |
 | Rebuild the WASM pixel module | `npm run build:wasm` → `public/wasm/flyer_imaging.wasm` (needs the `wasm32-unknown-unknown` Rust target; only after changing `crates/flyer-imaging` exports) |
 | Pixel-code timings | `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts` (PowerShell: `$env:BENCH=1; …`); skipped in `npm test` |
-| Mirror-guard preview (before/after sheets for a saved project) | `$env:MIRROR_PREVIEW='reference/test-shows/braille/output/braille.flyer'; npx vitest run mirrorGuards.preview; Remove-Item Env:MIRROR_PREVIEW`, then `python scripts/preview/mirror-preview.py <same .flyer>`. Writes `mirror-guards-preview/` next to the project. Then `python scripts/preview/mirror-face-styles.py <same .flyer>` adds the style × strength samples for the hidden floor faces. Skipped in `npm test`; see `docs/plans/mirror/mirror-guards-plan.md` §7 and user answer 5 |
+| Picture sheets | `npm run sheet -- member-count <project.flyer>` (photos with their faces), `-- edge-faces <out.png>`, `-- batch-compare <before dir> <after dir> <out prefix>`. Tests: `cd crates/flyer-sheets; cargo test --release` |
 | Rust vs TS A/B in the real app | `node scripts/bench/bench-rust-ab.mjs` (needs the release exe; switches in `src/lib/rustAb.ts`, `window.__flyer.ab`) |
 | Set-times e2e | `npm run test:e2e:settimes` (BRAILLE, writes `output/set-times-*`) |
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |

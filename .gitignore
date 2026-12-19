@@ -9,7 +9,7 @@ target/
 *.profraw
 src-tauri/gen/schemas/
 /release/
-# Legacy ONNX Runtime Web copy (Vite bundles ORT; scripts/build/copy-ort.mjs removes this)
+# Legacy ONNX Runtime Web copy (Vite bundles ORT; delete the folder if an old clone has it)
 public/ort/
 # Vite / tool caches
 .vite/
@@ -50,7 +50,7 @@ exports/
 *.pfx
 *.p12
 
-# --- Python helper scripts (scripts/preview/) / spikes ----------------------
+# --- Python spikes ----------------------------------------------------------
 __pycache__/
 *.py[cod]
 .venv/
