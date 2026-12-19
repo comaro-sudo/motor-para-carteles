@@ -7,7 +7,6 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 - Nothing right now.
 
 ### 2. Next, in this order
-- [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%): written, to be run on the new build (`ONLY=memory`).
 - [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3); then one full check.
 
 ### 3. Later

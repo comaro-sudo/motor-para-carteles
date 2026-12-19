@@ -4,7 +4,7 @@
  * GC): every process of the app by kind (the Rust exe; WebView2 browser / renderer / GPU / utility), the JS heap
  * of the page and of each Web Worker, and what the app's own caches hold (photo files, decoded photos,
  * thumbnails). Writes bench/results/<date>-<arch>-memory.json.
- *   node scripts/bench/memory-report.mjs
+ *   node scripts/bench/memory-report.mjs        # DESKTOP_EXE=<path> for another build
  */
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 
-const app = spawn(path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe'), [], {
+const app = spawn(process.env.DESKTOP_EXE || path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe'), [], {
   env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222', FLYER_E2E_PICK_DIR: path.join(ROOT, 'reference/test-shows/braille/source') },
   stdio: 'ignore',
 });

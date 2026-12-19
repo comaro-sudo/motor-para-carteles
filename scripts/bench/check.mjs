@@ -5,11 +5,13 @@
  *   - the Rust path wins only if its output is IDENTICAL to the TS/web path, and
  *   - it is repeatably faster: runs interleaved (A, B, A, B…), every B run faster than A's best run,
  *     and the median gain at least 5%.
- * Compares each verdict with the default in src/lib/rustAb.ts and exits 1 if any default is not the
- * winner. Writes bench/results/<date>-<arch>-check.json.
+ * Compares each verdict with the default in src/lib/rustAb.ts. Also checks that the app's memory after the first
+ * batch hasn't grown over 20% (docs/plans/performance/memory-plan.md). Exits 1 if any default is not the winner or
+ * the memory grew. Writes bench/results/<date>-<arch>-check.json.
  *
  *   npx tauri build --no-bundle
  *   node scripts/bench/check.mjs            # RUNS=n interleaved rounds (default 3; face ids use 5)
+ *   ONLY=memory node scripts/bench/check.mjs   just the memory check (about 1.5 minutes), no results file
  * Needs an idle PC with the app closed (timings).
  */
 import { execFileSync } from 'node:child_process';
@@ -38,6 +40,21 @@ const run = (script, env) => {
 };
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'bench/results', f), 'utf8'));
 
+/** After the first batch on BRAILLE: median of 4 runs, 2026-12-19 (1994–2211 MB). Change it only with the user's OK. */
+const FIRST_BATCH_MB = 2175;
+function memoryCheck() {
+  run('memory-report.mjs', { BENCH_OUT: '../tmp/check-memory.json' });
+  const mb = read('../tmp/check-memory.json').find((r) => r.name === 'first batch').totalMb;
+  const growth = mb / FIRST_BATCH_MB - 1;
+  return { firstBatchMb: mb, baselineMb: FIRST_BATCH_MB, growth: +growth.toFixed(3), ok: growth <= 0.2 };
+}
+const memoryLine = (m) => `${m.ok ? '' : '✗ '}memory after the first batch: ${m.firstBatchMb} MB, ${m.growth < 0 ? '' : '+'}${(m.growth * 100).toFixed(1)}% on ${m.baselineMb} MB (limit +20%)`;
+if (process.env.ONLY === 'memory') {
+  const m = memoryCheck();
+  console.log(`\n${memoryLine(m)}`);
+  process.exit(m.ok ? 0 : 1);
+}
+
 // 1. Face fingerprints: interleaved inside the script.
 run('bench-face-ids.mjs', { RUNS: String(Math.max(5, RUNS)), BENCH_OUT: '../tmp/check-face-ids.json' });
 const fid = read('../tmp/check-face-ids.json');
@@ -51,6 +68,8 @@ for (let i = 0; i < RUNS; i++) {
 // 3. Renderer identity (thumbnails/export): identity only; speed matters only once identical (U1).
 run('u0-render-identity.mjs', { BENCH_OUT: '../tmp/check-u0-render.json' });
 const render = read('../tmp/check-u0-render.json').summary;
+// 4. Memory.
+const memory = memoryCheck();
 
 const col = (f) => u0b.map(f);
 const switches = {
@@ -84,6 +103,7 @@ const rows = Object.entries(switches).map(([k, v]) => {
 console.log('\nswitch            default  should be  why');
 for (const r of rows) console.log(`${r.switch.padEnd(17)} ${String(r.default).padEnd(8)} ${String(r.shouldBe).padEnd(10)} ${r.ok ? '' : '✗ '}${r.why}`);
 const file = path.join(ROOT, 'bench/results', `${new Date().toISOString().slice(0, 10)}-${os.arch()}-check.json`);
-fs.writeFileSync(file, JSON.stringify({ machine: { arch: os.arch(), cpus: os.cpus().length }, runs: RUNS, rows }, null, 2));
+fs.writeFileSync(file, JSON.stringify({ machine: { arch: os.arch(), cpus: os.cpus().length }, runs: RUNS, rows, memory }, null, 2));
+console.log(`\n${memoryLine(memory)}`);
 console.log(`\n${bad ? `${bad} default(s) not the winner` : 'every default is the winner'} · ${path.relative(ROOT, file)}`);
-process.exit(bad ? 1 : 0);
+process.exit(bad || !memory.ok ? 1 : 0);
