@@ -1,0 +1,158 @@
+{
+  "machine": {
+    "arch": "arm64",
+    "cpus": 12,
+    "cpu": "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU",
+    "quiet": true
+  },
+  "exe": "C:\\proyectos\\Motor-para-Carteles\\src-tauri\\target\\release\\flyer-engine.exe",
+  "runs": [
+    {
+      "run": 1,
+      "startupMs": 3073,
+      "w1FolderReadyMs": 13586,
+      "w3First24Ms": 3140,
+      "w3AllMs": 6220,
+      "photos": 39,
+      "importSumMs": {
+        "decode": 3362,
+        "resize": 2634,
+        "analyze": 2480,
+        "faces": 22184,
+        "subject": 0
+      },
+      "subjectMsEach": 3060,
+      "prep": {
+        "mirrors": 0,
+        "env": 171
+      },
+      "firstBatch": {
+        "flyers": 351,
+        "buildMs": 1653,
+        "thumbsMs": 4168
+      },
+      "held": 31,
+      "ramAfterBatchMb": 6570,
+      "fingerprinted": 29,
+      "w2FingerprintsWaitMs": 1633,
+      "w4MoreMs": 328,
+      "w4More": {
+        "flyers": 12,
+        "buildMs": 33,
+        "thumbsMs": 235
+      },
+      "w5Export": {
+        "n": 24,
+        "path": "workers",
+        "totalMs": 880,
+        "konvaRenders": 24
+      },
+      "ramEndMb": 6788,
+      "exported": 0
+    },
+    {
+      "run": 2,
+      "startupMs": 3045,
+      "w1FolderReadyMs": 12303,
+      "w3First24Ms": 2432,
+      "w3AllMs": 5408,
+      "photos": 39,
+      "importSumMs": {
+        "decode": 3328,
+        "resize": 1242,
+        "analyze": 2378,
+        "faces": 22036,
+        "subject": 0
+      },
+      "subjectMsEach": 1777,
+      "prep": {
+        "mirrors": 0,
+        "env": 131
+      },
+      "firstBatch": {
+        "flyers": 346,
+        "buildMs": 1145,
+        "thumbsMs": 3650
+      },
+      "held": 32,
+      "ramAfterBatchMb": 6701,
+      "fingerprinted": 29,
+      "w2FingerprintsWaitMs": 1252,
+      "w4MoreMs": 269,
+      "w4More": {
+        "flyers": 12,
+        "buildMs": 29,
+        "thumbsMs": 180
+      },
+      "w5Export": {
+        "n": 24,
+        "path": "workers",
+        "totalMs": 798,
+        "konvaRenders": 24
+      },
+      "ramEndMb": 6896,
+      "exported": 0
+    },
+    {
+      "run": 3,
+      "startupMs": 3032,
+      "w1FolderReadyMs": 11174,
+      "w3First24Ms": 2994,
+      "w3AllMs": 8160,
+      "photos": 39,
+      "importSumMs": {
+        "decode": 2456,
+        "resize": 2452,
+        "analyze": 2228,
+        "faces": 17982,
+        "subject": 0
+      },
+      "subjectMsEach": 1766,
+      "prep": {
+        "mirrors": 0,
+        "env": 168
+      },
+      "firstBatch": {
+        "flyers": 358,
+        "buildMs": 1213,
+        "thumbsMs": 6308
+      },
+      "held": 32,
+      "ramAfterBatchMb": 6434,
+      "fingerprinted": 29,
+      "w2FingerprintsWaitMs": 2825,
+      "w4MoreMs": 299,
+      "w4More": {
+        "flyers": 12,
+        "buildMs": 36,
+        "thumbsMs": 192
+      },
+      "w5Export": {
+        "n": 24,
+        "path": "workers",
+        "totalMs": 879,
+        "konvaRenders": 24
+      },
+      "ramEndMb": 6679,
+      "exported": 0
+    }
+  ],
+  "medians": {
+    "startupMs": 3045,
+    "w1FolderReadyMs": 12303,
+    "w3First24Ms": 2994,
+    "w3AllMs": 6220,
+    "firstBatch.buildMs": 1213,
+    "firstBatch.thumbsMs": 4168,
+    "prep.mirrors": 0,
+    "prep.env": 168,
+    "w2FingerprintsWaitMs": 1633,
+    "w4MoreMs": 299,
+    "w4More.buildMs": 33,
+    "w4More.thumbsMs": 192,
+    "w5Export.totalMs": 879,
+    "w5Export.konvaRenders": 24,
+    "ramAfterBatchMb": 6570,
+    "ramEndMb": 6788
+  }
+}

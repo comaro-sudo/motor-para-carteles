@@ -32,6 +32,11 @@ export interface RustAbFlags {
   nativeMasks: boolean;
   nativeText: boolean;
   nativeInpaint: boolean;
+  /**
+   * Thumbnails, PNG exports and PDF pictures drawn by the editor's own code in several workers, on CPU canvases
+   * (rust-ui-port-plan.md §4e). Pixels differ slightly from the GPU ones drawn before 2026-12-18.
+   */
+  workerRender: boolean;
 }
 
 export const rustAb: RustAbFlags = {
@@ -49,6 +54,7 @@ export const rustAb: RustAbFlags = {
   nativeMasks: true, // user exception 2026-12-18: 37/39 identical (2 differ by one level), first batch about twice as fast
   nativeText: true,
   nativeInpaint: false,
+  workerRender: true, // user OK'd the comparison 2026-12-18
 };
 
 export function setRustAb(patch: Partial<RustAbFlags>): RustAbFlags {

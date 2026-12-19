@@ -19,7 +19,8 @@ import { useDoc } from "./store/docStore";
 import { useProject } from "./store/projectStore";
 import { refreshMemberModel } from "./lib/faceLearning";
 import { fingerprintFaces, setEdgeSearch, setTileSearch } from "./lib/faces";
-import { renderInWorker, setBitmapOptions } from "./canvas/renderPool";
+import { outputsAtOnce, pngOf } from "./canvas/output";
+import { closeRenderPool, renderInWorker } from "./canvas/renderPool";
 import { mirrorCacheStats } from "./canvas/attrs";
 import { searchEdges } from "./lib/faceDetect";
 import { computeFaceIds, webModels as webFaceIdModels } from "./lib/faceIds";
@@ -45,7 +46,7 @@ refreshMemberModel();
   closeWindow: () => getCurrentWindow().close(),
   compareBackends, subjectBackend, subjectStats, clutterOf,
   clean: { cleanPhoto, cleanLogo, dupes },
-  photoResolution, useProject, useDoc, actions, renderPng, renderThumbnail,
+  photoResolution, useProject, useDoc, actions, renderPng, renderThumbnail, pngOf, outputsAtOnce,
   importImage: importImageFile, importTimings, batchTimings, prepTimings, openFromJson,
   isImagingWasmReady, backfillFaceIds, setSoftFaces, setTileSearch, setEdgeSearch,
   ab: {
@@ -54,7 +55,7 @@ refreshMemberModel();
     wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill },
     pickSourceFolder, importFolderImages, makeMirrorAsset, mirroredFaces, clearAssets, exportRgbPdf,
     subjectFor, clearSubjectCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
-    exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport, assetMemoryStats, mirrorCacheStats, searchEdges, renderInWorker, setBitmapOptions, fingerprintFaces, computeFaceIds, webFaceIdModels, aiYunet, aiSface,
+    exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport, assetMemoryStats, mirrorCacheStats, searchEdges, renderInWorker, closeRenderPool, fingerprintFaces, computeFaceIds, webFaceIdModels, aiYunet, aiSface,
   },
   coversFace: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText).length > 0,
   faceOverlaps: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText),

@@ -9,15 +9,20 @@ import { ensureFamily } from '../lib/fonts';
 import type { FlyerDoc } from '../model/types';
 import { drawDoc } from './draw';
 
-/** Loads every font and image the flyer uses. */
-export async function prepare(doc: FlyerDoc): Promise<Map<string, HTMLImageElement>> {
+const imageIdsOf = (doc: FlyerDoc) => [...new Set(doc.elements.flatMap((e) => (e.type === 'image' ? [e.assetId, ...(e.cutout ? [e.cutout.maskId] : [])] : [])))];
+
+async function prepareFonts(doc: FlyerDoc) {
   const families = new Set(doc.elements.flatMap((e) => (e.type === 'text' ? [e.fontFamily] : [])));
   await Promise.all([...families].map((f) => ensureFamily(f)));
   await document.fonts.ready;
+}
+
+/** Loads every font and image the flyer uses. */
+export async function prepare(doc: FlyerDoc): Promise<Map<string, HTMLImageElement>> {
+  await prepareFonts(doc);
   const imgs = new Map<string, HTMLImageElement>();
   await Promise.all(
-    doc.elements.flatMap((e) => (e.type === 'image' ? [e.assetId, ...(e.cutout ? [e.cutout.maskId] : [])] : [])).map(async (id) => {
-      if (imgs.has(id)) return;
+    imageIdsOf(doc).map(async (id) => {
       try {
         imgs.set(id, await getImage(id));
       } catch {
@@ -30,18 +35,26 @@ export async function prepare(doc: FlyerDoc): Promise<Map<string, HTMLImageEleme
 
 /** Renders the flyer; `scale` 1 = true size. */
 export async function renderCanvas(doc: FlyerDoc, scale = 1, software = false): Promise<HTMLCanvasElement> {
-  const imgs = await prepare(doc);
-  if (!software) return drawDoc(doc, scale, (id) => imgs.get(id) ?? null);
+  if (!software) {
+    const imgs = await prepare(doc);
+    return drawDoc(doc, scale, (id) => imgs.get(id) ?? null);
+  }
+  await prepareFonts(doc);
   // Software renders draw the same bitmap copies a render worker gets (renderPool.ts), so both match.
   const bitmaps = new Map<string, HTMLImageElement>();
-  for (const [id, img] of imgs) {
-    if (getBlob(id)?.type === 'image/svg+xml') bitmaps.set(id, img);
-    else bitmaps.set(id, (await renderBitmap(img)) as unknown as HTMLImageElement);
+  for (const id of imageIdsOf(doc)) {
+    const blob = getBlob(id);
+    try {
+      if (blob?.type === 'image/svg+xml') bitmaps.set(id, await getImage(id));
+      else if (blob) bitmaps.set(id, (await renderBitmap(blob)) as unknown as HTMLImageElement);
+    } catch {
+      /* undecodable: drawn as empty, as in a worker */
+    }
   }
   try {
     return drawDoc(doc, scale, (id) => bitmaps.get(id) ?? null, true);
   } finally {
-    for (const [id, b] of bitmaps) if (b !== imgs.get(id)) (b as unknown as ImageBitmap).close();
+    for (const b of bitmaps.values()) if ('close' in b) (b as unknown as ImageBitmap).close();
   }
 }
 

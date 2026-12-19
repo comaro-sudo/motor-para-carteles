@@ -90,3 +90,5 @@ Native dialogs (save/open/export) block automation; the folder pickers are the e
 - Before calling a phase done: `npm run build`, `npm test` and `cargo test --lib` all pass, plus an end-to-end run.
 - Commit only when asked. Commit messages end with the co-author line.
 - Never import from `reference/`.
+
+**Benchmarks need the charger.** On battery with energy saver the processor runs at about 40 % and everything takes 3–4× longer (2026-12-18). Sanity check: `bench-session.mjs` exports 24 flyers in about 1.7 s.

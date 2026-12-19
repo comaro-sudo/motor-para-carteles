@@ -23,7 +23,7 @@ export default async function () {
   await chooser.accept([FILE]);
   await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length > 100, { timeout: 300000 });
   const shots = await ev(async () => {
-    const { useProject, renderPng, experimental: x } = window.__flyer;
+    const { useProject, pngOf: renderPng, experimental: x } = window.__flyer;
     const vs = useProject.getState().variants.filter((v) => !v.recipe.style.finish);
     const pick = [
       ['poster-colour', vs.find((v) => v.recipe.templateId === 'poster' && v.recipe.style.treatment === 'color' && v.recipe.style.useLogo)],

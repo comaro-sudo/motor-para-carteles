@@ -110,7 +110,7 @@ export default async function () {
 
   // White logo on white: invisible without the outline; the subtle outline draws grey edges, also just outside the box (padding).
   const outlined = await state(async () => {
-    const { useProject, renderPng } = window.__flyer;
+    const { useProject, pngOf: renderPng } = window.__flyer;
     const p = useProject.getState();
     const logo = p.assets[p.show.bandLogoId];
     const crop = logo.analysis.content;
@@ -283,7 +283,7 @@ export default async function () {
     throw e;
   });
   const grainy = await state(async (srcId) => {
-    const { useProject, renderPng } = window.__flyer;
+    const { useProject, pngOf: renderPng } = window.__flyer;
     const vs = useProject.getState().variants;
     const srcV = vs.find((x) => x.id === srcId);
     // The grain version of the same flyer: same layout, photo, seed and look, finish grain.
@@ -381,7 +381,7 @@ export default async function () {
   await page.waitForSelector('[data-testid=add-badge]');
   await page.click('[data-testid=add-badge]');
   const badge = await state(async () => {
-    const { useDoc, renderPng } = window.__flyer;
+    const { useDoc, pngOf: renderPng } = window.__flyer;
     const s = useDoc.getState();
     const b = s.doc.elements.find((e) => e.name === 'Badge');
     // Bend another text layer along an arc.
@@ -408,7 +408,7 @@ export default async function () {
   await page.click('[data-testid=qr-ok]');
   await page.waitForFunction(() => window.__flyer.useDoc.getState().doc.elements.some((e) => e.name === 'QR code'), { timeout: 10000 }).catch(() => {});
   const qrPx = await state(async () => {
-    const { useDoc, renderPng } = window.__flyer;
+    const { useDoc, pngOf: renderPng } = window.__flyer;
     const doc = useDoc.getState().doc;
     const q = doc.elements.find((e) => e.name === 'QR code');
     if (!q) return null;

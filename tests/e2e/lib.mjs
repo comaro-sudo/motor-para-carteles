@@ -192,7 +192,7 @@ export async function renderAll(page) {
   const out = [];
   for (let k = 0; k < n; k++) {
     const o = await page.evaluate(async (k) => {
-      const { useProject, renderPng } = window.__flyer;
+      const { useProject, pngOf: renderPng } = window.__flyer;
       const v = useProject.getState().variants[k];
       const buf = new Uint8Array(await (await renderPng(v.doc)).arrayBuffer());
       let s = '';

@@ -14,7 +14,7 @@ export default async function () {
     await page.click('.show-dialog button[type=submit]');
     await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length > 0 && !window.__flyer.useProject.getState().busy && document.querySelectorAll('.card img').length === document.querySelectorAll('.card').length);
     const generated = await page.evaluate(async () => {
-      const { useProject, renderPng } = window.__flyer;
+      const { useProject, pngOf: renderPng } = window.__flyer;
       const p = useProject.getState(), tall = p.variants.filter((v) => v.doc.artboard.presetId === 'portrait-9x16');
       const png = await createImageBitmap(await renderPng(tall[0].doc));
       const dates = [...new Set(p.variants.flatMap((v) => v.doc.elements.filter((e) => e.bind === 'date').map((e) => e.text)))];
@@ -38,10 +38,12 @@ export default async function () {
     await page.mouse.click(position.x, position.y);
     await page.waitForSelector('[data-testid=canvas-text-editor]');
     await page.focus('[data-testid=canvas-text-editor]');
-    await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
+    // Selected directly: Ctrl+A could arrive before the editor was ready, and the text was added to the old one.
+    await page.$eval('[data-testid=canvas-text-editor]', (e) => e.select());
     await page.keyboard.type('EDITED ON CANVAS');
     await page.keyboard.down('Control'); await page.keyboard.press('Enter'); await page.keyboard.up('Control');
-    check('canvas text edits are committed', await page.evaluate(() => window.__flyer.useDoc.getState().doc.elements.some((e) => e.text === 'EDITED ON CANVAS')));
+    const typed = await page.evaluate(() => ({ texts: window.__flyer.useDoc.getState().doc.elements.filter((e) => e.type === 'text').map((e) => e.text.slice(0, 30)), open: !!document.querySelector('[data-testid=canvas-text-editor]') }));
+    check('canvas text edits are committed', typed.texts.includes('EDITED ON CANVAS'), JSON.stringify(typed));
     const badge = await page.$eval('.zoom-badge', (el) => el.textContent);
     await page.mouse.move(position.x, position.y);
     await page.keyboard.down('Control'); await page.mouse.wheel({ deltaY: -300 }); await page.keyboard.up('Control');

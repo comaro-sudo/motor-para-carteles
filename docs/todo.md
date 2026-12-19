@@ -7,9 +7,9 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 - Nothing right now.
 
 ### 2. Next, in this order
-- [ ] **Speed test of the Rust outlines: when the PC is quiet, ask the user first** (user, 2026-12-18: "later"). `node scripts/bench/bench-session.mjs`, app closed. It only counts if the export of 24 takes about 1.7 s; it took 5.2 s on the busy PC. The exe is built and its desktop test passes; memory is measured (`memory-plan.md` §5c).
-- [ ] One renderer in workers for thumbnails and export (`plans/performance/rust-ui-port-plan.md` §4d): load photos and fonts into the workers during import, so the first round is fast too, then show the user a comparison (round 1 is 7.6 s against 5.3 s today).
+- [ ] Find why the app keeps about 0.7 GB in the GPU process after 30 s idle (total 1.2 GB, was 0.8) since thumbnails are drawn in workers.
 - [ ] **Port the helper scripts to Rust** (user: yes, 2026-12-18), one at a time: same output as the original on the same inputs, then time both, keep the faster, delete the other, record in `docs/ab-results.md`. Order: `scripts/preview/*.py` (sheets), then `scripts/build/` and `scripts/setup/`, then `scripts/bench/*.mjs`. Code that runs inside the app's web page stays JavaScript.
+- [ ] **Relink… counts the app's own cut-out masks as missing photos** (older bug, found 2026-12-18 by `test:e2e:relink`, which isn't part of the usual checks): the banner stays after every photo is found. They should be made again (`ensureCutouts`) instead.
 - [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
 - [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3).
 

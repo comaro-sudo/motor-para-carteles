@@ -3,7 +3,8 @@
  * Orchestrates the project store (variants), the editor (docStore), the
  * generator (model/generator.ts), rendering and the backend.
  */
-import { renderPng, renderThumbnail } from '../canvas/render';
+import { outputsAtOnce, pngOf, thumbOf } from '../canvas/output';
+import { mapLimit } from './faces';
 import { assetFileName, makeAsset, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
 import { applyLocks, autoVariations, avoidCoveredFaces, faceDropReason, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipes, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
@@ -141,7 +142,7 @@ async function pumpThumbs() {
           } else {
             // Flyer uses arc text or tape: render just this card with Konva.
             try {
-              const konvaUrl = await renderThumbnail(item.doc);
+              const konvaUrl = await thumbOf(item.doc);
               if (thumbGen.get(item.id) === item.gen) pending[item.id] = konvaUrl;
             } catch (e) {
               console.warn('thumbnail fallback failed', e);
@@ -156,7 +157,7 @@ async function pumpThumbs() {
         for (const item of batch) {
           if (thumbGen.get(item.id) !== item.gen) continue;
           try {
-            const url = await renderThumbnail(item.doc);
+            const url = await thumbOf(item.doc);
             if (thumbGen.get(item.id) === item.gen) pending[item.id] = url;
           } catch (err) {
             console.warn('thumbnail failed', err);
@@ -167,20 +168,26 @@ async function pumpThumbs() {
         continue;
       }
     }
-    const id = thumbQueue.shift()!;
-    const gen = thumbGen.get(id);
-    const v = useProject.getState().variants.find((x) => x.id === id);
-    if (!v) continue;
-    try {
-      const url = await renderThumbnail(v.doc);
-      if (thumbGen.get(id) === gen) pending[id] = url; // not re-queued since (doc unchanged)
-    } catch (e) {
-      console.warn('thumbnail failed', e);
-    }
-    if (performance.now() - last > 120) {
-      flushThumbs();
-      last = performance.now();
-    }
+    // One after another on the page; with render workers, a steady few at a time (in batch order).
+    const next = async () => {
+      while (thumbQueue.length) {
+        const id = thumbQueue.shift()!;
+        const gen = thumbGen.get(id);
+        const v = useProject.getState().variants.find((x) => x.id === id);
+        if (!v) continue;
+        try {
+          const url = await thumbOf(v.doc);
+          if (thumbGen.get(id) === gen) pending[id] = url; // not re-queued since (doc unchanged)
+        } catch (e) {
+          console.warn('thumbnail failed', e);
+        }
+        if (performance.now() - last > 120) {
+          flushThumbs();
+          last = performance.now();
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: outputsAtOnce() }, next));
   }
   flushThumbs();
 }
@@ -882,7 +889,7 @@ export const actions = {
     run('Export', async () => {
       syncEditor();
       const doc = useDoc.getState().doc;
-      const blob = await renderPng(doc);
+      const blob = await pngOf(doc);
       const saved = await backend.exportPng(blob, `${exportBase(doc)}-${doc.artboard.presetId}.png`);
       const res = photoResolution(doc);
       const soft = res && res.scale < LOW_RES ? ` · ⚠ the photo is enlarged ${(1 / res.scale).toFixed(1)}× and will look soft` : '';
@@ -895,7 +902,7 @@ export const actions = {
       syncEditor();
       const doc = useDoc.getState().doc;
       const ab = doc.artboard;
-      const bmp = await createImageBitmap(await renderPng(doc));
+      const bmp = await createImageBitmap(await pngOf(doc));
       const c = makeCanvas(bmp.width, bmp.height);
       get2d(c).drawImage(bmp, 0, 0);
       const jpeg = new Uint8Array(await (await canvasToBlob(c, 'image/jpeg', 0.95)).arrayBuffer());
@@ -922,7 +929,7 @@ export const actions = {
       }
       const doc = useDoc.getState().doc;
       const ab = doc.artboard;
-      const png = await renderPng(doc);
+      const png = await pngOf(doc);
       const bmp = await createImageBitmap(png);
       const w = bmp.width;
       bmp.close();
@@ -985,10 +992,12 @@ export const actions = {
           await backend.exportClearCache().catch(() => {});
         }
       }
-      for (const [i, { v, fileName }] of remaining.entries()) {
-        busy(`Exporting ${i + 1}/${remaining.length}…`);
-        await backend.writeExport(await renderPng(v.doc), fileName);
-      }
+      let done = 0;
+      busy(`Exporting 1/${remaining.length}…`);
+      await mapLimit(remaining, outputsAtOnce(), async ({ v, fileName }) => {
+        await backend.writeExport(await pngOf(v.doc), fileName);
+        if (++done < remaining.length) busy(`Exporting ${done + 1}/${remaining.length}…`);
+      });
       const soft = list.filter((v) => (photoResolution(v.doc)?.scale ?? 1) < LOW_RES).length;
       notify(`Exported ${list.length} flyer${list.length > 1 ? 's' : ''} to ${dir}${soft ? ` · ⚠ ${soft} with a low-res photo (soft when printed)` : ''}`);
     }),

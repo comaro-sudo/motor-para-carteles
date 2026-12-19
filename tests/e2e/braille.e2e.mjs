@@ -244,7 +244,7 @@ export default async function () {
     const fdir = path.join(SHOW, 'output', 'finishes-2026-11-21');
     fs.mkdirSync(fdir, { recursive: true });
     const shots = await page.evaluate(async () => {
-      const { useProject, renderPng } = window.__flyer;
+      const { useProject, pngOf: renderPng } = window.__flyer;
       const vs = useProject.getState().variants;
       const pick = [vs.find((v) => v.recipe.templateId === 'poster' && v.recipe.style.treatment === 'color' && v.recipe.style.useLogo), vs.find((v) => v.recipe.templateId === 'poster' && v.recipe.style.treatment === 'bw' && v.recipe.style.useLogo)].filter(Boolean);
       const out = [];

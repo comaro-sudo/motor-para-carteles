@@ -99,7 +99,9 @@ Then rank §1 by measured size and fix the biggest first.
 | First batch | 2.43 GB | **1.77 GB** |
 | Idle 30 s | 0.67 GB | 0.76 GB |
 
-The model's 0.7 GB in the exe is released after 20 s idle (683 → 66 MB), as intended. Speeds are still to be measured: another project was compiling (65–85 % CPU), which made every step about 3× slower.
+The model's 0.7 GB in the exe is released after 20 s idle (683 → 66 MB), as intended. Speed, plugged in (2 runs; a third stopped with an error not looked into): first 24 flyers 13.5 → **3.4 s**, whole batch 19.5 → **9.3–9.7 s**. Folder import 8.5 → 9.4–10.0 s, with the extra face searches.
+
+**Since 2026-12-18 thumbnails are drawn in 3 workers:** first batch 2.4–2.6 GB, idle 1.2 GB (`rust-ui-port-plan.md` §4e).
 
 ## 6. Questions for the user (answered 2026-12-15)
 1. **Target:** **User: it must run on an 8 GB laptop.** On such a laptop, Windows and a browser already use about 3–4 GB, so the app should stay at **about 1.5 GB or less** for a BRAILLE-size show (36 photos, about 350 flyers).

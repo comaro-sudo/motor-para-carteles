@@ -80,7 +80,7 @@ export default async function () {
   }
 
   const pngs = await ev(async (list) => {
-    const { useProject, renderPng } = window.__flyer;
+    const { useProject, pngOf: renderPng } = window.__flyer;
     const vs = useProject.getState().variants;
     const res = [];
     for (const { name, id } of list) {

@@ -13,18 +13,28 @@ import { imageAttrs, isFiltered, labelAttrs, outlinePad, setSoftwareCanvases, so
  * factory for the duration is safe.
  */
 export function drawDoc(doc: FlyerDoc, scale: number, imageOf: (assetId: string) => HTMLImageElement | null, software = false): HTMLCanvasElement {
+  if (!software) return drawWith(doc, scale, imageOf);
   const makeCanvas = Konva.Util.createCanvasElement;
-  if (software) {
-    Konva.Util.createCanvasElement = () => softwareCanvas(makeCanvas.call(Konva.Util));
-    setSoftwareCanvases(true);
-  }
+  // Every canvas of this render is freed at the end except the result: waiting for garbage collection held
+  // about 3 GB over a batch (2026-12-18).
+  const made: HTMLCanvasElement[] = [];
+  let result: HTMLCanvasElement | undefined;
+  Konva.Util.createCanvasElement = () => {
+    const c = softwareCanvas(makeCanvas.call(Konva.Util));
+    made.push(c);
+    return c;
+  };
+  setSoftwareCanvases(true, made);
   try {
-    return drawWith(doc, scale, imageOf);
+    return (result = drawWith(doc, scale, imageOf));
   } finally {
-    if (software) {
-      Konva.Util.createCanvasElement = makeCanvas;
-      setSoftwareCanvases(false);
-    }
+    Konva.Util.createCanvasElement = makeCanvas;
+    setSoftwareCanvases(false);
+    for (const c of made)
+      if (c !== result) {
+        c.width = 0;
+        c.height = 0;
+      }
   }
 }
 

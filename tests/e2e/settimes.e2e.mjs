@@ -139,7 +139,7 @@ export default async function () {
   const reviewDir = path.join(SHOW, 'output', 'schedules-2026-12-18');
   fs.mkdirSync(reviewDir, { recursive: true });
   const review = await page.evaluate(async () => {
-    const { useProject, blockOverlaps, renderPng, actions } = window.__flyer;
+    const { useProject, blockOverlaps, pngOf: renderPng, actions } = window.__flyer;
     const st = useProject.getState();
     const enc = async (doc) => {
       const buf = new Uint8Array(await (await renderPng(doc)).arrayBuffer());

@@ -127,7 +127,7 @@ async function runNativeSubject(bitmap: ImageBitmap): Promise<{ grid: number[]; 
     y = await aiSubjectMask(ctx.getImageData(0, 0, SIZE, SIZE).data);
   } finally {
     // Like the web workers: let go of the model after a while with nothing to do (memory-plan.md M5).
-    if (--nativeRunning === 0) nativeIdleTimer = setTimeout(() => void aiReleaseSubject().catch(() => {}), IDLE_CLOSE_MS);
+    if (--nativeRunning === 0) nativeIdleTimer = setTimeout(() => void aiReleaseSubject().catch(() => {}), 5_000);
   }
   subjectStats.ms.push(performance.now() - t0);
   if (!subjectStats.ep || !subjectStats.ep.startsWith('ort-')) {

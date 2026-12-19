@@ -24,7 +24,7 @@ export default async function () {
   // Grayscale pixels of flyer 0 (small), to compare before/after the relink.
   const pixels = () =>
     ev(async () => {
-      const { useProject, renderPng } = window.__flyer;
+      const { useProject, pngOf: renderPng } = window.__flyer;
       const bm = await createImageBitmap(await renderPng(useProject.getState().variants[0].doc));
       const c = new OffscreenCanvas(90, 120);
       const g = c.getContext('2d');

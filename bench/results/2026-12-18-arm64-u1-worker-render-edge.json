@@ -1,0 +1,32 @@
+{
+  "where": "edge",
+  "project": "reference\\test-shows\\braille\\output\\edges-final\\braille.flyer",
+  "flyers": 340,
+  "speed": {
+    "thumbsToday": [
+      4034,
+      4269,
+      4206
+    ],
+    "thumbsCold": [
+      2470,
+      2506,
+      2529
+    ],
+    "thumbsWarm": [
+      2043,
+      1922,
+      1823
+    ],
+    "exportToday": [
+      1700,
+      1597,
+      1598
+    ],
+    "exportWorkers": [
+      615,
+      635,
+      674
+    ]
+  }
+}

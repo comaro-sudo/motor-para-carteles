@@ -175,6 +175,32 @@ Instead of matching the browser's text and resampling from Rust (cosmic-text, ti
 2. **Cold start:** round 1 is slower than today (7.6 s vs 5.3 s) because every photo and font goes to each worker first. To pass the rule (every run faster), send photos and fonts to the workers during import, before the first batch, and re-measure.
 3. The Rust thumbnail/export renderer (`thumbs.rs`) then has no role. It stays behind its switch (off), and is proposed for removal after two lost rounds (§4.4 of round 2).
 
+## 4e. Option B reworked for the app (on since 2026-12-18, user OK; switch `rustAb.workerRender`)
+- A photo belongs to one worker, which decodes the file itself: and the page never decodes it. Up to 3 workers, closed after 20 s idle; each keeps the 2 last photos decoded and frees every canvas after each flyer. A relinked or cleaned photo is sent again.
+- `src/canvas/output.ts` routes gallery thumbnails, PNG exports and PDF pictures. What a worker can't draw (SVG images) is drawn on the page in software mode, with the same pixels.
+- **Output:** 30/30 PNG and 30/30 thumbnail JPEG identical, worker vs software page (headless Edge). Against today's GPU render: typical mean difference 0.6 of 255 levels.
+- **Text outlines under 0.75 px are left out of software renders.** The design has 0.3–0.4 px white ones on coloured text: today they show as a thin grey edge on small text and almost not at all on big text; the CPU drew them on big text too. Without them small coloured text is cleaner and slightly thinner.
+- **Speed** (full power, 3 interleaved rounds, headless Edge, 340 flyers; `bench/results/2026-12-18-arm64-u1-worker-render-edge.json`):
+
+| | Today | Workers, cold | Workers, warm |
+|---|---:|---:|---:|
+| All thumbnails | 4.0–4.3 s | 2.5 s | 1.8–2.0 s |
+| 24 exports (drawing only) | 1.6–1.7 s | – | 0.6–0.7 s |
+
+Every worker run beats today's best one, the cold start included.
+
+**In the release exe** (full power, 3 runs each; memory = private, after the first batch):
+
+| | First 24 | Whole batch | 24 exports | Peak after batch |
+|---|---:|---:|---:|---:|
+| Page (before) | 3.4 s | 9.3–9.7 s | 1.6–1.8 s | 1.8 GB |
+| 6 workers, photos and canvases kept | 2.4–3.1 s | 5.4–8.2 s | 0.8–0.9 s | 4.8 GB |
+| 6 workers, freed after each flyer | 2.3–2.4 s | 4.9–5.1 s | 0.5–0.6 s | 2.9 GB |
+| 4 workers | 2.0–2.2 s | 5.0–5.3 s | 0.7 s | 2.6 GB |
+| **3 workers (chosen)** | **2.2–2.6 s** | **5.6–6.0 s** | **0.8–0.9 s** | **2.4 and 2.6 GB** |
+
+The user accepts about 2.5 GB. With 3 workers the batch no longer sets the peak: the photo import alone takes 2.4–2.6 GB. Open: idle memory is 1.2 GB (0.8 before), about 0.7 of it in the GPU process.
+
 ## 5. Answers (user, 2026-12-15)
 1. **Yes:** if U0 shows the Rust thumbnails/export aren't pixel-identical to Konva, `nativeThumbs` and `nativeExport` go off until U1 makes them identical (the rule wins over speed).
 2. **Acceptable:** a native Rust UI (U4) may end the browser build if its numbers are good.

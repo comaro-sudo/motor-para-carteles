@@ -23,7 +23,7 @@ export default async function () {
   await chooser.accept([FILE]);
   await page.waitForFunction(() => window.__flyer.useProject.getState().variants.length > 100, { timeout: 300000 });
   const { out: res, masks } = await ev(async (fresh) => {
-    const { useProject, renderPng, buildFlyer, buildEnv, faceOverlaps, blockOverlaps, ensureCutouts } = window.__flyer;
+    const { useProject, pngOf: renderPng, buildFlyer, buildEnv, faceOverlaps, blockOverlaps, ensureCutouts } = window.__flyer;
     if (fresh) {
       // FRESH_MASKS=1: ignore the masks saved in the project (compare models / mask settings).
       const a = { ...useProject.getState().assets };

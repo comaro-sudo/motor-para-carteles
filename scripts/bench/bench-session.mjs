@@ -127,8 +127,9 @@ async function oneRun(i) {
         await f.ab.exportClearCache();
       }
       // Konva path: render + PNG encode (writing needs a folder picked in a dialog; the write itself is a few ms).
-      for (const i of fallback) await f.renderPng(vs[i].doc);
-      return { n: vs.length, path: native ? 'rust' : 'konva', totalMs: Math.round(performance.now() - t0), konvaRenders: fallback.length };
+      const queue = [...fallback];
+      await Promise.all(Array.from({ length: f.outputsAtOnce() }, async () => { while (queue.length) await f.pngOf(vs[queue.shift()].doc); }));
+      return { n: vs.length, path: native ? 'rust' : f.ab.flags.workerRender ? 'workers' : 'konva', totalMs: Math.round(performance.now() - t0), konvaRenders: fallback.length };
     });
     r.ramEndMb = processTreeMb(app.pid);
     r.exported = fs.readdirSync(out).filter((n) => n.endsWith('.png')).length;

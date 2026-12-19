@@ -14,6 +14,12 @@ import { TAPE_COLOR, TAPE_OPACITY, tapeStrips } from '../model/tape';
 import { measureText } from '../lib/measure';
 import { runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper } from '../lib/imagingWasm';
 
+/**
+ * Text outlines thinner than this (px at full size) are left out of software renders: the GPU all but hides them,
+ * the CPU draws them as a visible pale edge (a 0.4 px white outline on coloured titles, 2026-12-18).
+ */
+const HAIRLINE = 0.75;
+
 export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
   const fontPx = el.fontSize * ab.width;
   const stretch = el.stretch && el.stretch > 0 ? el.stretch : 1;
@@ -35,7 +41,7 @@ export function textAttrs(el: TextElement, ab: Artboard): Konva.TextConfig {
     align: el.align,
     lineHeight: el.lineHeight,
     letterSpacing: el.letterSpacing * fontPx,
-    stroke: el.strokeWidth > 0 ? el.stroke : undefined,
+    stroke: el.strokeWidth * fontPx > (softwareCanvases ? HAIRLINE : 0) ? el.stroke : undefined,
     strokeWidth: el.strokeWidth * fontPx,
     fillAfterStrokeEnabled: true,
     shadowEnabled: !!el.shadow,
@@ -164,8 +170,11 @@ const mirror3x3Cache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasEleme
 export const mirrorCacheStats = { made: 0, mb: 0 };
 
 let softwareCanvases = false;
-export function setSoftwareCanvases(on: boolean): void {
+/** The mirrored crops of the current software render: freed with its other canvases, so they aren't cached. */
+let softwareMade: HTMLCanvasElement[] = [];
+export function setSoftwareCanvases(on: boolean, made: HTMLCanvasElement[] = []): void {
   softwareCanvases = on;
+  softwareMade = made;
 }
 /** Makes a canvas's 2D context CPU-backed (any canvas-like object with `getContext`). */
 export function softwareCanvas<T>(c: T): T {
@@ -189,7 +198,7 @@ export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW:
     map = new Map();
     mirror3x3Cache.set(img, map);
   }
-  const hit = map.get(key);
+  const hit = softwareCanvases ? undefined : map.get(key);
   if (hit) return hit;
 
   const c = softwareCanvases ? softwareCanvas(document.createElement('canvas')) : document.createElement('canvas');
@@ -261,7 +270,8 @@ export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW:
   }
 
   if (map.size >= 8) map.clear();
-  map.set(key, c);
+  if (softwareCanvases) softwareMade.push(c);
+  else map.set(key, c);
   return c;
 }
 

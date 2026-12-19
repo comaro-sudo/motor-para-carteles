@@ -29,7 +29,7 @@ export default async function () {
     for (let i = 0; i < report.count; i++) {
       const shot = await page.evaluate(async (i) => {
         const v = window.__flyer.useProject.getState().variants.filter((v) => v.recipe.format === 'portrait-9x16')[i];
-        const blob = await window.__flyer.renderPng(v.doc), bmp = await createImageBitmap(blob);
+        const blob = await window.__flyer.pngOf(v.doc), bmp = await createImageBitmap(blob);
         const canvas = new OffscreenCanvas(1080, 1920), g = canvas.getContext('2d'); g.drawImage(bmp, 0, 0); bmp.close();
         g.strokeStyle = '#22d3ee'; g.lineWidth = 4; g.strokeRect(54, 240, 896, 1240);
         g.fillStyle = '#ff000033'; g.fillRect(0, 1480, 1080, 440); g.fillRect(950, 960, 130, 520);
