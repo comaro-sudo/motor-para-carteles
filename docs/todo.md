@@ -7,7 +7,6 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 - Nothing right now.
 
 ### 2. Next, in this order
-- [ ] Find why the app keeps about 0.7 GB in the GPU process after 30 s idle (total 1.2 GB, was 0.8) since thumbnails are drawn in workers.
 - [ ] **Port the helper scripts to Rust** (user: yes, 2026-12-18), one at a time: same output as the original on the same inputs, then time both, keep the faster, delete the other, record in `docs/ab-results.md`. Order: `scripts/preview/*.py` (sheets), then `scripts/build/` and `scripts/setup/`, then `scripts/bench/*.mjs`. Code that runs inside the app's web page stays JavaScript.
 - [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
 - [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3).
@@ -36,7 +35,7 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 - The joined-lineup "re-time the batch build on a quiet machine": done by `bench-session.mjs` (build about 1.3–2.1 s for ~345 flyers).
 - Soft faces: on by default.
 - Native SFace: identical, 4.75×.
-- Memory: the peak of about 2.4–2.5 GB during import and the first batch is OK (user, 2026-12-18), so the lean mode for PCs under 16 GB is not built. Idle is 0.67 GB.
+- Memory: the peak of about 2.4–2.5 GB during import and the first batch is OK (user, 2026-12-18), so the lean mode for PCs under 16 GB is not built. Idle is about 0.6 GB after a minute.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
 Give the engine the event info once plus **many photos of the main band**; it produces **a batch of different flyers** to pick from. Design: `plan.md` → "Main workflow". Research basis: `flyer-research.md` (140 flyers).

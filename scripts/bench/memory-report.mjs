@@ -86,6 +86,15 @@ try {
   await s.send('HeapProfiler.collectGarbage');
   await new Promise((r) => setTimeout(r, 2000));
   rows.push(await checkpoint('idle 30 s + GC'));
+  if (process.env.PROBE) {
+    // What is the idle memory? Does it go by itself, or when the system asks for memory back?
+    await new Promise((r) => setTimeout(r, 25000));
+    rows.push(await checkpoint('idle 60 s'));
+    const b = await browser.target().createCDPSession();
+    await b.send('Memory.simulatePressureNotification', { level: 'critical' }).catch((e) => console.log('pressure:', e.message));
+    await new Promise((r) => setTimeout(r, 4000));
+    rows.push(await checkpoint('after pressure'));
+  }
   fs.mkdirSync(path.join(ROOT, 'bench/results'), { recursive: true });
   fs.writeFileSync(path.resolve(ROOT, 'bench/results', process.env.BENCH_OUT || `${new Date().toISOString().slice(0, 10)}-${os.arch()}-memory.json`), JSON.stringify(rows, null, 2));
   await browser.disconnect();

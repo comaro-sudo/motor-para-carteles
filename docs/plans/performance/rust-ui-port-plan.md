@@ -199,7 +199,7 @@ Every worker run beats today's best one, the cold start included.
 | 4 workers | 2.0–2.2 s | 5.0–5.3 s | 0.7 s | 2.6 GB |
 | **3 workers (chosen)** | **2.2–2.6 s** | **5.6–6.0 s** | **0.8–0.9 s** | **2.4 and 2.6 GB** |
 
-The user accepts about 2.5 GB. With 3 workers the batch no longer sets the peak: the photo import alone takes 2.4–2.6 GB. Open: idle memory is 1.2 GB (0.8 before), about 0.7 of it in the GPU process.
+The user accepts about 2.5 GB. With 3 workers the batch no longer sets the peak: the photo import alone takes 2.4–2.6 GB. Idle memory was 1.2 GB after 30 s; since 2026-12-19 it settles at about 0.6 GB within a minute (`memory-plan.md`).
 
 ## 5. Answers (user, 2026-12-15)
 1. **Yes:** if U0 shows the Rust thumbnails/export aren't pixel-identical to Konva, `nativeThumbs` and `nativeExport` go off until U1 makes them identical (the rule wins over speed).

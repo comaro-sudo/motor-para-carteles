@@ -7,7 +7,7 @@ import { DEFAULT_FACE_THRESHOLD, fitFaceThreshold, fitMemberModel, getMemberMode
 import type { Asset, FaceLabel } from '../model/types';
 import { AUTO_AFTER, idOf, knownPeople, setIdentityState } from '../model/faceIds';
 import { fingerprintFaces } from './faces';
-import { getImage } from './assets';
+import { getBlob } from './assets';
 
 /**
  * Refits the learned member guess from this PC's labels (face-learning-plan.md §2.2). Used by the engine
@@ -59,8 +59,11 @@ export async function ensureFaceIds(assets: Record<string, Asset>, ids: string[]
     const boxes = [...(an.faces ?? []), ...(an.otherFaces ?? [])].filter((b) => !idOf(a, b));
     if (!boxes.length) continue;
     try {
-      const img = await getImage(id);
-      const made = await fingerprintFaces(img, img.naturalWidth, img.naturalHeight, boxes);
+      const blob = getBlob(id);
+      if (!blob) continue;
+      // Not `getImage`: its decoded photos stay for the whole session (about 300 MB for 29 photos, 2026-12-19).
+      const bmp = await createImageBitmap(blob);
+      const made = await fingerprintFaces(bmp, bmp.width, bmp.height, boxes).finally(() => bmp.close());
       if (made.length) next = { ...next, [id]: { ...a, analysis: { ...an, faceIds: [...(an.faceIds ?? []), ...made] } } };
     } catch (e) {
       console.warn('face fingerprints failed for', a.name, e);

@@ -6,7 +6,7 @@
 import type { InferenceSession } from 'onnxruntime-web';
 import type { Crop } from '../model/types';
 import { aiUltraface } from './backend';
-import { get2d, makeCanvas, releaseCanvas } from './canvas2d';
+import { get2d, makeCanvas, releaseCanvas, type AnyCanvas } from './canvas2d';
 import { addTileFaces, cutFaces, edgeWindows, fromWindow, MIRROR_PAD } from '../model/edgeFaces';
 
 const W = 320;
@@ -170,6 +170,8 @@ function prepareFacePass(src: CanvasImageSource, w: number, h: number, pass: Pas
     const sc = get2d(step);
     sc.imageSmoothingQuality = 'high';
     sc.drawImage(img, 0, 0, iw, ih, 0, 0, nw, nh);
+    // The previous half-size copy is used up: free it now (memory-plan.md), not at garbage collection.
+    if (img !== src) releaseCanvas(img as AnyCanvas);
     img = step;
     iw = nw;
     ih = nh;
@@ -178,6 +180,7 @@ function prepareFacePass(src: CanvasImageSource, w: number, h: number, pass: Pas
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   ctx.drawImage(img, 0, 0, iw, ih, ox, oy, dw, dh);
+  if (img !== src) releaseCanvas(img as AnyCanvas);
   const px = ctx.getImageData(0, 0, W, H).data;
   if (pass.stretch) stretchLevels(px);
   return { px, ox, oy, dw, dh };

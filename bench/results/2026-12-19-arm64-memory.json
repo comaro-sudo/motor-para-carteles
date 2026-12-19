@@ -1,12 +1,12 @@
 [
   {
     "name": "start",
-    "totalMb": 268,
+    "totalMb": 267,
     "byKind": {
       "rust-exe": 7,
-      "main": 38,
+      "main": 36,
       "crashpad-handler": 3,
-      "gpu-process": 153,
+      "gpu-process": 154,
       "utility": 21,
       "renderer": 46
     },
@@ -24,25 +24,25 @@
     },
     "workers": 0,
     "workerHeapMb": 0,
-    "pageHeapMb": 9.9,
+    "pageHeapMb": 10.2,
     "heaps": [
       {
         "type": "page",
         "url": "page",
-        "totalMb": 9.9
+        "totalMb": 10.2
       }
     ]
   },
   {
     "name": "folder ready",
-    "totalMb": 2453,
+    "totalMb": 2157,
     "byKind": {
-      "rust-exe": 702,
+      "rust-exe": 679,
       "main": 61,
       "crashpad-handler": 3,
-      "gpu-process": 1187,
+      "gpu-process": 868,
       "utility": 22,
-      "renderer": 478
+      "renderer": 524
     },
     "processes": 7,
     "caches": {
@@ -57,208 +57,264 @@
       "variants": 0
     },
     "workers": 3,
-    "workerHeapMb": 17.5,
-    "pageHeapMb": 20,
+    "workerHeapMb": 16.4,
+    "pageHeapMb": 30,
     "heaps": [
       {
         "type": "page",
         "url": "page",
-        "totalMb": 20
-      },
-      {
-        "type": "worker",
-        "url": "faceWorker",
-        "usedMb": 2.2,
-        "totalMb": 5.5
-      },
-      {
-        "type": "worker",
-        "url": "faceWorker",
-        "usedMb": 2,
-        "totalMb": 4.5
-      },
-      {
-        "type": "worker",
-        "url": "faceWorker",
-        "usedMb": 1.9,
-        "totalMb": 7.5
-      }
-    ]
-  },
-  {
-    "name": "first batch",
-    "totalMb": 2633,
-    "byKind": {
-      "rust-exe": 162,
-      "main": 80,
-      "crashpad-handler": 3,
-      "gpu-process": 908,
-      "utility": 23,
-      "renderer": 1457
-    },
-    "processes": 7,
-    "caches": {
-      "blobs": 76,
-      "blobMb": 19,
-      "decodedImages": 23,
-      "decodedMb": 204.4,
-      "mirrorCanvases": 0,
-      "mirrorMb": 0,
-      "thumbs": 346,
-      "thumbsMb": 35.5,
-      "variants": 346
-    },
-    "workers": 7,
-    "workerHeapMb": 167.9,
-    "pageHeapMb": 111.8,
-    "heaps": [
-      {
-        "type": "page",
-        "url": "page",
-        "totalMb": 111.8
+        "totalMb": 30
       },
       {
         "type": "worker",
         "url": "faceWorker",
         "usedMb": 2.3,
-        "totalMb": 5.5
+        "totalMb": 5.8
+      },
+      {
+        "type": "worker",
+        "url": "faceWorker",
+        "usedMb": 2.4,
+        "totalMb": 4.3
       },
       {
         "type": "worker",
         "url": "faceWorker",
         "usedMb": 2,
-        "totalMb": 4.5
-      },
-      {
-        "type": "worker",
-        "url": "faceWorker",
-        "usedMb": 1.9,
-        "totalMb": 7.5
-      },
-      {
-        "type": "worker",
-        "url": "renderWorker",
-        "usedMb": 10.2,
-        "totalMb": 30.5
-      },
-      {
-        "type": "worker",
-        "url": "renderWorker",
-        "usedMb": 5.4,
-        "totalMb": 59.3
-      },
-      {
-        "type": "worker",
-        "url": "renderWorker",
-        "usedMb": 18.7,
-        "totalMb": 36.3
-      },
-      {
-        "type": "worker",
-        "url": "renderWorker",
-        "usedMb": 6.3,
-        "totalMb": 24.3
+        "totalMb": 6.3
       }
     ]
   },
   {
-    "name": "fingerprints",
-    "totalMb": 2369,
+    "name": "first batch",
+    "totalMb": 1994,
     "byKind": {
-      "rust-exe": 116,
-      "main": 78,
-      "crashpad-handler": 3,
-      "gpu-process": 695,
+      "rust-exe": 65,
+      "main": 70,
+      "crashpad-handler": 4,
+      "gpu-process": 618,
       "utility": 23,
-      "renderer": 1454
+      "renderer": 1214
     },
     "processes": 7,
     "caches": {
       "blobs": 76,
       "blobMb": 19,
-      "decodedImages": 29,
-      "decodedMb": 303.7,
+      "decodedImages": 0,
+      "decodedMb": 0,
       "mirrorCanvases": 0,
       "mirrorMb": 0,
-      "thumbs": 346,
-      "thumbsMb": 35.5,
-      "variants": 346
+      "thumbs": 349,
+      "thumbsMb": 35.8,
+      "variants": 349
     },
-    "workers": 7,
-    "workerHeapMb": 168.7,
-    "pageHeapMb": 124.3,
+    "workers": 6,
+    "workerHeapMb": 106.9,
+    "pageHeapMb": 113.2,
     "heaps": [
       {
         "type": "page",
         "url": "page",
-        "totalMb": 124.3
+        "totalMb": 113.2
       },
       {
         "type": "worker",
         "url": "faceWorker",
         "usedMb": 2.2,
-        "totalMb": 6.3
-      },
-      {
-        "type": "worker",
-        "url": "faceWorker",
-        "usedMb": 2,
-        "totalMb": 4.5
+        "totalMb": 3.3
       },
       {
         "type": "worker",
         "url": "faceWorker",
         "usedMb": 1.9,
-        "totalMb": 7.5
+        "totalMb": 2.3
+      },
+      {
+        "type": "worker",
+        "url": "faceWorker",
+        "usedMb": 1.9,
+        "totalMb": 2.5
       },
       {
         "type": "worker",
         "url": "renderWorker",
-        "usedMb": 10.2,
-        "totalMb": 30.5
+        "usedMb": 13.1,
+        "totalMb": 29.5
       },
       {
         "type": "worker",
         "url": "renderWorker",
-        "usedMb": 5.4,
-        "totalMb": 59.3
+        "usedMb": 21.6,
+        "totalMb": 39
       },
       {
         "type": "worker",
         "url": "renderWorker",
-        "usedMb": 18.7,
-        "totalMb": 36.3
-      },
-      {
-        "type": "worker",
-        "url": "renderWorker",
-        "usedMb": 6.3,
-        "totalMb": 24.3
+        "usedMb": 5.2,
+        "totalMb": 30.3
       }
     ]
   },
   {
-    "name": "idle 30 s + GC",
-    "totalMb": 1211,
+    "name": "fingerprints",
+    "totalMb": 1967,
     "byKind": {
-      "rust-exe": 66,
-      "main": 66,
+      "rust-exe": 65,
+      "main": 72,
       "crashpad-handler": 4,
-      "gpu-process": 683,
-      "utility": 22,
-      "renderer": 370
+      "gpu-process": 618,
+      "utility": 23,
+      "renderer": 1185
     },
     "processes": 7,
     "caches": {
       "blobs": 76,
       "blobMb": 19,
-      "decodedImages": 29,
-      "decodedMb": 303.7,
+      "decodedImages": 0,
+      "decodedMb": 0,
       "mirrorCanvases": 0,
       "mirrorMb": 0,
-      "thumbs": 346,
-      "thumbsMb": 35.5,
-      "variants": 346
+      "thumbs": 349,
+      "thumbsMb": 35.8,
+      "variants": 349
+    },
+    "workers": 6,
+    "workerHeapMb": 107.1,
+    "pageHeapMb": 98.5,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "page",
+        "totalMb": 98.5
+      },
+      {
+        "type": "worker",
+        "url": "faceWorker",
+        "usedMb": 2.4,
+        "totalMb": 3.5
+      },
+      {
+        "type": "worker",
+        "url": "faceWorker",
+        "usedMb": 1.9,
+        "totalMb": 2.3
+      },
+      {
+        "type": "worker",
+        "url": "faceWorker",
+        "usedMb": 1.9,
+        "totalMb": 2.5
+      },
+      {
+        "type": "worker",
+        "url": "renderWorker",
+        "usedMb": 13.1,
+        "totalMb": 29.5
+      },
+      {
+        "type": "worker",
+        "url": "renderWorker",
+        "usedMb": 21.6,
+        "totalMb": 39
+      },
+      {
+        "type": "worker",
+        "url": "renderWorker",
+        "usedMb": 5.2,
+        "totalMb": 30.3
+      }
+    ]
+  },
+  {
+    "name": "idle 30 s + GC",
+    "totalMb": 612,
+    "byKind": {
+      "rust-exe": 64,
+      "main": 59,
+      "crashpad-handler": 3,
+      "gpu-process": 122,
+      "utility": 21,
+      "renderer": 343
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 76,
+      "blobMb": 19,
+      "decodedImages": 0,
+      "decodedMb": 0,
+      "mirrorCanvases": 0,
+      "mirrorMb": 0,
+      "thumbs": 349,
+      "thumbsMb": 35.8,
+      "variants": 349
+    },
+    "workers": 0,
+    "workerHeapMb": 0,
+    "pageHeapMb": 48.8,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "page",
+        "totalMb": 48.8
+      }
+    ]
+  },
+  {
+    "name": "idle 60 s",
+    "totalMb": 609,
+    "byKind": {
+      "rust-exe": 64,
+      "main": 59,
+      "crashpad-handler": 3,
+      "gpu-process": 122,
+      "utility": 21,
+      "renderer": 340
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 76,
+      "blobMb": 19,
+      "decodedImages": 0,
+      "decodedMb": 0,
+      "mirrorCanvases": 0,
+      "mirrorMb": 0,
+      "thumbs": 349,
+      "thumbsMb": 35.8,
+      "variants": 349
+    },
+    "workers": 0,
+    "workerHeapMb": 0,
+    "pageHeapMb": 48.8,
+    "heaps": [
+      {
+        "type": "page",
+        "url": "page",
+        "totalMb": 48.8
+      }
+    ]
+  },
+  {
+    "name": "after pressure",
+    "totalMb": 609,
+    "byKind": {
+      "rust-exe": 64,
+      "main": 59,
+      "crashpad-handler": 3,
+      "gpu-process": 122,
+      "utility": 21,
+      "renderer": 340
+    },
+    "processes": 7,
+    "caches": {
+      "blobs": 76,
+      "blobMb": 19,
+      "decodedImages": 0,
+      "decodedMb": 0,
+      "mirrorCanvases": 0,
+      "mirrorMb": 0,
+      "thumbs": 349,
+      "thumbsMb": 35.8,
+      "variants": 349
     },
     "workers": 0,
     "workerHeapMb": 0,

@@ -103,6 +103,17 @@ The model's 0.7 GB in the exe is released after 20 s idle (683 → 66 MB), as in
 
 **Since 2026-12-18 thumbnails are drawn in 3 workers:** first batch 2.4–2.6 GB, idle 1.2 GB (`rust-ui-port-plan.md` §4e).
 
+**Idle memory fixed, 2026-12-19.** Two leftovers in the page: the face fingerprints decoded photos into a cache kept for the whole session (about 300 MB for 29 photos), and the face search left its half-size copies to garbage collection. Both are now freed right after use. Release exe, 4 runs:
+
+| Checkpoint | Total |
+|---|---:|
+| Folder ready | 2.16–2.53 GB |
+| First batch | 1.99–2.21 GB |
+| Idle 30 s | 0.61–1.16 GB (the graphics process is still giving memory back) |
+| Idle 60 s | **0.58–0.61 GB** |
+
+Found faces are the same for 38 of 38 photos, and all 88 fingerprints are identical. `PROBE=1` makes `memory-report.mjs` also measure after 60 s.
+
 ## 6. Questions for the user (answered 2026-12-15)
 1. **Target:** **User: it must run on an 8 GB laptop.** On such a laptop, Windows and a browser already use about 3–4 GB, so the app should stay at **about 1.5 GB or less** for a BRAILLE-size show (36 photos, about 350 flyers).
 2. **Trade-off** (the editor up to about 0.15 s slower the first time a photo opens): **User: OK, but not on a PC with great specs.** So the savings that cost speed only kick in when the machine needs them (§7).
