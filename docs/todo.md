@@ -6,15 +6,18 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next, in this order
+### 2. Next, in this order (user, 2026-12-19)
+Everything visible gets before/after pictures first; the app changes only after the user's yes.
+1. [ ] **Set-times mirrored doubles:** with a photo at the top, the mirrored copy of a person still reads as a double when only the face is blurred (`schedules-2026-12-18/horarios-06-split.png`).
+2. [ ] **Face search weak spots:** posters 053/054 cut the guitarist (only the singer is found); posters 234/236 get a very small lineup. These are numbers from before the photo rename: match them to their photos first.
+3. [ ] **Member counts for the 18 unchecked BRAILLE photos:** 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (old numbers, `output/member-count-sheet-1/2.png`). Counted by eye, the unsure ones go to the user; used to judge the next two.
+4. [ ] **Pose model for heads** (user OK'd, about 9 MB): members with hair over the face or looking down (old photos 1, 8, 19). Test outside the app first: heads found, false finds, speed, memory, license.
+5. [ ] **Crowd photos (IMPERIO):** detect instruments and who is holding them (user's idea, `plans/faces/face-detection-plan.md` Q4). Must not drop members who hold nothing. Marked by hand until then.
+6. [ ] **Running-order image for the bands:** compare the Itinerario image the app makes with `plans/flyers/band-schedule-plan.md`, build only what is missing.
+7. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
 
 ### 3. Later
-- [ ] Crowd photos (IMPERIO): marked by hand for now. Idea from the user: detect instruments and who is holding them (`face-detection-plan.md` Q4).
-- [ ] Set-times images with a photo at the top: the mirrored copy of a person still reads as a double when only the face is blurred (`schedules-2026-12-18/horarios-06-split.png`).
-- [ ] Face search weak spots: posters 053/054 cut the guitarist (only the singer is found); posters 234/236 get a very small lineup.
-- [ ] Pose model for heads (user OK'd, about 9 MB): members with hair over the face or looking down (photos 1, 8, 19). No face search can find those.
-- [ ] Member counts for the 18 unchecked BRAILLE photos: 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (`output/member-count-sheet-1/2.png`).
-- [ ] Rust UI stages U2 (editor interaction), U4 (native UI prototype), U3 (with the model port). Native import re-test: low value, its analysis isn't identical (36/38).
+- [ ] Native import re-test: low value, its analysis isn't identical (36/38).
 
 ### 4. Temporary settings for BRAILLE review runs (user, 2026-12-14)
 - No editorial layout (Show details → "Layouts in batches"; `EDITORIAL=1` brings it back).
