@@ -1,0 +1,106 @@
+{
+  "machine": {
+    "arch": "arm64",
+    "cpus": 12
+  },
+  "runs": 5,
+  "warmup": 1,
+  "rows": [
+    {
+      "switch": "nativeFaceIds",
+      "default": true,
+      "shouldBe": true,
+      "ok": true,
+      "rustWins": true,
+      "identical": true,
+      "gain": 0.77,
+      "medA": 19134,
+      "medB": 4407,
+      "why": "identical, 4.34× faster"
+    },
+    {
+      "switch": "nativeRgbPdf",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": true,
+      "gain": -14,
+      "medA": 1,
+      "medB": 15,
+      "why": "not repeatably faster"
+    },
+    {
+      "switch": "nativeFaces",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.174,
+      "medA": 6525,
+      "medB": 5387,
+      "why": "outputs differ"
+    },
+    {
+      "switch": "nativeMasks",
+      "default": true,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.646,
+      "medA": 10782,
+      "medB": 3813,
+      "why": "outputs differ · user exception 2026-12-18 (2 of 39 masks differ by one level)"
+    },
+    {
+      "switch": "nativeText",
+      "default": true,
+      "shouldBe": true,
+      "ok": true,
+      "rustWins": true,
+      "identical": true,
+      "gain": 0.473,
+      "medA": 20809,
+      "medB": 10963,
+      "why": "identical, 1.90× faster"
+    },
+    {
+      "switch": "nativeInpaint",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.785,
+      "medA": 7981,
+      "medB": 1719,
+      "why": "outputs differ"
+    },
+    {
+      "switch": "nativeThumbs",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "why": "0/60 pixel-identical"
+    },
+    {
+      "switch": "nativeExport",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "why": "0/60 pixel-identical"
+    }
+  ],
+  "memory": {
+    "firstBatchMb": 2027,
+    "baselineMb": 2175,
+    "growth": -0.068,
+    "ok": true
+  }
+}

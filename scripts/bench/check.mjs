@@ -10,7 +10,8 @@
  * the memory grew. Writes bench/results/<date>-<arch>-check.json.
  *
  *   npx tauri build --no-bundle
- *   node scripts/bench/check.mjs            # RUNS=n interleaved rounds (default 3; face ids use 5)
+ *   node scripts/bench/check.mjs            # RUNS=n interleaved rounds (default 5, as the rule asks; face ids never fewer),
+ *                                           # after one warm-up round that doesn't count
  *   ONLY=memory node scripts/bench/check.mjs   just the memory check (about 1.5 minutes), no results file
  * Needs an idle PC with the app closed (timings).
  */
@@ -21,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const RUNS = Number(process.env.RUNS) || 3;
+const RUNS = Number(process.env.RUNS) || 5;
 const tmp = path.join(ROOT, 'bench/tmp');
 fs.mkdirSync(tmp, { recursive: true });
 
@@ -59,7 +60,9 @@ if (process.env.ONLY === 'memory') {
 run('bench-face-ids.mjs', { RUNS: String(Math.max(5, RUNS)), BENCH_OUT: '../tmp/check-face-ids.json' });
 const fid = read('../tmp/check-face-ids.json');
 
-// 2. The u0b tracks (PDF, faces, masks, text, inpaint): one A then B per invocation, RUNS invocations.
+// 2. The u0b tracks (PDF, faces, masks, text, inpaint): one A then B per invocation, RUNS invocations,
+// after a warm-up one: the first is slow for both sides (cold disk and GPU caches) and says nothing about either.
+run('u0b-native-identity.mjs', { BENCH_OUT: '../tmp/check-u0b-warmup.json' });
 const u0b = [];
 for (let i = 0; i < RUNS; i++) {
   run('u0b-native-identity.mjs', { BENCH_OUT: `../tmp/check-u0b-${i}.json` });
@@ -103,7 +106,7 @@ const rows = Object.entries(switches).map(([k, v]) => {
 console.log('\nswitch            default  should be  why');
 for (const r of rows) console.log(`${r.switch.padEnd(17)} ${String(r.default).padEnd(8)} ${String(r.shouldBe).padEnd(10)} ${r.ok ? '' : '✗ '}${r.why}`);
 const file = path.join(ROOT, 'bench/results', `${new Date().toISOString().slice(0, 10)}-${os.arch()}-check.json`);
-fs.writeFileSync(file, JSON.stringify({ machine: { arch: os.arch(), cpus: os.cpus().length }, runs: RUNS, rows, memory }, null, 2));
+fs.writeFileSync(file, JSON.stringify({ machine: { arch: os.arch(), cpus: os.cpus().length }, runs: RUNS, warmup: 1, rows, memory }, null, 2));
 console.log(`\n${memoryLine(memory)}`);
 console.log(`\n${bad ? `${bad} default(s) not the winner` : 'every default is the winner'} · ${path.relative(ROOT, file)}`);
 process.exit(bad || !memory.ok ? 1 : 0);

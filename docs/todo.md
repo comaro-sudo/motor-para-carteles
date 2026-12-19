@@ -7,7 +7,6 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 - Nothing right now.
 
 ### 2. Next, in this order
-- [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3); then one full check.
 
 ### 3. Later
 - [ ] Crowd photos (IMPERIO): marked by hand for now. Idea from the user: detect instruments and who is holding them (`face-detection-plan.md` Q4).
