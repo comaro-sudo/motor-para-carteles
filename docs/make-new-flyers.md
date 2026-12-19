@@ -31,7 +31,7 @@ Remove-Item Env:FLYER_SEED
 ## Only some photos
 
 ```powershell
-$env:FLYER_PHOTOS = "WhatsApp"      # photos whose file name contains this text
+$env:FLYER_PHOTOS = "punkis"        # photos whose file name contains this text
 npm run test:e2e:braille
 Remove-Item Env:FLYER_PHOTOS
 ```

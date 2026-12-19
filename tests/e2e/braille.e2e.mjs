@@ -21,7 +21,7 @@ export default async function () {
   // White-on-black band logo: "BRAILLE logo.jpg" since 2026-11-24 (was 481227572…jpg).
   const logo = files.find((f) => /logo/i.test(f)) ?? files.find((f) => f.startsWith('481227572'));
   // The user's original photos (the hand-cleaned screenshots in clean/ are superseded by the originals added on 2026-11-16).
-  // FLYER_PHOTOS=<text>: only photos whose file name contains it (e.g. "WhatsApp" = the photos added 2026-11-18),
+  // FLYER_PHOTOS=<text>: only photos whose file name contains it (e.g. "punkis"),
   // written to output/<FLYER_OUT or "photos-<text>">/ so the main set is left alone. FLYER_OUT alone also redirects a full run.
   const only = process.env.FLYER_PHOTOS;
   const photos = files.filter((f) => f !== logo && !f.startsWith('Screenshot') && !/_mirrors\./i.test(f) && (!only || f.includes(only))).map((f) => path.join(src, f));
@@ -117,7 +117,7 @@ export default async function () {
     return { typed, noTwin };
   });
   // Face fingerprints (face-learning-plan.md §2.1): computed in the background after the first batch; the
-  // same four members of the WhatsApp photos are recognised across the three photos (best match ≥ 0.45).
+  // same four members of the Funeral Hymn photos are recognised across the three photos (best match ≥ 0.45).
   const tIds = Date.now();
   await page.evaluate(() => window.__flyer.backfillFaceIds());
   const idsSeconds = ((Date.now() - tIds) / 1000).toFixed(1);
@@ -132,7 +132,7 @@ export default async function () {
     const cos = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
     const photos = show.photoIds.map((id) => assets[id]).filter((a) => a?.analysis?.faces?.length);
     const withIds = photos.filter((a) => a.analysis.faceIds?.length).length;
-    const wa = photos.filter((a) => a.name.startsWith('WhatsApp Image 2026-11-17 at 11.55'));
+    const wa = photos.filter((a) => a.name.startsWith('funeral-hymn'));
     let matched = 0;
     let total = 0;
     for (const a of wa)
@@ -144,7 +144,7 @@ export default async function () {
       }
     return { photos: photos.length, withIds, waPhotos: wa.length, waFaces: total, matched };
   });
-  check('face fingerprints in the background; WhatsApp members recognised across photos', ids.withIds === ids.photos && ids.waFaces > 0 && ids.matched >= ids.waFaces * 0.75, JSON.stringify({ ...ids, backgroundSeconds: idsSeconds }));
+  check('face fingerprints in the background; Funeral Hymn members recognised across photos', ids.withIds === ids.photos && ids.waFaces > 0 && ids.matched >= ids.waFaces * 0.75, JSON.stringify({ ...ids, backgroundSeconds: idsSeconds }));
   check('band name always as the logo; every flyer has its twin (B&W ↔ colour)', rules.typed === 0 && (!withBw || rules.noTwin === 0), JSON.stringify({ ...rules, twins: withBw }));
 
   // Plan P4: how many flyers still put text or the logo on a face (per layout).

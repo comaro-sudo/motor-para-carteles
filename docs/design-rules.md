@@ -36,6 +36,7 @@ Persistent record of visual design decisions and layout preferences from real sh
 - **Liked as references (user 2026-12-13):**
   - `557`, `729` (lineup strips, narrow side mirror, all members);
   - `738`, `762` (WhatsApp 11.55.19 posters: zoomed-out mirror, lineup over the floor reflection, floor faces in light VHS).
+- BRAILLE photo names here are the old ones; the new names are in `reference/test-shows/braille/photo-names.md` (renamed 2026-12-19).
 - **Reference benchmark — BRAILLE `661` (`punkis 4 (4)`):** gold-standard poster look (top-left event name + logo clearing the subject, big stacked 5-band lineup + full-sized date/venue/address/tickets, natural colour + film grain, per-box contrast flipping bottom-most line to black over bright skin/cloth).
 - **No editorial layout for a punk/metal show** (user 2026-12-14, BRAILLE: "looks too indie, this is a punk and metal show").
   - Show details → "Layouts in batches" leaves a layout out of every batch (`show.batch.skipLayouts`). A layout asked for on purpose (a lock, a dragged card) still works.

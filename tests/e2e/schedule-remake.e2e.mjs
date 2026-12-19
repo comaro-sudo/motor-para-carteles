@@ -54,7 +54,7 @@ export default async function () {
       out[name] = { png: btoa(s), photo: doc.elements.find((e) => e.bind === 'mainPhoto'), overlaps: f.blockOverlaps(doc).length };
     }
     return out;
-  }, { photo64: read('759408887_122249415026263383_6239068862061515345_n.jpg'), logo64: read(logo), ACTS, SLOTS, ORIGIN, doors: OLD ? '19:30' : '20:00' });
+  }, { photo64: read('braille-band-wall-sepia.jpg'), logo64: read(logo), ACTS, SLOTS, ORIGIN, doors: OLD ? '19:30' : '20:00' });
   fs.mkdirSync(OUT, { recursive: true });
   for (const [n, r] of Object.entries(files)) {
     fs.writeFileSync(path.join(OUT, `${n}.png`), Buffer.from(r.png, 'base64'));

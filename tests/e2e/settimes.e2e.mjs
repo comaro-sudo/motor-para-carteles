@@ -25,13 +25,19 @@ export default async function () {
   const src = path.join(SHOW, 'source');
   const files = fs.readdirSync(src);
   const logo = files.find((f) => /logo/i.test(f));
-  // BRAILLE's own photos + the 3 requested review photos for 09-split.
-  const ALT_PHOTOS = [
-    '732831580_1041848518366495_7714062046985575720_n.jpg',
-    '732908822_1041848538366493_6086435803793665015_n.jpg',
-    '759408887_122249415026263383_6239068862061515345_n.jpg',
+  // Four group photos + the 3 requested review photos for 09-split. A renamed photo fails here instead of being left out.
+  const PHOTOS = [
+    'funeral-hymn-garage-close.jpeg',
+    'funeral-hymn-rooftop.jpeg',
+    'funeral-hymn-garage-full.jpeg',
+    'imperio-wooden-gate.jpeg',
+    'braille-band-wall-sunset.jpg',
+    'braille-band-wall-one-crouching.jpg',
+    'braille-band-wall-sepia.jpg',
   ];
-  const photos = [...new Set([...files.filter((f) => f.startsWith('WhatsApp')), ...ALT_PHOTOS.filter((f) => files.includes(f))])].map((f) => path.join(src, f));
+  const missing = PHOTOS.filter((f) => !files.includes(f));
+  if (missing.length) throw new Error(`photos not found: ${missing.join(', ')}`);
+  const photos = PHOTOS.map((f) => path.join(src, f));
 
   const { browser, page, errors } = await openBrowser({ lang: 'es-MX' });
   await page.evaluate(() => (window.__flyerSeed = 20261212));

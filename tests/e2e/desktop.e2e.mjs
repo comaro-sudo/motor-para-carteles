@@ -66,7 +66,7 @@ export default async function () {
     check('About lists the shipped fonts and licences', ['Bebas Neue', 'Archivo Black', 'Zilla Slab', 'Open Font License'].every((t) => about.includes(t)));
     await page.keyboard.press('Escape');
     // Face detection inside WebView2 (ONNX Runtime WASM + CSP): needs a real photo with faces, from the BRAILLE test show if present.
-    const group = path.join(ROOT, 'reference/test-shows/braille/source/759408887_122249415026263383_6239068862061515345_n.jpg');
+    const group = path.join(ROOT, 'reference/test-shows/braille/source/braille-band-wall-sepia.jpg');
     if (fs.existsSync(group)) {
       const faces = await page.evaluate(async (b64) => {
         const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

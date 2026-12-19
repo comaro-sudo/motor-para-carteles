@@ -8,7 +8,10 @@ export default async function () {
   if (!fs.existsSync(source)) { console.log('SKIP real BRAILLE source photos unavailable'); return 0; }
   const files = fs.readdirSync(source).filter((f) => /\.(png|jpe?g)$/i.test(f) && !/screenshot|_mirrors/i.test(f));
   const logo = files.find((f) => f.startsWith('481227572'));
-  const photos = [...new Set([files.find((f) => /WhatsApp/i.test(f)), files.find((f) => f !== logo && !/WhatsApp/i.test(f))].filter(Boolean))].map((f) => path.join(source, f));
+  const PHOTOS = ['funeral-hymn-garage-close.jpeg', 'braille-live-guitarist-blue-light.jpg'];
+  const missing = PHOTOS.filter((f) => !files.includes(f));
+  if (missing.length) throw new Error(`photos not found: ${missing.join(', ')}`);
+  const photos = PHOTOS.map((f) => path.join(source, f));
   const { browser, page, errors } = await openBrowser({ lang: 'es-MX' });
   try {
     await page.evaluate(() => { window.__flyerSeed = 20270116; });
