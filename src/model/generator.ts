@@ -67,7 +67,7 @@ export interface PlanInput {
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? '', r.style.mainColor ?? '', r.style.mirrorFaces ?? '', r.style.zoomIn ? 'zoomin' : ''].join('|');
+  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? '', r.style.mainColor ?? '', r.style.mirrorFaces ?? '', r.style.zoomIn ? 'zoomin' : '', r.style.photoSides ?? ''].join('|');
 
 /** No band name (logo or text) when the style hides it and the event name already carries it. */
 export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
@@ -483,7 +483,8 @@ export function autoVariations(recipe: Recipe, show: ShowInfo, existing: Recipe[
     !!a.style.hideBandName === !!b.style.hideBandName &&
     (a.style.finish ?? 'clean') === (b.style.finish ?? 'clean') &&
     (a.style.mirrorFaces ?? '') === (b.style.mirrorFaces ?? '') &&
-    !!a.style.zoomIn === !!b.style.zoomIn;
+    !!a.style.zoomIn === !!b.style.zoomIn &&
+    (a.style.photoSides ?? '') === (b.style.photoSides ?? '');
   return patches.map((p) => deriveRecipe(recipe, p)).filter((r) => !existing.some((e) => same(e, r)));
 }
 

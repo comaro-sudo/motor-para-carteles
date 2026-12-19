@@ -73,6 +73,15 @@ describe('mirror floor faces: same pixels as Rust (crates/flyer-imaging `mirror_
     expect(sums).toEqual({ 'vhs-light': MF_LIGHT, 'vhs-medium': MF_MEDIUM, 'blur-soft': MF_BLUR });
   });
 });
+describe('blurred photo sides: same pixels as Rust (crates/flyer-imaging `soft_fill`)', () => {
+  it('checksum', async () => {
+    const { softFill, SOFT_FILL_W } = await import('../effects/softFill');
+    const p = photo(SOFT_FILL_W, 85);
+    softFill(p);
+    // Same value asserted in crates/flyer-imaging (tests::soft_fill_same_as_typescript).
+    expect(fnv(p.data)).toBe('86543efc');
+  });
+});
 const MF_LIGHT = '865a8b1f';
 const MF_MEDIUM = '9c16bade';
 const MF_BLUR = '46228640';

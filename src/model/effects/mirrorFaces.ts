@@ -25,7 +25,7 @@ export function boxRadius(sigma: number): number {
 }
 
 /** Three passes of a horizontal + vertical box blur (edges clamped), RGB only. */
-function blur3(src: Float64Array, w: number, h: number, r: number): Float64Array {
+export function blur3(src: Float64Array, w: number, h: number, r: number): Float64Array {
   let a = Float64Array.from(src); // a copy: the passes swap buffers, and `src` is needed afterwards
   let b = new Float64Array(a.length);
   const n = 2 * r + 1;

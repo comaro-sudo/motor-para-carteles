@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { applyRunningOrder, formatDuration, formatSetTime, formatTimeRange, parseRunningOrder, runningOrderRows, runningOrderText, setTimeRows } from '../setTimes';
-import { buildFlyer, runsheetRecipes, setTimesRecipes, type BuildEnv } from '../generator';
+import { buildFlyer, cutsFaces, deriveRecipe, runsheetRecipes, setTimesRecipes, type BuildEnv } from '../generator';
 import { TEMPLATES } from '../templates';
-import { blockOverlaps, faceOverlaps, textBox } from '../faceLayout';
+import { blockOverlaps, faceOverlaps, facesOnFlyer, textBox } from '../faceLayout';
+import { applyShowToDoc } from '../showLayout';
 import { makeAsset } from '../doc';
-import type { ImageElement, ShowInfo, TextElement } from '../types';
+import type { FlyerElement, ImageElement, ShowInfo, TextElement } from '../types';
 import { act, fixture, measure, pairs } from './helpers';
 
 /** The user's running order for BRAILLE (2026-12-12), pasted with its table cells glued together. */
@@ -162,6 +163,69 @@ describe('set-times image', () => {
     const other = plain.elements.find((e) => e.bind === 'setAct:0') as TextElement;
     expect(main.text).toBe('BRAILLE');
     expect(main.fontSize).toBeGreaterThan(other.fontSize);
+  });
+});
+
+describe('set-times photo without doubled people', () => {
+  const env: BuildEnv = { presetId: 'ig-3x4', fontPairs: pairs, measure, locale: 'es-MX' };
+  /** A tall photo whose two members stand at the sides, one high and one low: the strip used to mirror both. */
+  const setup = (faces = [{ x: 0.03, y: 0.12, w: 0.12, h: 0.1 }, { x: 0.82, y: 0.55, w: 0.12, h: 0.1 }]) => {
+    const base = fixture({ ...braille(), date: '2027-01-16', venue: 'Nodriza' }, 1);
+    const p = { ...base.photos[0], width: 1440, height: 1919, aspect: 1919 / 1440 };
+    base.assets[p.id] = { ...p, analysis: { ...p.analysis!, subject: undefined, edgeFaces: undefined, faces } };
+    const { show } = applyRunningOrder(base.info, PASTED);
+    const recipe = setTimesRecipes({ show, assets: base.assets, fontPairs: pairs, seed: 5 }).find((r) => r.style.backdrop === 'split')!;
+    return { show, assets: base.assets, recipe };
+  };
+  const photoOf = (els: FlyerElement[]) => els.find((e) => e.bind === 'mainPhoto') as ImageElement;
+
+  it('shows the photo once, narrower and centred, with plain sides by default', () => {
+    const { show, assets, recipe } = setup();
+    const doc = buildFlyer(recipe, show, assets, env);
+    const p = photoOf(doc.elements);
+    expect(p.w).toBeLessThan(0.95);
+    expect(p.x).toBeCloseTo((1 - p.w) / 2, 9);
+    expect(p.mirrorPad).toBeUndefined();
+    expect(p.mirrorFaces).toBeUndefined();
+    expect(p.w * p.aspect * 1080).toBeCloseTo(1440 * 0.4, 6); // same strip height
+    expect(doc.elements.some((e) => e.bind === 'photoSides')).toBe(false);
+    expect(cutsFaces(doc)).toBe(false);
+  });
+
+  it('blurred sides: the same photo behind, over the whole strip; it counts as no face and no block', () => {
+    const { show, assets, recipe } = setup();
+    const plain = buildFlyer(recipe, show, assets, env);
+    const doc = buildFlyer(deriveRecipe(recipe, { photoSides: 'blur' }), show, assets, env);
+    const [sides, main] = doc.elements as ImageElement[];
+    expect([sides.bind, main.bind]).toEqual(['photoSides', 'mainPhoto']);
+    expect(sides).toMatchObject({ x: 0, y: 0, w: 1, softFill: true, assetId: main.assetId });
+    const a = assets[main.assetId].aspect;
+    expect((sides.crop!.h * a) / sides.crop!.w).toBeCloseTo(sides.aspect, 6); // not stretched
+    expect((main.crop!.h * a) / main.crop!.w).toBeCloseTo(main.aspect, 6);
+    expect(blockOverlaps(doc, measure)).toEqual([]);
+    expect(facesOnFlyer(doc)).toEqual(facesOnFlyer(plain));
+    // Everything else stays where it was.
+    const rest = (els: FlyerElement[]) => els.filter((e) => e.bind !== 'photoSides').map(({ id: _id, ...e }) => e);
+    expect(rest(doc.elements)).toEqual(rest(plain.elements));
+  });
+
+  it('a photo whose band fits the strip is left as it was, with either choice', () => {
+    const { show, assets, recipe } = setup([{ x: 0.3, y: 0.3, w: 0.12, h: 0.1 }, { x: 0.55, y: 0.32, w: 0.12, h: 0.1 }]);
+    for (const photoSides of [undefined, 'blur'] as const) {
+      const doc = buildFlyer(deriveRecipe(recipe, { photoSides }), show, assets, env);
+      expect(photoOf(doc.elements).w).toBe(1);
+      expect(doc.elements.some((e) => e.bind === 'photoSides')).toBe(false);
+    }
+  });
+
+  it('editing the show keeps an older, edited image unstretched; a removed photo comes back above its sides', () => {
+    const { show, assets, recipe } = setup();
+    const fresh = buildFlyer(deriveRecipe(recipe, { photoSides: 'blur' }), show, assets, env);
+    const old: ImageElement = { ...photoOf(fresh.elements), x: 0, w: 1, aspect: (1440 * 0.4) / 1080, crop: { x: -0.2, y: 0.05, w: 1.5, h: 0.6 }, mirrorPad: true };
+    const kept = applyShowToDoc({ ...fresh, elements: [old, ...fresh.elements.slice(2)] }, show, fresh.elements, false);
+    expect(photoOf(kept.elements)).toEqual(old);
+    const back = applyShowToDoc({ ...fresh, elements: fresh.elements.filter((e) => e.bind !== 'mainPhoto') }, show, fresh.elements, false);
+    expect(back.elements.slice(0, 2).map((e) => e.bind)).toEqual(['photoSides', 'mainPhoto']);
   });
 });
 

@@ -15,9 +15,12 @@
  * Three backdrops (`style.backdrop`): the band photo darkened behind the list (faces kept above it),
  * a plain colour, or the photo on the top part with the list below.
  */
+import { uid } from '../doc';
 import { facesOfPhoto } from '../faceLayout';
+import { memberFaces, subjectTop } from '../mirror';
 import { formatSetTime, setTimeRows } from '../setTimes';
-import type { FlyerElement, ImageElement } from '../types';
+import type { Asset, FlyerElement, ImageElement } from '../types';
+import { showsSideDoubles, wholeBandStrip } from '../wholeBandStrip';
 import { bandLogo, logoHeadline, ORIGIN_SCALE, photoBox, writer, type Template } from './common';
 
 /** The main band's row is this many rows tall. */
@@ -26,6 +29,25 @@ const MAIN_ROWS = 1.8;
 const ROW_PITCH = 1.42;
 /** Photo backdrop: darkened so white text reads anywhere on it. */
 export const SET_TIMES_DARKEN = -0.5;
+
+/**
+ * A strip whose mirrored sides repeat a member (the bodies still read as extra people with their faces hidden) shows
+ * the photo once instead: narrower, the background colour at its sides, or (`sides`) the photo itself, blurred (user,
+ * 2026-12-19: "I like A better, but lets have B as an option"; docs/plans/mirror/set-times-doubles-plan.md).
+ */
+function withoutDoubles(p: ImageElement, photo: Asset, sides: 'blur' | undefined): ImageElement[] {
+  const faces = memberFaces(photo.analysis?.faces, photo);
+  if (!p.mirrorPad || !p.crop || !showsSideDoubles(p.crop, faces)) return [p];
+  const fit = wholeBandStrip(photo.aspect, p.aspect, faces, subjectTop(photo));
+  if (!fit) return [p];
+  const { mirrorPad: _pad, mirrorFaces: _hidden, ...once } = p;
+  const main: ImageElement = { ...once, x: (1 - fit.width) / 2, w: fit.width, aspect: p.aspect / fit.width, crop: fit.crop };
+  if (sides !== 'blur') return [main];
+  // The middle of the same part of the photo, in the strip's shape.
+  const h = fit.crop.h * fit.width;
+  const behind: ImageElement = { ...once, id: uid(), name: 'Photo sides', bind: 'photoSides', crop: { x: 0, y: fit.crop.y + (fit.crop.h - h) / 2, w: 1, h }, softFill: true };
+  return [behind, main];
+}
 
 export const setTimesTemplate: Template = {
   id: 'settimes',
@@ -73,7 +95,7 @@ export const setTimesTemplate: Template = {
       const h = f.H * 0.4;
       const p = photoBox(ctx, { x: 0, y: 0, w: f.W, h });
       if (p) {
-        els.push(p);
+        els.push(...withoutDoubles(p, ctx.photo, style.photoSides));
         top = Math.max(top, h + f.gap * 2);
       }
     }

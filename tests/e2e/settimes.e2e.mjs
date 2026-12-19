@@ -202,6 +202,23 @@ export default async function () {
   }
   check('wrote 2 new itinerario review images without touching earlier samples', review.runFiles.length === 2, reviewDir);
 
+  // --- ◐ → Photo sides: Blurred (last, so the review files above keep their numbers) ------------
+  const narrow = await page.evaluate(() => window.__flyer.useProject.getState().variants.find((v) => v.recipe?.templateId === 'settimes' && v.doc.elements.some((e) => e.bind === 'mainPhoto' && e.w < 0.999))?.id);
+  check('a photo whose band does not fit the strip is shown once, narrower', !!narrow);
+  if (narrow) {
+    const n0 = await page.evaluate(() => window.__flyer.useProject.getState().variants.length);
+    // The "copied" message (2.5 s) lies over the last row and would take the click.
+    await page.waitForFunction(() => !document.querySelector('.toast'), { timeout: 10000 });
+    await page.evaluate((id) => document.querySelector(`.card[data-variant="${id}"]`)?.scrollIntoView(), narrow);
+    await page.click(`.card[data-variant="${narrow}"] button[title^="Variations"]`);
+    await page.waitForSelector('[data-testid=variations-menu] [data-photo-sides="blur"]', { timeout: 10000 });
+    await page.click('[data-testid=variations-menu] [data-photo-sides="blur"]');
+    await page.click('[data-testid=variations-menu] .var-create');
+    await page.waitForFunction((n) => window.__flyer.useProject.getState().variants.length === n + 1 && !document.querySelector('.gallery .busy'), { timeout: 60000 }, n0);
+    const blurred = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe?.style.photoSides === 'blur').map((v) => v.doc.elements.slice(0, 2).map((e) => e.bind).join()));
+    check('◐ Photo sides: Blurred makes a copy with the photo blurred behind', blurred.length === 1 && blurred[0] === 'photoSides,mainPhoto', JSON.stringify(blurred));
+  }
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   return failed();

@@ -52,10 +52,13 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
   const [faceStyle, setFaceStyle] = useState<MirrorFaceStyle>(faceStyle0);
   // Only flyers whose mirrored floor shows (hidden) faces get the choice.
   const hasMirrorFaces = v.doc.elements.some((e) => e.type === 'image' && !!e.mirrorFaces);
+  // Only a set-times photo narrower than its strip has sides to fill.
+  const hasSides = v.recipe!.templateId === 'settimes' && style.backdrop === 'split' && v.doc.elements.some((e) => e.bind === 'mainPhoto' && e.w < 0.999);
+  const [sides, setSides] = useState(style.photoSides);
   const locks = useProject((s) => s.locks);
   const [kitName, setKitName] = useState('');
   const unchanged =
-    treatment === style.treatment && band === current && finish === knownFinish(style.finish) && format === (v.recipe!.format ?? 'ig-3x4') && faceStyle === faceStyle0;
+    treatment === style.treatment && band === current && finish === knownFinish(style.finish) && format === (v.recipe!.format ?? 'ig-3x4') && faceStyle === faceStyle0 && sides === style.photoSides;
   const options: { id: BandName; label: string; title: string }[] = [
     ...(hasLogo ? [{ id: 'logo' as const, label: 'Logo', title: 'Band logo' }] : []),
     { id: 'text', label: 'Text', title: 'Band name typed' },
@@ -95,6 +98,19 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
           </div>
         </>
       )}
+      {hasSides && (
+        <>
+          <div className="var-title">Photo sides</div>
+          <div className="var-row">
+            <button className={!sides ? 'active' : ''} onClick={() => setSides(undefined)} data-photo-sides="plain" title="Background colour (default)">
+              Plain
+            </button>
+            <button className={sides === 'blur' ? 'active' : ''} onClick={() => setSides('blur')} data-photo-sides="blur" title="The same photo, blurred and darker">
+              Blurred
+            </button>
+          </div>
+        </>
+      )}
       <div className="var-title">Band name</div>
       <div className="var-row three">
         {options.map((o) => (
@@ -110,7 +126,7 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
           onClose();
           void actions.deriveVariant(
             v.id,
-            { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish, mirrorFaces: faceStyle === DEFAULT_MIRROR_FACE_STYLE ? undefined : faceStyle },
+            { treatment, useLogo: band === 'logo', hideBandName: band === 'none', finish, mirrorFaces: faceStyle === DEFAULT_MIRROR_FACE_STYLE ? undefined : faceStyle, photoSides: sides },
             format,
           );
         }}

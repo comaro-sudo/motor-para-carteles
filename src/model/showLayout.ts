@@ -226,15 +226,26 @@ export function applyShowToDoc(doc: FlyerDoc, show: ShowInfo, generated: FlyerEl
         }
         return [next];
       }
-      if (e.type === 'image' && g.type === 'image') return [{ ...e, assetId: g.assetId, crop: g.crop }];
+      if (e.type === 'image' && g.type === 'image') {
+        // A crop made for another frame shape would stretch the photo (a set-times photo is narrower when its band
+        // doesn't fit the strip): the same photo keeps its crop, another one brings its own frame.
+        if (g.crop && Math.abs(g.aspect - e.aspect) > 1e-3 * e.aspect) {
+          if (g.assetId === e.assetId) return [e];
+          if (g.bind === 'mainPhoto') return [{ ...e, assetId: g.assetId, crop: g.crop, x: g.x, y: g.y, w: g.w, aspect: g.aspect, mirrorPad: g.mirrorPad, mirrorFaces: g.mirrorFaces }];
+        }
+        return [{ ...e, assetId: g.assetId, crop: g.crop }];
+      }
       return [e];
     });
   }
 
   const toAdd = relayout ? generated : generated.filter((g) => byBind.has(g.bind!));
-  const bottomLayer = toAdd.filter((g) => g.bind === 'mainPhoto');
-  const rest = toAdd.filter((g) => g.bind !== 'mainPhoto');
-  return { ...doc, show, elements: [...bottomLayer, ...elements, ...rest] };
+  const isBottom = (g: FlyerElement) => g.bind === 'mainPhoto' || g.bind === 'photoSides';
+  const bottomLayer = toAdd.filter(isBottom);
+  // The photo's blurred sides stay under a main photo that is added back.
+  const under = bottomLayer.some((g) => g.bind === 'mainPhoto') ? elements.filter((e) => e.bind === 'photoSides') : [];
+  const above = elements.filter((e) => !under.includes(e));
+  return { ...doc, show, elements: [...under, ...bottomLayer, ...above, ...toAdd.filter((g) => !isBottom(g))] };
 }
 
 /**

@@ -228,6 +228,8 @@ pub struct ThumbImage {
     pub mirror_pad: Option<bool>,
     #[serde(default)]
     pub mirror_faces: Option<ThumbMirrorFaces>,
+    #[serde(default)]
+    pub soft_fill: Option<bool>,
 }
 
 fn one() -> f64 { 1.0 }
@@ -488,7 +490,17 @@ fn render_image_element(
         } else {
             (**src).clone()
         };
-        image::imageops::resize(&cropped, dst_w, dst_h, FilterType::Triangle)
+        if el.soft_fill.unwrap_or(false) {
+            // Blurred small, then stretched (renderSoftFill, src/canvas/attrs.ts).
+            let (w, h) = (flyer_imaging::SOFT_FILL_W, ((flyer_imaging::SOFT_FILL_W as f64 * el.aspect).round() as u32).max(1));
+            let small = image::imageops::resize(&cropped, w, h, FilterType::Triangle);
+            let mut pxs = flyer_imaging::Pixels { data: small.into_raw(), width: w as usize, height: h as usize };
+            flyer_imaging::soft_fill(&mut pxs);
+            let small = image::RgbaImage::from_raw(w, h, pxs.data).expect("same size");
+            image::imageops::resize(&small, dst_w, dst_h, FilterType::Triangle)
+        } else {
+            image::imageops::resize(&cropped, dst_w, dst_h, FilterType::Triangle)
+        }
     };
 
     let full_w = dst_w + 2 * pad_px;
@@ -1201,7 +1213,7 @@ mod tests {
                     crop: None, grayscale: Some(true), levels: None, contrast: Some(12.0),
                     saturation: None, luminance: None,
                     finish: Some(ThumbFinish { kind: "grain".into(), seed: 7 }),
-                    duotone: None, tint: None, outline: None, cutout: None, tape: None, mirror_pad: None, mirror_faces: None,
+                    duotone: None, tint: None, outline: None, cutout: None, tape: None, mirror_pad: None, mirror_faces: None, soft_fill: None,
                 }),
                 ThumbElement::Text(ThumbText {
                     x: 0.05, y: 0.06, w: 0.9, rotation: 0.0, opacity: 1.0, visible: true,

@@ -8,6 +8,7 @@ import { folds, grain, GRAIN_CELL, GRAIN_STRENGTH, paper } from '../model/effect
 import type { Artboard, Crop, ImageElement, TextElement } from '../model/types';
 import { cropNeedsMirror } from '../model/mirror';
 import { mirrorFaces } from '../model/effects/mirrorFaces';
+import { SOFT_FILL_W, softFill } from '../model/effects/softFill';
 import { arcPath, labelBox, starburst } from '../model/label';
 import { cutoutAlpha, type MaskPixels } from '../model/effects/cutout';
 import { TAPE_COLOR, TAPE_OPACITY, tapeStrips } from '../model/tape';
@@ -275,17 +276,44 @@ export function renderMirrored3x3Canvas(img: HTMLImageElement, crop: Crop, dstW:
   return c;
 }
 
+/** The blurred background copy of a photo's crop, small (Konva stretches it to the frame); cached like the mirrored crops. */
+function renderSoftFill(img: HTMLImageElement, crop: Crop, aspect: number): HTMLCanvasElement {
+  const cw = SOFT_FILL_W;
+  const ch = Math.max(1, Math.round(cw * aspect));
+  const key = `soft:${ch}:${crop.x.toFixed(4)},${crop.y.toFixed(4)},${crop.w.toFixed(4)},${crop.h.toFixed(4)}`;
+  let map = mirror3x3Cache.get(img);
+  if (!map) mirror3x3Cache.set(img, (map = new Map()));
+  const hit = softwareCanvases ? undefined : map.get(key);
+  if (hit) return hit;
+  const c = softwareCanvas(document.createElement('canvas'));
+  c.width = cw;
+  c.height = ch;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, crop.x * img.naturalWidth, crop.y * img.naturalHeight, crop.w * img.naturalWidth, crop.h * img.naturalHeight, 0, 0, cw, ch);
+  const data = g.getImageData(0, 0, cw, ch);
+  softFill(data);
+  g.putImageData(data, 0, 0);
+  if (map.size >= 8) map.clear();
+  if (softwareCanvases) softwareMade.push(c);
+  else map.set(key, c);
+  return c;
+}
+
 export function imageAttrs(el: ImageElement, ab: Artboard, img: HTMLImageElement | null, mask?: HTMLImageElement | null): Konva.ImageConfig {
   const w = el.w * ab.width;
   const h = w * el.aspect;
   const nw = img?.naturalWidth || 0;
   const nh = img?.naturalHeight || 0;
   const useMirror3x3 = !!(el.mirrorPad && el.crop && img && nw && nh && cropNeedsMirror(el.crop));
-  const drawnImage: CanvasImageSource | undefined = useMirror3x3
+  const soft = !!(el.softFill && img && nw && nh);
+  const drawnImage: CanvasImageSource | undefined = soft
+    ? renderSoftFill(img!, el.crop ?? { x: 0, y: 0, w: 1, h: 1 }, el.aspect)
+    : useMirror3x3
     ? renderMirrored3x3Canvas(img!, el.crop!, w, h, el.mirrorFaces)
     : (img ?? undefined);
   const crop =
-    !useMirror3x3 && el.crop && nw && nh
+    !soft && !useMirror3x3 && el.crop && nw && nh
       ? { x: el.crop.x * nw, y: el.crop.y * nh, width: el.crop.w * nw, height: el.crop.h * nh }
       : undefined;
   return {

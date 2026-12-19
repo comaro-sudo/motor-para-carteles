@@ -27,6 +27,7 @@ export type Role = 'headliner' | 'support' | 'opener' | 'meta' | 'free';
  */
 export type Binding =
   | 'mainPhoto'
+  | 'photoSides' // set-times image: blurred copy of the photo behind a narrower main photo
   | 'presenter'
   | 'eventName'
   | 'ageLimit'
@@ -148,6 +149,8 @@ export interface ImageElement extends BaseElement {
    * boxes in photo coordinates (`floorBlurBoxes`), drawn by `model/effects/mirrorFaces.ts` / Rust `mirror_faces`.
    */
   mirrorFaces?: { boxes: Crop[]; style: MirrorFaceStyle; seed: number };
+  /** Drawn heavily blurred and darker (`model/effects/softFill.ts`), as a background for a narrower photo. */
+  softFill?: boolean;
 }
 
 /** How mirrored floor faces are hidden (user, 2026-12-13): light VHS by default; medium VHS and soft blur as variations. */
@@ -497,6 +500,8 @@ export interface Style {
   zoomIn?: boolean;
   /** Set-times image only: what is behind the list (band photo darkened, plain colour, or photo on the top half). */
   backdrop?: 'photo' | 'plain' | 'split' | 'dark' | 'paper' | 'black' | 'color';
+  /** Set-times image whose photo is narrower than its strip: blurred photo at the sides; missing = the background colour. A ◐ Variation. */
+  photoSides?: 'blur';
 }
 
 export interface Recipe {

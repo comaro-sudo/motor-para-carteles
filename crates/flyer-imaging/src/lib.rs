@@ -935,6 +935,18 @@ pub fn mirror_faces(px: &mut Pixels, crop: Crop, boxes: &[Crop], style: u32, see
     }
 }
 
+/// The blurred, darker copy of a photo behind a narrower one (`softFill`, src/model/effects/softFill.ts).
+pub const SOFT_FILL_W: u32 = 160;
+pub fn soft_fill(px: &mut Pixels) {
+    let src: Vec<f64> = px.data.iter().map(|&v| v as f64).collect();
+    let b = blur3(&src, px.width, px.height, box_radius(px.width as f64 * 0.035));
+    for (d, s) in px.data.chunks_exact_mut(4).zip(b.chunks_exact(4)) {
+        for c in 0..3 {
+            d[c] = to_u8_clamped(js_round(s[c] * 0.75));
+        }
+    }
+}
+
 pub fn fnv(d: &[u8]) -> String {
     let mut h: u32 = 2166136261;
     for &b in d {
@@ -978,6 +990,14 @@ mod tests {
             assert_ne!(got, plain, "{style} changed nothing");
             assert_eq!(got, want, "{style}");
         }
+    }
+
+    /// Same input and checksum as `imaging.perf.test.ts` → "blurred photo sides".
+    #[test]
+    fn soft_fill_same_as_typescript() {
+        let mut p = test_photo(SOFT_FILL_W as usize, 85);
+        soft_fill(&mut p);
+        assert_eq!(fnv(&p.data), "86543efc");
     }
 
     #[test]

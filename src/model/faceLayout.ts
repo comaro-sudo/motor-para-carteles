@@ -39,7 +39,7 @@ export function intersection(a: Rect, b: Rect): number {
  */
 export function facesOfPhoto(el: ImageElement, asset: Asset | undefined, W: number, H: number): Rect[] {
   const faces = asset?.analysis?.faces;
-  if (!faces?.length || el.rotation) return [];
+  if (!faces?.length || el.rotation || el.softFill) return []; // nobody to recognise in a blurred background
   const crop = el.crop ?? { x: 0, y: 0, w: 1, h: 1 };
   const fx = el.x * W;
   const fy = el.y * H;
@@ -103,7 +103,7 @@ export function blockBoxes(doc: FlyerDoc, measure: Measure): { el: FlyerElement;
     if (e.type === 'text') {
       if (e.text.trim()) out.push({ el: e, rect: textBox(e, W, H, measure) });
     } else if (!doc.assets[e.assetId]?.analysis?.faces?.length || e.bind === 'headliner' || e.bind?.startsWith('logo:')) {
-      if (e.bind === 'mainPhoto') continue;
+      if (e.bind === 'mainPhoto' || e.softFill) continue;
       out.push({ el: e, rect: { x: e.x * W, y: e.y * H, w: e.w * W, h: e.w * W * e.aspect } });
     }
   }
@@ -274,7 +274,7 @@ export function boxToFace(doc: FlyerDoc, box: Rect): { assetId: string; face: Cr
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
   // Topmost photo element under the box centre (logos and other images with no faces analysis are skipped).
-  const els = doc.elements.filter((e): e is ImageElement => e.type === 'image' && e.visible && !e.rotation && !e.tint);
+  const els = doc.elements.filter((e): e is ImageElement => e.type === 'image' && e.visible && !e.rotation && !e.tint && !e.softFill);
   for (let k = els.length - 1; k >= 0; k--) {
     const el = els[k];
     const a = doc.assets[el.assetId];
