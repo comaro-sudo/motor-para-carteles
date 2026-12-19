@@ -16,7 +16,7 @@ Windows on ARM64, charger in, runs alternating (old, Rust, old, Rust…) after o
 
 - **Shortcuts:** Windows writes dates and leftover memory into each one, so two runs of the original differ too. Over 6 original runs, the Rust one differed only in those values.
 - **Error text:** Node adds a stack trace and the tool doesn't. The message and the exit code are the same.
-- **Not run yet:** a full `npm run release` with the Rust tool (about 10 minutes). Its commands, files and messages were compared with stand-ins for `cargo` and `npx`.
+- **`release`:** its commands, files and messages were compared with stand-ins for `cargo` and `npx`. Then one full `npm run release` with the Rust tool (2026-12-19): both installers built in 16 min 46 s (not timed against the original).
 
 The recorded results of the originals are in `crates/flyer-tools/tests/golden/`; `cargo test --release` there compares the tool with them.
 

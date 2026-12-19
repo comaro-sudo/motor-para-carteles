@@ -4,12 +4,11 @@
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
-- [ ] Leave the 7 benchmark scripts in JavaScript? Recommended: yes (`plans/performance/scripts-port-plan.md`).
+- Nothing right now.
 
 ### 2. Next, in this order
-- [ ] One full `npm run release` with the Rust tool (about 10 minutes), before the next release.
-- [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
-- [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3).
+- [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%): written, to be run on the new build (`ONLY=memory`).
+- [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3); then one full check.
 
 ### 3. Later
 - [ ] Crowd photos (IMPERIO): marked by hand for now. Idea from the user: detect instruments and who is holding them (`face-detection-plan.md` Q4).
