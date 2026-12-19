@@ -92,3 +92,5 @@ Native dialogs (save/open/export) block automation; the folder pickers are the e
 - Never import from `reference/`.
 
 **Benchmarks need the charger.** On battery with energy saver the processor runs at about 40 % and everything takes 3–4× longer (2026-12-18). Sanity check: `bench-session.mjs` exports 24 flyers in about 1.7 s.
+
+**After touching assets, opening or saving projects:** also run `npm run test:e2e:relink` and `npm run test:e2e:features`. They are not part of `test:e2e`, and relink had been failing unnoticed (2026-12-18).

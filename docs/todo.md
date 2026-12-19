@@ -9,7 +9,6 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 ### 2. Next, in this order
 - [ ] Find why the app keeps about 0.7 GB in the GPU process after 30 s idle (total 1.2 GB, was 0.8) since thumbnails are drawn in workers.
 - [ ] **Port the helper scripts to Rust** (user: yes, 2026-12-18), one at a time: same output as the original on the same inputs, then time both, keep the faster, delete the other, record in `docs/ab-results.md`. Order: `scripts/preview/*.py` (sheets), then `scripts/build/` and `scripts/setup/`, then `scripts/bench/*.mjs`. Code that runs inside the app's web page stays JavaScript.
-- [ ] **Relink… counts the app's own cut-out masks as missing photos** (older bug, found 2026-12-18 by `test:e2e:relink`, which isn't part of the usual checks): the banner stays after every photo is found. They should be made again (`ensureCutouts`) instead.
 - [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
 - [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3).
 

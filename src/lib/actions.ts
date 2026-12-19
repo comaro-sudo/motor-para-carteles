@@ -371,18 +371,9 @@ export async function ensureCutouts() {
   if (!todo.length) return;
   const made = await Promise.all(
     todo.map(async (id) => {
-      const mask = await maskFor(id);
-      if (!mask) return null;
-      const side = Math.round(Math.sqrt(mask.length));
-      const c = makeCanvas(side, side);
-      const img = new ImageData(side, side);
-      for (let i = 0; i < mask.length; i++) {
-        const v = mask[i];
-        img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
-        img.data[i * 4 + 3] = 255;
-      }
-      get2d(c).putImageData(img, 0, 0);
-      const blob = await canvasToBlob(c, 'image/png');
+      const png = await cutoutPng(id);
+      if (!png) return null;
+      const { blob, side } = png;
       const photo = useProject.getState().assets[id];
       const asset = makeAsset({ name: `${photo.name}_cutout`, width: side, height: side, mime: 'image/png', cutoutOf: id });
       registerBlob(asset.id, blob);
@@ -411,6 +402,43 @@ async function ensureMirrors(_minAspect = 0) {
       if (existing && !hasPixels(existing.id)) await rebuildMirrorPixels(existing, photo);
     }
   }
+}
+
+/** A photo's cut-out mask as a small grey PNG, or null when there is none. */
+async function cutoutPng(photoId: string): Promise<{ blob: Blob; side: number } | null> {
+  const mask = await maskFor(photoId);
+  if (!mask) return null;
+  const side = Math.round(Math.sqrt(mask.length));
+  const c = makeCanvas(side, side);
+  const img = new ImageData(side, side);
+  for (let i = 0; i < mask.length; i++) {
+    const v = mask[i];
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  get2d(c).putImageData(img, 0, 0);
+  return { blob: await canvasToBlob(c, 'image/png'), side };
+}
+
+/**
+ * Cut-out masks that lost their pixels are made again from their photo, in the background. They are never
+ * "missing photos": Relink used to count them, kept its banner for them, and could take a square photo for one
+ * (its match by shape), 2026-12-18.
+ */
+async function restoreCutouts(): Promise<void> {
+  const lost = Object.values(useProject.getState().assets).filter((a) => a.cutoutOf && !hasPixels(a.id) && hasPixels(a.cutoutOf));
+  const back = new Set<string>();
+  await Promise.all(
+    lost.map(async (a) => {
+      const png = await cutoutPng(a.cutoutOf!).catch(() => null);
+      // Another project may have been opened meanwhile.
+      if (!png || !useProject.getState().assets[a.id]) return;
+      registerBlob(a.id, png.blob);
+      back.add(a.id);
+    }),
+  );
+  const uses = useProject.getState().variants.filter((v) => v.doc.elements.some((e) => e.type === 'image' && e.cutout && back.has(e.cutout.maskId)));
+  if (uses.length) void refreshThumbs(uses.map((v) => v.id));
 }
 
 /** `_mirrors` assets that lost their pixels but whose original is there: rebuilt instead of reported missing. */
@@ -849,6 +877,7 @@ export const actions = {
       // `_mirrors` companions come back from their relinked originals.
       const still = await repairMirrors([...res.still, ...missing.filter((id) => assets[id]?.mirrorOf)]);
       useProject.setState({ missing: still });
+      void restoreCutouts();
       notify(
         still.length ? `Relinked ${matched} photo(s); ${still.length} still missing` : `Relinked ${matched} photo(s)`,
         still.length ? 'error' : 'ok',
@@ -1048,9 +1077,9 @@ export async function openFromJson(name: string, json: string) {
     try {
       if (a.src) registerBlob(a.id, await dataUrlToBlob(a.src));
       else if (a.file && backend.inTauri) registerBlob(a.id, await backend.readProjectAsset(a.file, a.mime));
-      else missing.push(a.id);
+      else if (!a.cutoutOf) missing.push(a.id);
     } catch {
-      missing.push(a.id);
+      if (!a.cutoutOf) missing.push(a.id); // a cut-out mask is made again below
     }
   }
   const assets = Object.fromEntries(Object.entries(file.assets).map(([id, a]) => [id, { ...a, src: undefined }]));
@@ -1080,6 +1109,7 @@ export async function openFromJson(name: string, json: string) {
         : `Opened ${name}`,
     missing.length ? 'error' : 'ok',
   );
+  void restoreCutouts();
   void refreshThumbs(variants.map((v) => v.id));
 }
 

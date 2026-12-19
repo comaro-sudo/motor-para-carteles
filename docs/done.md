@@ -478,3 +478,4 @@
 - [x] Photos end where their edge cuts a face, instead of mirroring half a face (`cutSides`, `edge-faces-plan.md` §7); on, the user OK'd the pictures.
 - [x] **Thumbnails, PNG exports and PDF pictures drawn in background workers** (`rust-ui-port-plan.md` §4e): whole BRAILLE batch 9.5 → 5.7 s, 24 exports 1.7 → 0.8 s, memory peak about 2.5 GB. Workers match the page's software render exactly (40/40).
 - [x] Speed of the Rust outlines confirmed on full power: first 24 flyers 13.5 → 3.4 s, whole batch 19.5 → 9.5 s.
+- [x] **Relink… no longer counts the app's own cut-out masks as missing photos**: they are made again from their photo in the background (`restoreCutouts`). Before, the banner stayed after every photo was found, and a square photo in the folder could be taken for a mask (match by shape).
