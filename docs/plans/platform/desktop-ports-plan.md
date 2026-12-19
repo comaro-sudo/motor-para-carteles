@@ -57,7 +57,7 @@ This is the part that needs hardware or a service, because **a Mac app can only 
 | Minimum OS | macOS 11 is Tauri's floor; **macOS 14+** recommended for OffscreenCanvas in workers (or a fallback, see phase 2) | Ubuntu 22.04+ / Debian 12+ / Fedora 38+ (WebKitGTK 4.1) |
 | Signing | **Unsigned apps are blocked by Gatekeeper** ("can't be opened"; right-click → Open, or System Settings → Open Anyway works on older macOS, harder on macOS 15+). For other people: an **Apple Developer account (US$99/year)**, a Developer ID certificate and **notarization** (Tauri does both in the build). | No signing needed; optional GPG signature for the files |
 | Offline install | The `.dmg` is self-contained | AppImage is self-contained; `.deb` needs WebKitGTK from the distro (online once, or already installed on desktop Ubuntu) |
-| Release script | `scripts/build/release.mjs` is Windows-only (NSIS, x64/arm64): add `mac` and `linux` targets that run on those machines, or a CI workflow that builds all three | |
+| Release script | `npm run release` (`crates/flyer-tools/src/release.rs`) is Windows-only (NSIS, x64/arm64): add `mac` and `linux` targets that run on those machines, or a CI workflow that builds all three | |
 
 ### 5. Tests
 - Unit tests (`npm test`) and the browser e2e (Chromium via puppeteer) run anywhere; on Mac/Linux they'd need Chrome instead of Edge (`findEdge()` is Windows-only: add a Chrome/Chromium lookup, `EDGE_PATH` already overrides).

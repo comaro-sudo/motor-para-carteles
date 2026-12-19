@@ -75,7 +75,7 @@ Background removal (evaluate in-process ONNX vs the rembg sidecar). This also en
 ```
 docs/          spec, review, plan, todo, done, research, architecture, generator, templates, file format, dev guide, image clean-up plan
 reference/     study + test material (git-ignored contents): repos/, flyers/, test-shows/<band>/
-scripts/       dev helpers (clone-reference-repos.ps1, make-shortcut.ps1)
+scripts/       dev helpers (benchmarks, preview sheets); build and setup: crates/flyer-tools
 tests/e2e/     end-to-end tests (puppeteer-core + Edge) + small fixtures
 src/           React frontend
   model/       document types, presets, show layout, parse/migrate/serialize (+ __tests__)
@@ -93,7 +93,7 @@ src-tauri/     Rust shell: fonts.rs (font scan + bytes), files.rs (dialogs + pro
 - `npm test` → unit tests (Vitest)
 - `npm run tauri build` → release installer
 - `cd src-tauri; cargo test` → Rust tests
-- `.\scripts\setup\clone-reference-repos.ps1` → restore `reference/repos/`
+- `npm run clone-repos` → restore `reference/repos/`
 
 ## Conventions
 - Docs in English. Every finished task moves from `todo.md` to `done.md` with the date.

@@ -27,7 +27,7 @@ bench/tmp/
 /playwright-report/
 
 # --- Reference material (not part of the app) -------------------------------
-# Third-party repos: restore with scripts/clone-reference-repos.ps1
+# Third-party repos: restore with npm run clone-repos
 reference/repos/
 # Third-party flyer screenshots (other people's artwork). Learnings live in docs/flyer-research.md
 reference/flyers/

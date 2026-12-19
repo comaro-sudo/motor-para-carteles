@@ -1,13 +1,15 @@
 # TODO
 
-## What's left (updated 2026-12-18)
+## What's left (updated 2026-12-19)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
-- Nothing right now.
+- [ ] Delete `scripts/build/copy-ort.mjs` and its two `package.json` hooks? It removes a folder that hasn't been made since 2026-11-21. Recommended: yes.
+- [ ] Delete `mirror-preview.py` and `mirror-face-styles.py` (and their lines in `dev-guide.md`)? They were made for choices that are settled. Recommended: yes.
 
 ### 2. Next, in this order
-- [ ] **Port the helper scripts to Rust** (user: yes, 2026-12-18), one at a time: same output as the original on the same inputs, then time both, keep the faster, delete the other, record in `docs/ab-results.md`. Order: `scripts/preview/*.py` (sheets), then `scripts/build/` and `scripts/setup/`, then `scripts/bench/*.mjs`. Code that runs inside the app's web page stays JavaScript.
+- [ ] **Port the helper scripts to Rust**: 4 of 20 done (`ab-results.md`). Left: 5 picture-sheet scripts (2 may be deleted instead) and 10 benchmark scripts. Order and open points: `plans/performance/scripts-port-plan.md`.
+- [ ] One full `npm run release` with the Rust tool (about 10 minutes), before the next release.
 - [ ] Memory check in `scripts/bench/check.mjs` (fail when memory after the first batch grows over 20%).
 - [ ] `check.mjs`: 5 rounds for every track, as the rule says (PDF, faces, masks, text and inpaint ran 3).
 

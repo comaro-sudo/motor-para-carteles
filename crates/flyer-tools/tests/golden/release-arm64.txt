@@ -1,0 +1,69 @@
+exit 0
+
+== arm64 (aarch64-pc-windows-msvc, WebView2: embedBootstrapper)
+stub cargo
+stub npx
+→ release\Flyer-Engine_1.2.3_arm64-setup.exe  0.1 MB  sha256 42e280986c6106f42873d20dc4438eab83fea06d417a295a15d2d8b76e2ce4a2
+
+1 installer(s) built; release/README.txt written.
+
+[calls.log]
+["cargo",["build","--release","--target","aarch64-pc-windows-msvc","--manifest-path","src-tauri/Cargo.toml"],false]
+["npx",["tauri","build","--target","aarch64-pc-windows-msvc","--bundles","nsis","--config","<project>\\release\\.tauri-arm64.json"],"{\"bundle\":{\"windows\":{\"webviewInstallMode\":{\"type\":\"embedBootstrapper\",\"silent\":true}},\"resources\":{\"target/aarch64-pc-windows-msvc/release/DirectML.dll\":\"DirectML.dll\"}}}"]
+[cargo.cmd] 25 bytes 0a2184f9d15a0b0d
+@node stub.mjs cargo %*
+[mode.txt] 0 bytes e3b0c44298fc1c14
+
+[npx.cmd] 23 bytes 123ad90ae91f5a54
+@node stub.mjs npx %*
+[package.json] 35 bytes bd0b73654127c69c
+{"type":"module","version":"1.2.3"}
+[release/]
+[release/Flyer-Engine_1.0.0_x64-setup.exe] 13 bytes 48d048fac0164747
+older version
+[release/Flyer-Engine_1.2.3_arm64-setup.exe] 150000 bytes 42e280986c6106f4
+[release/README.txt] 749 bytes fef8401f6bd6f00b
+Flyer Engine 1.2.3 for Windows 10/11 (64-bit)
+
+Which installer?
+- Windows on Intel or AMD (most PCs): Flyer-Engine_1.2.3_x64-setup.exe
+- Windows on ARM (Snapdragon, e.g. Surface Pro X / Copilot+ PCs): Flyer-Engine_1.2.3_arm64-setup.exe
+- Not sure: x64. It also runs on ARM PCs (more slowly).
+
+Settings > System > About > "System type" says "x64-based processor" or "ARM-based processor".
+
+The installer may download Microsoft Edge WebView2 if Windows doesn't have it (needs internet once).
+After installing, Flyer Engine works fully offline.
+Windows may warn "unknown publisher" (the app isn't code-signed yet): More info > Run anyway.
+
+SHA-256:
+  42e280986c6106f42873d20dc4438eab83fea06d417a295a15d2d8b76e2ce4a2  Flyer-Engine_1.2.3_arm64-setup.exe
+[src-tauri/]
+[src-tauri/target/]
+[src-tauri/target/aarch64-pc-windows-msvc/]
+[src-tauri/target/aarch64-pc-windows-msvc/release/]
+[src-tauri/target/aarch64-pc-windows-msvc/release/DirectML.dll] 3 bytes 0343b13708cd52d3
+dll
+[src-tauri/target/aarch64-pc-windows-msvc/release/bundle/]
+[src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/]
+[src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/Flyer Engine_0.0.9_x-setup.exe] 3 bytes cba06b5736faf67e
+old
+[src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/Flyer Engine_1.2.3_x-setup.exe] 150000 bytes 42e280986c6106f4
+[src-tauri/tauri.conf.json] 19 bytes 6752cea788aba423
+{"version":"1.2.3"}
+[stub.mjs] 822 bytes 54d7f4afcf899e5e
+
+import fs from 'node:fs';
+const [tool, ...args] = process.argv.slice(2);
+const mode = fs.readFileSync('mode.txt', 'utf8');
+const cfg = args[args.indexOf('--config') + 1];
+fs.appendFileSync('calls.log', JSON.stringify([tool, args, tool === 'npx' && fs.readFileSync(cfg, 'utf8')]) + '\n');
+console.log('stub', tool);
+if (mode === tool + '-fails') process.exit(3);
+const dir = `src-tauri/target/${args[args.indexOf('--target') + 1]}/release`;
+fs.mkdirSync(dir + '/bundle/nsis', { recursive: true });
+if (tool === 'cargo' && mode !== 'no-dll') fs.writeFileSync(dir + '/DirectML.dll', 'dll');
+if (tool === 'npx') {
+  fs.writeFileSync(dir + '/bundle/nsis/Flyer Engine_0.0.9_x-setup.exe', 'old');
+  if (mode !== 'no-installer') fs.writeFileSync(dir + '/bundle/nsis/Flyer Engine_1.2.3_x-setup.exe', Buffer.alloc(150000, dir));
+}

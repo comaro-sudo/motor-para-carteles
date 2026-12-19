@@ -8,6 +8,7 @@
 | `generator.md`, `templates.md` | The flyer generator, recipes, every layout |
 | `file-format.md` | The `.flyer` format and its migrations |
 | `dev-guide.md` | Build, test, release, troubleshooting |
+| `ab-results.md` | Helper scripts against their Rust ports: same output, timings, which one stayed |
 | `make-new-flyers.md` | PowerShell commands to make a new batch of test flyers |
 | `flyer-research.md` | What real flyers look like (140 studied) |
 | `design-rules.md` | Learned visual & layout rules from real show reviews (event-name placement, text sizes, finishes) |
@@ -24,8 +25,8 @@
 
 Outside `docs/`:
 - `scripts/bench/`: speed + identical-output A/B benchmarks; results in `bench/results/`.
-- `scripts/build/`: wasm, ONNX Runtime copy, release.
-- `scripts/setup/`: reference repos, desktop shortcut.
+- `crates/flyer-tools/`: wasm build, release, reference repos, desktop shortcut (Rust).
+- `scripts/build/`: old ONNX Runtime copy clean-up.
 - `scripts/preview/`: Python contact and preview sheets.
 
 The root `CLAUDE.md` lists which doc to read for what.

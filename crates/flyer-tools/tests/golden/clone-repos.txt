@@ -1,0 +1,28 @@
+exit 0
+ok    konvajs/konva
+WARNING: failed konvajs/react-konva
+WARNING: failed fabricjs/fabric.js
+skip  F-star/suika (exists)
+WARNING: failed danielepiccone/ditherjs
+WARNING: failed DitheringIdiot/dither-me-this
+ok    evanw/glfx.js
+WARNING: failed paperjs/paper.js
+WARNING: failed danielgatis/rembg
+WARNING: failed python-pillow/Pillow
+WARNING: failed tauri-apps/tauri
+WARNING: failed opentypejs/opentype.js
+
+[reference/]
+[reference/repos/]
+[reference/repos/glfx.js/]
+[reference/repos/glfx.js/README.md] 17 bytes 3a22e9f41bdf7797
+evanw/glfx.js.git
+[reference/repos/konva/]
+[reference/repos/konva/README.md] 17 bytes 767ef8acb04f0c74
+konvajs/konva.git
+[reference/repos/suika/]
+[reference/repos/suika/mine.txt] 9 bytes d59c2a5f721ce135
+untouched
+[src-tauri/]
+[src-tauri/tauri.conf.json] 19 bytes 6752cea788aba423
+{"version":"1.2.3"}

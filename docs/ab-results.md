@@ -1,0 +1,21 @@
+# A/B results: helper scripts
+
+Original against Rust port: same output first, then speed; the faster one stays. The app's own functions are in `plans/performance/` and `bench/results/`.
+
+## 2026-12-19: build and setup scripts
+
+Windows on ARM64, charger in, runs alternating (old, Rust, old, Rust…) after one warm-up. Median (min–max) in ms. "Rust" is the command as used, through `cargo run` with the tool already compiled; `release` ran the exe directly.
+
+| Script | Original | Rust | Runs | Same output? | Kept |
+|---|---:|---:|---:|---|---|
+| `build-wasm.mjs`, nothing to compile | 169 (156–198) | 153 (147–226) | 15 | Yes: module and printed line, after a real compile | Rust |
+| `release.mjs`, its own work only (two 46 MB installers, build commands faked) | 741 (734–755) | 655 (651–683) | 12 | Yes: 10 cases, 4 good and 6 failing | Rust |
+| `make-shortcut.ps1` | 312 (298–342) | 132 (127–145) | 15 | Yes, see below | Rust |
+| `clone-reference-repos.ps1`, all repos there | 258 (249–579) | 91 (88–909) | 15 | Yes: cloned, skipped and failed repos | Rust |
+| `copy-ort.mjs` | 82 (77–99) | 103 (96–122) | 15 | Yes: 4 cases | **Original**: starting cargo costs more than the script |
+
+- **Shortcuts:** Windows writes dates and leftover memory into each one, so two runs of the original differ too. Over 6 original runs, the Rust one differed only in those values.
+- **Error text:** Node adds a stack trace and the tool doesn't. The message and the exit code are the same.
+- **Not run yet:** a full `npm run release` with the Rust tool (about 10 minutes). Its commands, files and messages were compared with stand-ins for `cargo` and `npx`.
+
+The recorded results of the originals are in `crates/flyer-tools/tests/golden/`; `cargo test --release` there compares the tool with them.

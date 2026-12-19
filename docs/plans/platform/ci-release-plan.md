@@ -14,8 +14,8 @@ Status: **done (2026-12-13).** Completes Phase 4 (code prep) and Phase 5 of `des
 3. **GitHub Actions Release (`.github/workflows/release.yml`):**
    - Triggered on version tags (`v*`) or manual `workflow_dispatch`.
    - Matrix builds:
-     - **Windows `x64`** (`windows-latest`): NSIS installer via `scripts/build/release.mjs x64` (includes `DirectML.dll`).
-     - **Windows `arm64`** (`windows-11-arm` or self-hosted / optional): NSIS installer via `scripts/build/release.mjs arm64`.
+     - **Windows `x64`** (`windows-latest`): NSIS installer via `npm run release -- x64` (includes `DirectML.dll`).
+     - **Windows `arm64`** (`windows-11-arm` or self-hosted / optional): NSIS installer via `npm run release -- arm64`.
      - **Linux `x86_64`** (`ubuntu-24.04`): `npx tauri build --bundles appimage`.
      - **Linux `aarch64`** (`ubuntu-24.04-arm`): `npx tauri build --bundles appimage`.
      - **macOS `universal`** (`macos-latest`): `npx tauri build --target universal-apple-darwin --bundles dmg` (unsigned by default; automatically signs & notarizes if `APPLE_CERTIFICATE` / `APPLE_ID` secrets are configured).

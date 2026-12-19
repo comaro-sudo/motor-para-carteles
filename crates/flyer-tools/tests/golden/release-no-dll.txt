@@ -1,0 +1,44 @@
+exit 1
+
+== x64 (x86_64-pc-windows-msvc, WebView2: embedBootstrapper)
+stub cargo
+
+[calls.log]
+["cargo",["build","--release","--target","x86_64-pc-windows-msvc","--manifest-path","src-tauri/Cargo.toml"],false]
+[cargo.cmd] 25 bytes 0a2184f9d15a0b0d
+@node stub.mjs cargo %*
+[mode.txt] 6 bytes 0255d25be4887644
+no-dll
+[npx.cmd] 23 bytes 123ad90ae91f5a54
+@node stub.mjs npx %*
+[package.json] 35 bytes bd0b73654127c69c
+{"type":"module","version":"1.2.3"}
+[release/]
+[release/Flyer-Engine_1.0.0_x64-setup.exe] 13 bytes 48d048fac0164747
+older version
+[release/Flyer-Engine_1.2.3_arm64-setup.exe] 11 bytes 66c9067036e28168
+from before
+[src-tauri/]
+[src-tauri/target/]
+[src-tauri/target/x86_64-pc-windows-msvc/]
+[src-tauri/target/x86_64-pc-windows-msvc/release/]
+[src-tauri/target/x86_64-pc-windows-msvc/release/bundle/]
+[src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/]
+[src-tauri/tauri.conf.json] 19 bytes 6752cea788aba423
+{"version":"1.2.3"}
+[stub.mjs] 822 bytes 54d7f4afcf899e5e
+
+import fs from 'node:fs';
+const [tool, ...args] = process.argv.slice(2);
+const mode = fs.readFileSync('mode.txt', 'utf8');
+const cfg = args[args.indexOf('--config') + 1];
+fs.appendFileSync('calls.log', JSON.stringify([tool, args, tool === 'npx' && fs.readFileSync(cfg, 'utf8')]) + '\n');
+console.log('stub', tool);
+if (mode === tool + '-fails') process.exit(3);
+const dir = `src-tauri/target/${args[args.indexOf('--target') + 1]}/release`;
+fs.mkdirSync(dir + '/bundle/nsis', { recursive: true });
+if (tool === 'cargo' && mode !== 'no-dll') fs.writeFileSync(dir + '/DirectML.dll', 'dll');
+if (tool === 'npx') {
+  fs.writeFileSync(dir + '/bundle/nsis/Flyer Engine_0.0.9_x-setup.exe', 'old');
+  if (mode !== 'no-installer') fs.writeFileSync(dir + '/bundle/nsis/Flyer Engine_1.2.3_x-setup.exe', Buffer.alloc(150000, dir));
+}
