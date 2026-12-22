@@ -313,7 +313,9 @@ function layout(full: BuildCtx, o: PosterOptions): TemplateResult {
   }
   const listed = show.support.filter((a) => a.name.trim());
   const sup = supportText(show.support);
-  const supMax = (logo ? fullSw * 0.15 : headPx / o.headScale) * 0.45;
+  // Without a band name no headline is drawn, so it may not hold the lineup down (user, 2026-12-19).
+  const headSize = logo ? fullSw * 0.15 : headPx / o.headScale;
+  const supMax = (eventOnly ? Math.max(headSize, fullSw * 0.15) : headSize) * 0.45;
   const supMin = botFull ? fullSw * 0.044 : fullSw * 0.036;
   const supW = botFull ? bf.sw * 0.85 : bf.sw * 0.96;
   // Learned from I-liked-these-the-best (01/16/51): stack up to 5 acts big and bold; 6+ flows on 2 lines.

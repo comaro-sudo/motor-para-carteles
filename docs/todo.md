@@ -8,7 +8,7 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 
 ### 2. Next, in this order (user, 2026-12-19)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Face search weak spots** (numbers from `output/faces-after/`, matched to photos 2026-12-19): 053/054 = `braille-live-full-stage-purple`, only the singer's face is found, so the poster cuts the drummer at the right edge and leaves out whoever stands further right (069/070 in `names-check-2026-12-19`, same problem). 234/236 = `punkis-collage-on-steps`, very small lineup; now a bit bigger, but the versions without the band logo (281/283) still have a smaller lineup than the ones with it (280/282): find out why.
+1. [ ] **Face search weak spots:** the small lineup is fixed. The cut drummer (`braille-live-full-stage-purple`) waits for the pose model (3): the guitarist is in neither the faces nor the band outline, so moving the crop to the drummer would cut the guitarist in half instead.
 2. [ ] **Member counts for the 18 unchecked BRAILLE photos:** 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (old numbers, `output/member-count-sheet-1/2.png`). Counted by eye, the unsure ones go to the user; used to judge the next two.
 3. [ ] **Pose model for heads** (user OK'd, about 9 MB): members with hair over the face or looking down (old photos 1, 8, 19). Test outside the app first: heads found, false finds, speed, memory, license.
 4. [ ] **Crowd photos (IMPERIO):** detect instruments and who is holding them (user's idea, `plans/faces/face-detection-plan.md` Q4). Must not drop members who hold nothing. Marked by hand until then.
