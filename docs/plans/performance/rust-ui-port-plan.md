@@ -1,6 +1,6 @@
 # Plan: port the UI side to Rust too (editor, stores, React interface), and how the A/B margin is decided
 
-Status: **U0, U0b, U1 (render workers, §4e), U2 (TypeScript stays) done; U4 prototype measured 2026-12-23 (§4f), the full native UI: **not now** (user, 2026-12-23), prototype kept; U3 waits for the model port.**
+Status: **U0, U0b, U1 (render workers, §4e), U2 (TypeScript stays) done; U4 prototype measured, full native UI not now (user, 2026-12-23, §4f); U3 phase 1 built and measured 2026-12-23 (§4g: identical, TypeScript faster, stays), the rest waits for the user's decision.**
 
 The user asked to plan what the port rule (CLAUDE.md: "always port functions to rust, a/b the two, keep the fastest one if both have the same outputs") had left out:
 - the React interface (about 2,800 lines in `src/components/` + `App.tsx`);
@@ -56,6 +56,7 @@ The user asked to plan what the port rule (CLAUDE.md: "always port functions to 
 - Only together with `rust-someday-plan.md` (model + generator in Rust).
 - A/B: batch build time, and the same recipes and elements byte for byte, as JSON.
 - On its own it's mostly a rewrite with little speed to gain, so it waits for that plan's trigger.
+- **Phase 1 built and measured 2026-12-23 (§4g); the rest waits for the user's decision.**
 
 ### U4: native Rust UI, no webview (4–8 weeks; decision needed)
 - Only worth it for **memory and start-up**: about 0.3–0.5 GB less and a faster start. Measure with a small prototype first: one screen (the gallery) in Slint or egui showing BRAILLE thumbnails, compared on RAM and start time.
@@ -229,6 +230,32 @@ The user accepts about 2.5 GB. With 3 workers the batch no longer sets the peak:
 - **The hard part isn't measured:** the full port (4–8 weeks) needs a native renderer whose flyers are identical to Konva's for the editor, gallery and export. U0 found 0/60 identical with the earlier Rust renderer. It also ends the browser build (accepted by the user, 2026-12-15).
 
 **Decision (user, 2026-12-23): not now, keep the prototype.** The recommendation was: don't start the full native UI now. The sure gain (90 MB, 0.3 s) is small next to 4–8 weeks of work and the renderer risk, and memory is already under the 2.5 GB the user accepts. Keep the prototype; reconsider if memory becomes a problem again (`memory-plan.md`) or a native renderer becomes identical to Konva.
+
+## 4g. U3 phase 1 results (2026-12-23)
+The user asked to start U3. The stores have to stay in JavaScript while the UI is React in a webview (U4 is "not now"), so U3 means porting `src/model/` to Rust and calling it from the actions. That's about 9,500 lines; this first phase lays the ground and ports the first slice.
+
+**Built:** `crates/flyer-model` (native + WebAssembly, `public/wasm/flyer_model.wasm`, 147 KB), loaded by `src/lib/modelWasm.ts`, switch `rustAb.wasmModel` (off):
+- **JSON like JavaScript:** numbers as f64 written like `Number::toString` (shortest digits closest to the value, from `ryu`; Rust's own `{:e}` picked a different last digit for some 17-digit numbers), JavaScript's key order (array-index keys first, ascending), `JSON.stringify` escapes. Lone surrogates are declined.
+- **Math like V8:** `sin`, `cos`, `log`, `pow` and `cbrt` from the `libm` crate differed from V8 in the last bit for 0.4–10% of inputs, so the WebAssembly build imports the browser's own `Math` functions: identical by construction. Native builds use `libm` (close, not identical).
+- **Ported:** `color.ts`, `palette.ts`, `wrap.ts`, `presets.ts`, the templates' mulberry32 generator, and `doc.ts`'s `parseProject` / `serializeProject` / `usedAssetIds`. Older files (schema 1–3, whose migration makes random ids) and odd shapes are declined, so the TypeScript handles them and its error messages stay.
+- **Wired:** opening and saving a project try the Rust first when the switch is on.
+
+**Same output** (`src/lib/modelWasm.test.ts`): 3,000 random JSON documents; 20,000 inputs for the Math functions; 5,000 colour pairs (luminance, contrast, textOn, shade, hexToHsl); opening all 30 BRAILLE project files under `reference/test-shows/`; saving 6 of them with asset files and with embedded pictures. All identical.
+
+**Speed** (`node scripts/bench/u3-model.mjs`, release exe, ARM64 on the charger, the newest BRAILLE project: 27 MB, 343 flyers, warm-up + 7 interleaved rounds; `bench/results/2026-12-23-arm64-u3-model.json`):
+
+| | TypeScript | Rust (WebAssembly) |
+|---|---:|---:|
+| Open (`parseProject`) | 6.6–11.0 ms | 198.6–204.5 ms |
+| Save (`serializeProject`) | 14.1–15.8 ms | 217.0–218.5 ms |
+
+The Rust is 14–20× slower: V8's built-in `JSON.parse`/`JSON.stringify` are native code, and the Rust path must also copy 27 MB of text into WebAssembly, rebuild every string (the photos are embedded as data URLs) and hand the result back as text for `JSON.parse`. **Verdict: TypeScript stays** (`wasmModel` off).
+
+**What this means for the rest of U3:**
+- Any model function whose input or output is big and whose own work is small loses the same way, as snapping did in U2.
+- Only one call can plausibly win: **the whole batch build in one WebAssembly call** (show + photo analyses in, about 345 flyers out; today 1.3–2.1 s in TypeScript), with text measuring and Math supplied by the browser. That needs the rest of the model ported first: phases 2–5 of `rust-someday-plan.md` §4 (show text and dates, set times, faces and mirrors, all templates, the generator), about 2–3 weeks, every step byte-identical.
+- Risks: each template must match to the bit (the identity tests show exactly where); the gain is unknown until the end, since the batch is only 1.3–2.1 s now.
+- Recommendation: stop U3 here unless the batch build becomes a felt wait (e.g. much bigger shows), and keep phase 1 (it's tested and costs nothing while off).
 
 ## 5. Answers (user, 2026-12-15)
 1. **Yes:** if U0 shows the Rust thumbnails/export aren't pixel-identical to Konva, `nativeThumbs` and `nativeExport` go off until U1 makes them identical (the rule wins over speed).

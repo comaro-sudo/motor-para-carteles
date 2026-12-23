@@ -1,7 +1,7 @@
 use std::{env, path::PathBuf, process::exit};
 
 const USAGE: &str = "flyer-tools [--root <project>] <command>
-  build-wasm           compile crates/flyer-imaging into public/wasm
+  build-wasm           compile crates/flyer-imaging and flyer-model into public/wasm
   release [x64|arm64]  build the Windows installers into release/ (both, or the ones named)
   clone-repos          restore the study repos in reference/repos
   make-shortcut        Flyer Engine.lnk in the project root, to the release exe";

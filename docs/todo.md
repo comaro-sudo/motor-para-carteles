@@ -8,11 +8,10 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 
 ### 2. Next (user, 2026-12-19; everything on that list up to the U4 prototype done 2026-12-22/23)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Rust UI stage U3**, stores and actions in Rust (`plans/performance/rust-ui-port-plan.md`). It only pays off together with the model + generator port (`plans/performance/rust-someday-plan.md`, parked), so: **ask the user before starting it.**
-
-Nothing else is queued. Everything below waits for a trigger or for someone else.
+- Nothing queued. Everything below waits for a trigger or for someone else.
 
 ### 3. Later (each waits for its trigger)
+- [ ] Rust UI U3 phases 2–5 (the rest of the model and the generator in Rust, about 2–3 weeks): **stopped after phase 1** (user, 2026-12-23; phase 1 kept, `wasmModel` off). Look again if the batch build (1.3–2.1 s for ~345 flyers) becomes a felt wait (`plans/performance/rust-ui-port-plan.md` §4g).
 - [ ] Rust round 2 leftovers (`plans/performance/rust-ab-round-2-plan.md`): **R2** batched edge-strip/tile face runs in Rust (if import gets slow on big folders); **R5** generator hot spots (if the batch build, now 1.3–2.1 s for ~345 flyers, grows); **R7** `mirrorFaces` in WASM for the editor (if redraws feel slow). R6 is moot (native thumbnails are off).
 - [ ] Full native Rust UI (U4): **not now** (user, 2026-12-23; prototype `crates/flyer-gallery-native` kept). Look again if memory becomes a problem or a native renderer gives flyers identical to Konva's (`plans/performance/rust-ui-port-plan.md` §4f).
 - [ ] Native import re-test (R4): low value, its analysis isn't identical (36/38).

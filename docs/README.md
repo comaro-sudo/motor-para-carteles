@@ -27,6 +27,7 @@ Outside `docs/`:
 - `scripts/bench/`: speed + identical-output A/B benchmarks; results in `bench/results/`.
 - `crates/flyer-tools/`: wasm build, release, reference repos, desktop shortcut (Rust).
 - `crates/flyer-sheets/`: contact and before/after sheets (Rust, `npm run sheet`).
+- `crates/flyer-model/`: the model in Rust (Rust UI U3, phase 1), native and WebAssembly (`rust-ui-port-plan.md` §4g).
 - `crates/flyer-gallery-native/`: Rust UI U4 prototype, the gallery in egui without a webview (`rust-ui-port-plan.md` §4f).
 
 The root `CLAUDE.md` lists which doc to read for what.

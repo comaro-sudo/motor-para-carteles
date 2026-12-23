@@ -19,7 +19,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Type-check + web build | `npm run build` |
 | Rust tests | `cd src-tauri; cargo test --lib` (app: fonts, files, print, imaging, native AI) and `cd crates/flyer-imaging; cargo test --release` (shared pixel code, its pixels checked against TS and Edge) |
 | Helper tool tests | `cd crates/flyer-tools; cargo test --release` (the Rust tool behind `build:wasm`, `release`, `shortcut` and `clone-repos`) |
-| Rebuild the WASM pixel module | `npm run build:wasm` → `public/wasm/flyer_imaging.wasm` (needs the `wasm32-unknown-unknown` Rust target; only after changing `crates/flyer-imaging` exports) |
+| Rebuild the WASM modules | `npm run build:wasm` → `public/wasm/flyer_imaging.wasm` and `flyer_model.wasm` (needs the `wasm32-unknown-unknown` Rust target; after changing `crates/flyer-imaging` or `crates/flyer-model`). Model tests: `cd crates/flyer-model; cargo test --release`, identity vs TypeScript: `src/lib/modelWasm.test.ts` |
 | Pixel-code timings | `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts` (PowerShell: `$env:BENCH=1; …`); skipped in `npm test` |
 | Picture sheets | `npm run sheet -- member-count <project.flyer>` (photos with their faces), `-- edge-faces <out.png>`, `-- batch-compare <before dir> <after dir> <out prefix>`. Tests: `cd crates/flyer-sheets; cargo test --release` |
 | Rust vs TS A/B in the real app | `node scripts/bench/bench-rust-ab.mjs` (needs the release exe; switches in `src/lib/rustAb.ts`, `window.__flyer.ab`) |

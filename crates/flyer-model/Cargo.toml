@@ -1,0 +1,26 @@
+[package]
+name = "flyer-model"
+version = "0.1.0"
+edition = "2021"
+description = "Rust UI stage U3 (docs/plans/performance/rust-ui-port-plan.md, rust-someday-plan.md): src/model/ in Rust, giving the same JSON byte for byte. Native and WebAssembly."
+publish = false
+
+# Standalone, like flyer-imaging: built to wasm32 by `npm run build:wasm`.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+indexmap = "2"
+# Native builds only: Math.sin/cos/log/pow/cbrt. In WebAssembly the browser's own Math is imported instead, because
+# V8's results differ from libm's in the last bit for 0.4–10% of inputs (checked 2026-12-23).
+libm = "0.2"
+# Shortest digits, closest to the value: what JavaScript's Number::toString picks (Rust's `{:e}` sometimes doesn't).
+ryu = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

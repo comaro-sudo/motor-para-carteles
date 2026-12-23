@@ -42,7 +42,7 @@ How the code is organised and how data flows. For *why* (product decisions) see 
 | `tests/e2e/` | End-to-end tests (puppeteer-core + Edge), runner, fixtures. |
 | `docs/` | All project docs: reference docs at the top, `plans/` (one per feature or port), `handoffs/` (finished), current handoff(s) at the top. Index: `docs/README.md`. |
 | `reference/` | Study + test material (git-ignored contents): `repos/`, `flyers/`, `test-shows/`. |
-| `scripts/bench/` | Benchmarks that drive the release exe. The other helpers are Rust tools: `crates/flyer-tools` (wasm build, installers, shortcut, study repos) `crates/flyer-sheets` (contact and before/after sheets) and `crates/flyer-gallery-native` (U4 prototype: the gallery without a webview) |
+| `scripts/bench/` | Benchmarks that drive the release exe. The other helpers are Rust tools: `crates/flyer-tools` (wasm build, installers, shortcut, study repos) `crates/flyer-sheets` (contact and before/after sheets) `crates/flyer-gallery-native` (U4 prototype: the gallery without a webview) and `crates/flyer-model` (U3: the model in Rust, phase 1, off) |
 
 ## Two views, two stores
 

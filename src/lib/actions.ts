@@ -12,6 +12,7 @@ import { bandInEventName } from '../model/eventInfo';
 import { applyShowToDoc, headlineOf, isSpanish, localeFor } from '../model/showLayout';
 import { runningOrderRows, runningOrderText, setTimeRows } from '../model/setTimes';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
+import { wasmParseProject, wasmSerializeProject } from './modelWasm';
 import { useDoc } from '../store/docStore';
 import { initialProject, useProject, type HeldBack } from '../store/projectStore';
 import { labelFaces } from '../model/faceLabels';
@@ -972,7 +973,8 @@ export const actions = {
         const files = Object.values(p.assets)
           .filter((a) => used.has(a.id))
           .map((a) => ({ name: assetFileName(a), blob: () => getBlob(a.id) }));
-        const json = serializeProject(project, (a) => ({ file: assetFileName(a) }));
+        const ref = (a: Asset) => ({ file: assetFileName(a) });
+        const json = wasmSerializeProject(project, ref) ?? serializeProject(project, ref);
         name = await backend.saveProjectFiles(saveAs, files, json);
       } else {
         const embedded: Record<string, string> = {};
@@ -980,7 +982,8 @@ export const actions = {
           const b = getBlob(a.id);
           if (b) embedded[a.id] = await blobToDataUrl(b);
         }
-        const json = serializeProject(project, (a) => ({ src: embedded[a.id] }));
+        const ref = (a: Asset) => ({ src: embedded[a.id] });
+        const json = wasmSerializeProject(project, ref) ?? serializeProject(project, ref);
         name = p.fileName ?? 'untitled.flyer';
         backend.downloadProject(json, name);
       }
@@ -1146,7 +1149,7 @@ export const actions = {
 /** Opens a project from its JSON (the file dialog is in `actions.open`; tests call this directly). */
 export async function openFromJson(name: string, json: string) {
   busy('Opening…');
-  const file = parseProject(json);
+  const file = wasmParseProject(json) ?? parseProject(json);
   clearAssets();
   const missing: string[] = [];
   for (const a of Object.values(file.assets)) {

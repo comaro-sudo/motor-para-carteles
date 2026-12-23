@@ -43,6 +43,8 @@ export interface RustAbFlags {
   workerRender: boolean;
   /** Rust UI stage U2: editor snapping per drag frame in WebAssembly (`snap.rs`) instead of `src/model/snap.ts`. */
   wasmSnap: boolean;
+  /** Rust UI stage U3: the model in WebAssembly (`crates/flyer-model`); phase 1 = opening and saving `.flyer` projects. */
+  wasmModel: boolean;
 }
 
 export const rustAb: RustAbFlags = {
@@ -64,6 +66,7 @@ export const rustAb: RustAbFlags = {
   nativeInstruments: false,
   workerRender: true, // user OK'd the comparison 2026-12-18
   wasmSnap: false,
+  wasmModel: false,
 };
 
 export function setRustAb(patch: Partial<RustAbFlags>): RustAbFlags {

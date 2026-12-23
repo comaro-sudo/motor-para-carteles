@@ -27,6 +27,8 @@ import { computeFaceIds, webModels as webFaceIdModels } from "./lib/faceIds";
 import { aiSface, aiYunet } from "./lib/backend";
 import { initImagingWasm, isImagingWasmReady, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill, runWasmSnap } from "./lib/imagingWasm";
 import { snap, snapTargets } from "./model/snap";
+import { initModelWasm, isModelWasmReady, wasmParseProject, wasmSerializeProject } from "./lib/modelWasm";
+import { parseProject, serializeProject } from "./model/doc";
 import { rustAb, setRustAb } from "./lib/rustAb";
 import { assetMemoryStats, clearAssets, getBlob, importFolderImages, makeMirrorAsset } from "./lib/assets";
 import { exportBatchPngsNative, exportCacheAsset, exportClearCache, exportRgbPdf, pickSourceFolder, renderThumbsBatchNative, thumbCacheAsset, writeExport } from "./lib/backend";
@@ -41,6 +43,7 @@ import { crowdLimits, setCrowdRule } from "./model/instruments";
 import { setRunsheetColumns } from "./model/templates/runsheet";
 
 void initImagingWasm();
+void initModelWasm();
 // The member guess learned from this PC's Faces-dialog labels (used only once it beats the fixed rules).
 refreshMemberModel();
 
@@ -60,6 +63,8 @@ refreshMemberModel();
     flags: rustAb, setFlags: setRustAb, initImagingWasm,
     ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf, snap, snapTargets },
     wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill, snap: runWasmSnap },
+    model: { ready: isModelWasmReady, parseProject: wasmParseProject, serializeProject: wasmSerializeProject },
+    tsModel: { parseProject, serializeProject },
     pickSourceFolder, importFolderImages, makeMirrorAsset, mirroredFaces, clearAssets, exportRgbPdf,
     subjectFor, clearSubjectCache, headsFor, clearHeadsCache, instrumentsFor, clearInstrumentsCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
     exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport, assetMemoryStats, mirrorCacheStats, searchEdges, renderInWorker, closeRenderPool, fingerprintFaces, computeFaceIds, webFaceIdModels, aiYunet, aiSface,
