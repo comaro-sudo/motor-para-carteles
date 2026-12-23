@@ -1,0 +1,21 @@
+[package]
+name = "flyer-gallery-native"
+version = "0.1.0"
+edition = "2021"
+description = "Rust UI stage U4 prototype (docs/plans/performance/rust-ui-port-plan.md): the gallery screen in egui, no webview, to measure start-up, memory and scrolling against the app."
+publish = false
+
+# Standalone, like the other crates: not part of the app build.
+[workspace]
+
+[dependencies]
+eframe = "0.36"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+rayon = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

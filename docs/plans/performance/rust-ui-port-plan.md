@@ -1,6 +1,6 @@
 # Plan: port the UI side to Rust too (editor, stores, React interface), and how the A/B margin is decided
 
-Status: **U0 done 2026-12-15: 0/60 pixel-identical, so native thumbnails and export are off (§4b). Next: U0b (byte-check the other native paths), then U1.**
+Status: **U0, U0b, U1 (render workers, §4e), U2 (TypeScript stays) done; U4 prototype measured 2026-12-23 (§4f), the full native UI: **not now** (user, 2026-12-23), prototype kept; U3 waits for the model port.**
 
 The user asked to plan what the port rule (CLAUDE.md: "always port functions to rust, a/b the two, keep the fastest one if both have the same outputs") had left out:
 - the React interface (about 2,800 lines in `src/components/` + `App.tsx`);
@@ -61,6 +61,7 @@ The user asked to plan what the port rule (CLAUDE.md: "always port functions to 
 - Only worth it for **memory and start-up**: about 0.3–0.5 GB less and a faster start. Measure with a small prototype first: one screen (the gallery) in Slint or egui showing BRAILLE thumbnails, compared on RAM and start time.
 - It ends the browser build (web e2e, Android-as-web-app). A big trade-off for the user (question 2).
 - A/B: start time, RAM, gallery scroll fps, and identical flyers (guaranteed if U1's renderer is used).
+- **Prototype measured 2026-12-23 (§4f). User: not now, keep the prototype** (2026-12-23).
 
 ## 3. The switching margin (instead of a fixed 1.2×)
 - The fixed 1.2× guards against noise, but it would ignore a real 10% gain. A better rule decides from the measurements themselves:
@@ -75,7 +76,7 @@ The user asked to plan what the port rule (CLAUDE.md: "always port functions to 
 2. **§3** margin rule in the bench scripts (small).
 3. **U1** one renderer, with a preview for the user before switching.
 4. **U2** (done 2026-12-23: identical, TypeScript faster, stays).
-5. **U4 prototype** (RAM/start-up numbers) → the user decides on a native UI.
+5. **U4 prototype** (RAM/start-up numbers, done 2026-12-23, §4f) → the user decides on a native UI.
 6. **U3** with the model port.
 
 ## 4b. U0 results (2026-12-15)
@@ -204,6 +205,30 @@ Every worker run beats today's best one, the cold start included.
 | **3 workers (chosen)** | **2.2–2.6 s** | **5.6–6.0 s** | **0.8–0.9 s** | **2.4 and 2.6 GB** |
 
 The user accepts about 2.5 GB. With 3 workers the batch no longer sets the peak: the photo import alone takes 2.4–2.6 GB. Idle memory was 1.2 GB after 30 s; since 2026-12-19 it settles at about 0.6 GB within a minute (`memory-plan.md`).
+
+## 4f. U4 prototype results (2026-12-23)
+**What was built:** `crates/flyer-gallery-native`, the gallery screen in egui (wgpu), no webview. It shows the app's own 343 BRAILLE thumbnails (saved from the app as JPEGs, so the pictures are the same), in the same grid (cards ≥ 210 px, 16 px gaps). Like the browser, it keeps the JPEGs and decodes only the cards within one screen of the view, freeing them three screens away. Not built: the editor, the stores, any of the app's actions.
+
+**Graphics backend** (empty window / with the gallery): OpenGL 106 / 164 MB, DirectX 12 315 / 331 MB, Vulkan (wgpu's own pick) 320 / 646 MB, Vulkan also with 28–39 slow frames in 5 s of scrolling. OpenGL is the prototype's default.
+
+**Head-to-head** (`node scripts/bench/u4-native-gallery.mjs`, release exe vs prototype, ARM64 on the charger, 5 interleaved rounds; memory = private memory of every process; `bench/results/2026-12-23-arm64-u4-native-gallery.json`):
+
+| Median of 5 | App (WebView2) | Native prototype | Every round? |
+|---|---:|---:|---|
+| Start → first paint | 0.45 s (0.44–0.47) | 0.16 s (0.15–0.19) | yes, native faster |
+| Empty window, 30 s after start | 195 MB (192–198) | 105 MB | yes, native smaller |
+| Gallery of 343 flyers, 30 s after the last thumbnail | 662 MB (635–681) | 143 MB | yes |
+| Scrolling 20 px a frame, 5 s: median frame | 16.7 ms | 16.7 ms | both hold 60 Hz |
+| p95 frame / frames over 25 ms | 16.8 ms / 0 | 23.6 ms / 1–3 | the app is steadier |
+| Cards blank while scrolling | – | 0 | |
+
+**What the numbers mean:**
+- **Certain gain:** about 90 MB less for the window itself and about 0.3 s faster to the first paint.
+- **The gallery gap (about 520 MB) is not all a UI gain.** The app's 662 MB also holds the open project: 343 flyer layouts, thumbnails as text, the photo files (19 MB), the web workers. The prototype holds only the 343 JPEGs. A native app would keep the project too, so its real gallery figure would sit between the two; the plan's guess of 0.3–0.5 GB less still looks right, but the prototype can't prove it.
+- **Scrolling:** the app is a little steadier (WebView2 composites the scroll on its own thread). The prototype's few late frames would need work (frame pacing, DirectX 12 with less memory).
+- **The hard part isn't measured:** the full port (4–8 weeks) needs a native renderer whose flyers are identical to Konva's for the editor, gallery and export. U0 found 0/60 identical with the earlier Rust renderer. It also ends the browser build (accepted by the user, 2026-12-15).
+
+**Decision (user, 2026-12-23): not now, keep the prototype.** The recommendation was: don't start the full native UI now. The sure gain (90 MB, 0.3 s) is small next to 4–8 weeks of work and the renderer risk, and memory is already under the 2.5 GB the user accepts. Keep the prototype; reconsider if memory becomes a problem again (`memory-plan.md`) or a native renderer becomes identical to Konva.
 
 ## 5. Answers (user, 2026-12-15)
 1. **Yes:** if U0 shows the Rust thumbnails/export aren't pixel-identical to Konva, `nativeThumbs` and `nativeExport` go off until U1 makes them identical (the rule wins over speed).

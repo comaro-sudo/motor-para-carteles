@@ -1,0 +1,208 @@
+{
+  "date": "2026-12-23",
+  "arch": "arm64",
+  "project": "reference\\test-shows\\braille\\output\\questions-after-2026-12-23\\braille.flyer",
+  "thumbnails": 343,
+  "appCards": 343,
+  "median": {
+    "startMs": {
+      "app": 452.5,
+      "native": 160.12841796875
+    },
+    "emptyWindowMb": {
+      "app": 195,
+      "native": 105
+    },
+    "galleryMb": {
+      "app": 662,
+      "native": 143
+    },
+    "scrollFrameMs": {
+      "app": 16.7,
+      "native": 16.651
+    },
+    "scrollP95Ms": {
+      "app": 16.8,
+      "native": 23.606
+    },
+    "slowFrames": {
+      "app": 0,
+      "native": 1
+    },
+    "appPhotoFilesMb": 18.9,
+    "appDecodedPhotosMb": 0,
+    "appGalleryOpenMs": 3915,
+    "nativeAllThumbsShownMs": 247.954833984375
+  },
+  "repeatable": {
+    "start": true,
+    "emptyMb": true
+  },
+  "rounds": [
+    {
+      "app": {
+        "startMs": 458.10009765625,
+        "emptyMb": 192,
+        "galleryMb": 635,
+        "photoFilesMb": 18.9,
+        "decodedPhotosMb": 0,
+        "galleryOpenMs": 3915,
+        "cards": 343,
+        "scroll": {
+          "frames": 301,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 33.08,
+          "slowFrames": 1
+        }
+      },
+      "proto": {
+        "startMs": 189.999267578125,
+        "emptyMb": 105,
+        "galleryMb": 143,
+        "allThumbsShownMs": 315.193359375,
+        "thumbs": 343,
+        "scroll": {
+          "blankCards": 0,
+          "frames": 286,
+          "medianMs": 16.656,
+          "p95Ms": 23.647,
+          "maxMs": 26.731,
+          "slowFrames": 2
+        }
+      }
+    },
+    {
+      "app": {
+        "startMs": 464.89990234375,
+        "emptyMb": 195,
+        "galleryMb": 641,
+        "photoFilesMb": 18.9,
+        "decodedPhotosMb": 0,
+        "galleryOpenMs": 4087,
+        "cards": 343,
+        "scroll": {
+          "frames": 301,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 18.5,
+          "slowFrames": 0
+        }
+      },
+      "proto": {
+        "startMs": 174.7607421875,
+        "emptyMb": 105,
+        "galleryMb": 143,
+        "allThumbsShownMs": 244.678955078125,
+        "thumbs": 343,
+        "scroll": {
+          "blankCards": 0,
+          "frames": 286,
+          "medianMs": 16.637,
+          "p95Ms": 23.561,
+          "maxMs": 27.224,
+          "slowFrames": 1
+        }
+      }
+    },
+    {
+      "app": {
+        "startMs": 452.5,
+        "emptyMb": 192,
+        "galleryMb": 662,
+        "photoFilesMb": 18.9,
+        "decodedPhotosMb": 0,
+        "galleryOpenMs": 3854,
+        "cards": 343,
+        "scroll": {
+          "frames": 301,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "maxMs": 17,
+          "slowFrames": 0
+        }
+      },
+      "proto": {
+        "startMs": 148.15869140625,
+        "emptyMb": 105,
+        "galleryMb": 143,
+        "allThumbsShownMs": 247.954833984375,
+        "thumbs": 343,
+        "scroll": {
+          "blankCards": 0,
+          "frames": 286,
+          "medianMs": 16.651,
+          "p95Ms": 23.606,
+          "maxMs": 48.707,
+          "slowFrames": 1
+        }
+      }
+    },
+    {
+      "app": {
+        "startMs": 438.699951171875,
+        "emptyMb": 198,
+        "galleryMb": 670,
+        "photoFilesMb": 18.9,
+        "decodedPhotosMb": 0,
+        "galleryOpenMs": 3865,
+        "cards": 343,
+        "scroll": {
+          "frames": 301,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 17.9,
+          "slowFrames": 0
+        }
+      },
+      "proto": {
+        "startMs": 153.120361328125,
+        "emptyMb": 105,
+        "galleryMb": 143,
+        "allThumbsShownMs": 242.173583984375,
+        "thumbs": 343,
+        "scroll": {
+          "blankCards": 0,
+          "frames": 285,
+          "medianMs": 16.655,
+          "p95Ms": 23.659,
+          "maxMs": 35.424,
+          "slowFrames": 3
+        }
+      }
+    },
+    {
+      "app": {
+        "startMs": 450.39990234375,
+        "emptyMb": 197,
+        "galleryMb": 681,
+        "photoFilesMb": 18.9,
+        "decodedPhotosMb": 0,
+        "galleryOpenMs": 4029,
+        "cards": 343,
+        "scroll": {
+          "frames": 301,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "maxMs": 18.6,
+          "slowFrames": 0
+        }
+      },
+      "proto": {
+        "startMs": 160.12841796875,
+        "emptyMb": 105,
+        "galleryMb": 143,
+        "allThumbsShownMs": 258.64453125,
+        "thumbs": 343,
+        "scroll": {
+          "blankCards": 0,
+          "frames": 287,
+          "medianMs": 16.651,
+          "p95Ms": 23.504,
+          "maxMs": 28.381,
+          "slowFrames": 1
+        }
+      }
+    }
+  ]
+}

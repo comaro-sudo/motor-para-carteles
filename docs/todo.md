@@ -6,11 +6,12 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos, fewer "check faces" questions, the running-order check, the heads/instruments native A/B and Rust UI U2 2026-12-23 done)
+### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos, fewer "check faces" questions, the running-order check, the heads/instruments native A/B and Rust UI U2 and the U4 prototype 2026-12-23 done)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
+1. [ ] **Rust UI stage U3** (`plans/performance/rust-ui-port-plan.md`, with the model port): ask the user before starting it.
 
 ### 3. Later
+- [ ] Full native Rust UI (U4): **not now** (user, 2026-12-23; prototype `crates/flyer-gallery-native` kept). Look again if memory becomes a problem or a native renderer gives flyers identical to Konva's (`plans/performance/rust-ui-port-plan.md` §4f).
 - [ ] Native import re-test: low value, its analysis isn't identical (36/38).
 - [ ] The instrument model is slow in the web workers (2–4.6 s a photo with WASM; native is about 8× faster but not identical, check 2026-12-23). Only photos with ≥ 6 people run it, so it rarely matters. Ideas if it does: the full-precision model in the web path (42 MB), or ask the user for an exception like `nativeMasks` (native heads/instruments are about 4× / 8× faster, with slightly different boxes).
 - [ ] Zoomed-in poster of `braille-live-full-stage-purple` cuts the guitarist at the right edge (seen 2026-12-22; the user didn't object).
