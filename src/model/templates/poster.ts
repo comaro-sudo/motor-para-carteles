@@ -18,6 +18,7 @@
  */
 import { coveredBoxArea, coveredFaceArea, textBox, type Rect } from '../faceLayout';
 import { posterSoftFaces } from '../mirror';
+import { facesWithHeads } from '../heads';
 import { subjectCovered } from '../subject';
 
 /** Face-safe layouts compared for how much text sits on the band (subject mask). */
@@ -450,7 +451,7 @@ export const posterTemplate: Template = {
 
   build(ctx) {
     const grid = ctx.photo?.analysis?.grid;
-    if (!ctx.photo?.analysis?.faces?.length) {
+    if (!ctx.photo || !facesWithHeads(ctx.photo).length) {
       if (grid) {
         const topCalm = regionCalmness(grid, { x: 0, y: 0, w: 1, h: 0.35 });
         const bottomCalm = regionCalmness(grid, { x: 0, y: 0.65, w: 1, h: 0.35 });

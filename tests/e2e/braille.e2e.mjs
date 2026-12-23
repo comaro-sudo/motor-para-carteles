@@ -36,6 +36,8 @@ export default async function () {
   if (process.env.TILES) await page.evaluate((on) => window.__flyer.setTileSearch(on), process.env.TILES === '1');
   // EDGES=1 / EDGES=0: look for faces cut by the photo's edge, to hide their mirrored copies.
   if (process.env.EDGES) await page.evaluate((on) => window.__flyer.setEdgeSearch(on), process.env.EDGES === '1');
+  // NO_HEADS=1: no head search at all (timing comparisons).
+  if (process.env.NO_HEADS) await page.evaluate(() => window.__flyer.setHeadSearch(false));
   const filled = await fillShow(page, {
     photos,
     bandLogo: logo && path.join(src, logo),
@@ -63,6 +65,9 @@ export default async function () {
   // Soft faces (face-detection-plan.md §2.5, on by default since 2026-12-15): poster text avoids the heads
   // of members with no face found, instead of the poster being held back. NO_SOFT=1 turns them off.
   if (process.env.NO_SOFT) await page.evaluate(() => window.__flyer.setSoftFaces(false));
+  // Member heads from the pose model (face-detection-plan.md §2.4): on by default since 2026-12-22; HEADS=0
+  // makes layouts ignore them (they're still found).
+  if (process.env.HEADS) await page.evaluate((on) => window.__flyer.setHeads(on), process.env.HEADS === '1');
   const tSubmit = Date.now();
   await page.click('.show-dialog button[type=submit]');
   // First screen: the first 24 cards with their thumbnails (the rest stream in), or all cards for small single-photo runs.
@@ -186,6 +191,25 @@ export default async function () {
   const sstats = await page.evaluate(async () => ({ ep: await window.__flyer.subjectBackend(), ms: window.__flyer.subjectStats.ms }));
   const avg = sstats.ms.length ? sstats.ms.reduce((s, x) => s + x, 0) / sstats.ms.length : 0;
   check('subject masks (on by default; NO_SUBJECT=1 turns them off)', process.env.NO_SUBJECT ? subj.withMask === 0 : subj.withMask === subj.n, `${subj.withMask} of ${subj.n} · ${sstats.ep}, ${Math.round(avg)} ms per photo in a worker`);
+  // Pose model heads: every photo has its list (with "Find the band"); the member heads it adds per photo.
+  const hd = await page.evaluate(() => {
+    const { show, assets } = window.__flyer.useProject.getState();
+    const ps = show.photoIds.map((id) => assets[id]);
+    // Which heads would count as members with the switch on (the switch is set back right after).
+    window.__flyer.setHeads(true);
+    return {
+      n: ps.length,
+      withHeads: ps.filter((a) => Array.isArray(a.analysis?.heads)).length,
+      heads: ps.reduce((s, a) => s + (a.analysis?.heads?.length ?? 0), 0),
+      rows: ps.map((a) => ({ name: a.name, faces: a.analysis?.faces?.length ?? 0, heads: a.analysis?.heads ?? [], extra: window.__flyer.extraHeads(a) })),
+      ms: window.__flyer.poseStats.ms,
+      native: window.__flyer.poseStats.native,
+    };
+  });
+  await page.evaluate((on) => window.__flyer.setHeads(on), process.env.HEADS !== '0');
+  const hAvg = hd.ms.length ? hd.ms.reduce((s, x) => s + x, 0) / hd.ms.length : 0;
+  const extraN = hd.rows.reduce((s, r) => s + r.extra.length, 0);
+  check('member heads (pose model, on by default; HEADS=0 lets layouts ignore them)', process.env.NO_SUBJECT || process.env.NO_HEADS ? hd.withHeads === 0 : hd.withHeads === hd.n, `${hd.withHeads} of ${hd.n} photos, ${hd.heads} heads, ${extraN} with no face found (${hd.rows.filter((r) => r.extra.length).length} photos) · ${hd.native ? 'native' : 'web worker'}, ${Math.round(hAvg)} ms per photo`);
   // Poster logos in a side column no longer shrink to the column when the full width clears the faces (BRAILLE 011).
   const smallLogos = await page.evaluate(() => window.__flyer.useProject.getState().variants.filter((v) => v.recipe.templateId === 'poster').flatMap((v) => v.doc.elements.filter((e) => e.type === 'image' && e.bind === 'headliner' && e.w < 0.6)).length);
   check('poster logos narrower than 60% of the flyer', true, String(smallLogos));
@@ -226,6 +250,7 @@ export default async function () {
   const pad = n > 99 ? 3 : 2;
   pngs.forEach((p, i) => fs.writeFileSync(path.join(out, `${String(i + 1).padStart(pad, '0')}-${p.name}.png`), p.png));
   check('wrote flyers for review', pngs.length === n, out);
+  fs.writeFileSync(path.join(out, 'heads.json'), JSON.stringify({ native: hd.native, ms: hd.ms, rows: hd.rows }, null, 1));
 
   // Save the project too, so any flyer can be opened and edited in the app (File → Open).
   const before = await page.evaluate(() => window.__blobs.length);

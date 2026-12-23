@@ -24,6 +24,8 @@ pub fn run() {
             ai::ai_migan_inpaint,
             ai::ai_yunet,
             ai::ai_sface,
+            ai::ai_rtmo,
+            ai::ai_release_pose,
             thumbs::thumb_cache_asset,
             thumbs::thumb_clear_cache,
             thumbs::render_thumbs_batch,

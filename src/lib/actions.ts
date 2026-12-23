@@ -21,6 +21,8 @@ import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importIm
 import { mirroredFaces, mirroredFacesH } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { maskFor, subjectFor } from './subject';
+import { headsFor } from './pose';
+import { moveHeads } from '../model/heads';
 import { qrSvg } from '../model/qr';
 import { printPdf } from '../model/pdf';
 import { saveBrandKit } from './brandKits';
@@ -359,6 +361,40 @@ async function ensureSubjects() {
 }
 
 /**
+ * Member heads from the pose model (lib/pose.ts) for photos that lack them, with "Find the band" (same setting
+ * as the masks). Started in the background when the photos were added; generating waits for them, so the
+ * flyers are the same every time. The `_mirrors` copies get the heads moved like their faces.
+ */
+async function ensureHeads() {
+  const { show, assets } = useProject.getState();
+  if (show.findSubject === false) return;
+  const todo = show.photoIds.filter((id) => assets[id] && !assets[id].analysis?.heads && !assets[id].mirrorOf && hasPixels(id) && assets[id].mime !== 'image/svg+xml');
+  if (!todo.length) return;
+  let done = 0;
+  busy(`Finding the band members' heads (0 of ${todo.length})…`);
+  const results = await Promise.all(
+    todo.map((id) =>
+      headsFor(id).then((h) => {
+        done++;
+        busy(`Finding the band members' heads (${done} of ${todo.length})…`);
+        return [id, h] as const;
+      }),
+    ),
+  );
+  const next = { ...useProject.getState().assets };
+  for (const [id, heads] of results) {
+    const a = next[id];
+    if (!heads || !a?.analysis) continue;
+    next[id] = { ...a, analysis: { ...a.analysis, heads } };
+    const m = a.mirrorId ? next[a.mirrorId] : undefined;
+    if (m?.analysis && !a.analysis.facesManual) next[m.id] = { ...m, analysis: { ...m.analysis, heads: moveHeads(heads, mirroredFaces) } };
+    const mh = a.mirrorHId ? next[a.mirrorHId] : undefined;
+    if (mh?.analysis && !a.analysis.facesManual) next[mh.id] = { ...mh, analysis: { ...mh.analysis, heads: moveHeads(heads, mirroredFacesH) } };
+  }
+  useProject.setState({ assets: next });
+}
+
+/**
  * Cut-out masks (background removal) as small grey PNG assets linked from each photo (`cutoutId`), so
  * the cut-out layout works offline and after reopening. Uses this session's masks; photos from older
  * projects run the model once more (WebGPU ≈ 0.2–0.3 s a photo).
@@ -463,6 +499,7 @@ export const actions = {
       for (const a of newAssets) assets[a.id] = a;
       useProject.setState({ show, assets, dirty: true });
       await ensureSubjects();
+      await ensureHeads();
       await ensureCutouts();
       const tm = performance.now();
       await ensureMirrors();
@@ -700,9 +737,10 @@ export const actions = {
       };
       const next = { ...assets, [assetId]: { ...a, analysis } };
       const m = a.mirrorId ? next[a.mirrorId] : undefined;
-      if (m?.analysis) next[m.id] = { ...m, analysis: { ...m.analysis, faces: mirroredFaces(sorted) } };
+      // The user's faces are exactly the members: the copies drop their pose-model heads too (model/heads.ts).
+      if (m?.analysis) next[m.id] = { ...m, analysis: { ...m.analysis, faces: mirroredFaces(sorted), heads: undefined } };
       const mh = a.mirrorHId ? next[a.mirrorHId] : undefined;
-      if (mh?.analysis) next[mh.id] = { ...mh, analysis: { ...mh.analysis, faces: mirroredFacesH(sorted) } };
+      if (mh?.analysis) next[mh.id] = { ...mh, analysis: { ...mh.analysis, faces: mirroredFacesH(sorted), heads: undefined } };
       // Fingerprints for faces drawn by hand, then this show's known people (face-learning-plan.md §2.1).
       const withIds = await ensureFaceIds(next, [assetId]);
       useProject.setState({ assets: withIds, dirty: true });

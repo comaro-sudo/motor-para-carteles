@@ -12,6 +12,7 @@
  *   address · tickets · logos
  */
 import { subjectTop } from '../mirror';
+import { facesWithHeads } from '../heads';
 import { addressText, cityText, formatShowDate, headlineOf, ticketsText, timeText, venueName } from '../showLayout';
 import type { FlyerElement } from '../types';
 import { bandLogo, fitStretch, logoHeadline, logoStrip, photoBox, writer, type Template } from './common';
@@ -52,8 +53,8 @@ export const lineupTemplate: Template = {
     // BRAILLE 409–412) span vertically, grow the strip up to 0.36 so both faces fit cleanly with
     // minimal horizontal mirror overhang (no duplicated faces/bodies at the edges).
     let stripShare = 0.27;
-    const faces = ctx.photo?.analysis?.faces;
-    if (faces && faces.length >= 1 && ctx.photo) {
+    const faces = facesWithHeads(ctx.photo);
+    if (faces.length >= 1 && ctx.photo) {
       const subTop = subjectTop(ctx.photo);
       const y0 = Math.min(...faces.map((fc) => fc.y), ...(subTop !== undefined ? [subTop] : []));
       const y1 = Math.max(...faces.map((fc) => fc.y + fc.h));

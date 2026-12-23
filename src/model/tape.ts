@@ -6,6 +6,7 @@
 import type { Rect } from './faceLayout';
 import { rngFrom } from './templates/common';
 import type { Asset, ImageElement, TapeCorner } from './types';
+import { facesWithHeads } from './heads';
 
 export const TAPE_COLOR = '#efe4c4';
 export const TAPE_OPACITY = 0.86;
@@ -56,7 +57,7 @@ export function boundsOf(pts: number[]): Rect {
 
 /** The photo's faces in its own frame (px), through the crop. */
 export function facesInFrame(el: ImageElement, asset: Asset | undefined, W: number): Rect[] {
-  const faces = asset?.analysis?.faces ?? [];
+  const faces = facesWithHeads(asset);
   const crop = el.crop ?? { x: 0, y: 0, w: 1, h: 1 };
   const fw = el.w * W;
   const fh = fw * el.aspect;

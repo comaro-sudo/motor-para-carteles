@@ -10,6 +10,7 @@ import { coverCrop } from './templates/common';
 import { SUBJECT_H, SUBJECT_W, subjectIn } from './subject';
 import { faceFeatures, getMemberModel, memberProbability } from './memberModel';
 import { getIdentityState, identityGuess } from './faceIds';
+import { extraHeads } from './heads';
 
 /** Photos less tall than this (height / width) get a `_mirrors` companion: anything flatter than the 3:4 poster frame. */
 export const MIRROR_BELOW = 1.3;
@@ -31,6 +32,15 @@ export function needsMirror(a: Asset): boolean {
  *   2026-11-24). A row of similar faces is a band; a poster face is a different size or elsewhere.
  */
 export function memberFaces(faces: Crop[] | undefined, a?: Asset): Crop[] {
+  const members = memberFacesOnly(faces, a);
+  // The photo's own faces: add the members whose face wasn't found but whose head the pose model did
+  // (model/heads.ts; empty while the head switch is off).
+  if (!a || faces !== a.analysis?.faces) return members;
+  const heads = extraHeads(a);
+  return heads.length ? [...members, ...heads] : members;
+}
+
+function memberFacesOnly(faces: Crop[] | undefined, a?: Asset): Crop[] {
   if (!faces || !faces.length) return [];
   // Faces the user picked (Faces dialog / Mark faces) are exactly the members: no guessing.
   if (a?.analysis?.facesManual) return faces;
@@ -484,7 +494,7 @@ export function facesUnsure(a: Asset): string | undefined {
   const faces = an.faces ?? [];
   if (faces.length > 6) return `${faces.length} faces found: a crowd?`;
   const members = memberFaces(faces, a);
-  const dropped = faces.length - members.length;
+  const dropped = faces.filter((f) => !members.includes(f)).length;
   if (dropped > 0) return `${dropped} face${dropped === 1 ? ' was' : 's were'} taken for a poster or the crowd`;
   if (faces.length >= 2) {
     const areas = faces.map((f) => f.w * f.h);
@@ -808,7 +818,10 @@ export function cropCutReason(el: { assetId: string; crop?: Crop }, assets: Reco
   // No face found but a band outline: in a narrow strip (less than 60% of the photo's height) the
   // engine can't tell where the people are, and the strip shows lights or one of three members
   // (user, 2026-12-13: BRAILLE 429 "not showing any face", 629 "only one face of 3"). Skip it.
-  if (!faces.length && !a.mirrorOf) {
+  // Members found only as pose-model heads count as "no face found" here: their strips show hair or a back
+  // (user, 2026-12-22: "drop the faceless lineup strips").
+  const detected = manual ? faces : (original.analysis?.faces ?? []);
+  if (!detected.length && !a.mirrorOf) {
     if (manual) return undefined;
     const ext = subjectExtentY(original);
     const span = subjectSpanX(original);

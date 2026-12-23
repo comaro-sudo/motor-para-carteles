@@ -80,6 +80,7 @@ const switches = {
   nativeRgbPdf: verdict(col((r) => r.pdf.tsMs), col((r) => r.pdf.rsMs), u0b.every((r) => r.pdf.identical)),
   nativeFaces: verdict(col((r) => r.import.ms.importWeb), col((r) => r.import.ms.importNative), u0b.every((r) => r.import.facesIdentical === r.import.photos && r.import.candidatesIdentical === r.import.photos)),
   nativeMasks: verdict(col((r) => r.import.ms.masksWeb), col((r) => r.import.ms.masksNative), u0b.every((r) => r.import.masksIdentical === r.import.photos)),
+  nativeHeads: verdict(col((r) => r.import.ms.headsWeb), col((r) => r.import.ms.headsNative), u0b.every((r) => r.import.headsIdentical === r.import.photos)),
   nativeText: verdict(col((r) => r.ai.text.ms.web), col((r) => r.ai.text.ms.native), u0b.every((r) => r.ai.text.identical === r.ai.text.photos)),
   nativeInpaint: verdict(col((r) => r.ai.inpaint.ms.web), col((r) => r.ai.inpaint.ms.native), u0b.every((r) => r.ai.inpaint.identical === r.ai.inpaint.crops)),
   // Not identical → off whatever the speed; if they ever become identical, time them with bench-session (W3/W5).

@@ -364,6 +364,22 @@ export async function aiSface(rgba: Uint8ClampedArray): Promise<Float32Array> {
   return new Float32Array(await invoke<ArrayBuffer>('ai_sface', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength)));
 }
 
+/**
+ * Runs RTMO-s (8-bit pose model) natively on the 640×640 RGBA input picture with the photo in its top-left
+ * `nw × nh`; returns `[n, dets (n×5), keypoints (n×17×3)]` in input px (model/heads.ts makes the head boxes).
+ */
+export async function aiRtmo(rgba: Uint8ClampedArray, nw: number, nh: number): Promise<Float32Array> {
+  const buf = await invoke<ArrayBuffer>('ai_rtmo', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), {
+    headers: { 'x-nw': String(nw), 'x-nh': String(nh) },
+  });
+  return new Float32Array(buf);
+}
+
+/** Lets go of the native pose model (about 80 MB) when no photo is waiting. */
+export async function aiReleasePose(): Promise<void> {
+  await invoke('ai_release_pose');
+}
+
 /** Runs `ppocr-det.onnx` natively on `w × h` RGBA bytes; returns float32 probability map. */
 export async function aiPpocrDet(rgba: Uint8ClampedArray, width: number, height: number): Promise<Float32Array> {
   const buf = await invoke<ArrayBuffer>('ai_ppocr_det', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), {

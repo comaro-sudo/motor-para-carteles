@@ -5,6 +5,7 @@ import { inTauri, pickSourceFolder, rescanSourceFolder } from '../lib/backend';
 import { cleanLogo, cleanPhoto, describeEdits, dupes } from '../lib/clean';
 import { loadBrandKits } from '../lib/brandKits';
 import { prefetchSubjects } from '../lib/subject';
+import { prefetchHeads } from '../lib/pose';
 import { bandInEventName, findVenue, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo, VENUES } from '../model/eventInfo';
 import { DEFAULT_BATCH, firstBatch } from '../model/generator';
 import { TEMPLATES } from '../model/templates';
@@ -279,7 +280,7 @@ export function ShowDialog() {
   };
   const addPhotos = async (as: Asset[]) => {
     const { photos, originals } = await cleanAll(as);
-    if (form.findSubject) prefetchSubjects(photos.map((p) => p.id));
+    if (form.findSubject) { prefetchSubjects(photos.map((p) => p.id)); prefetchHeads(photos.map((p) => p.id)); }
     setForm((prev) => prev && withDupes({ ...prev, photos: [...prev.photos, ...photos], originals: [...prev.originals, ...originals] }));
   };
   const setBandLogo = async (a: Asset | null) => {
@@ -325,7 +326,7 @@ export function ShowDialog() {
       const cleaned = await cleanAll([...imported, ...screenshots]);
       const photos = cleaned.photos;
       // Start finding the band in the background while the details are checked.
-      if (form?.findSubject !== false) prefetchSubjects(photos.map((p) => p.id));
+      if (form?.findSubject !== false) { prefetchSubjects(photos.map((p) => p.id)); prefetchHeads(photos.map((p) => p.id)); }
       const rawLogo = logoFile ? await importImageFile(await toFile(logoFile)) : null;
       const keyed = rawLogo ? await cleanLogo(rawLogo).catch(() => null) : null;
       const bandLogo = keyed ?? rawLogo;
@@ -494,7 +495,7 @@ export function ShowDialog() {
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       {cleaning && <CleanPanel asset={cleaning} original={form.originals.find((a) => a.id === cleaning.derivedFrom)} donors={form.photos.filter((a) => a.id !== cleaning.id)} onClose={() => setCleaning(null)} onApply={(fixed) => {
         setForm((prev) => prev && { ...prev, photos: prev.photos.map((a) => a.id === cleaning.id ? fixed : a), bandLogo: prev.bandLogo?.id === cleaning.id ? fixed : prev.bandLogo, originals: [...prev.originals, cleaning], unusedPhotoIds: prev.unusedPhotoIds.map((id) => id === cleaning.id ? fixed.id : id) });
-        if (form.findSubject) prefetchSubjects([fixed.id]);
+        if (form.findSubject) { prefetchSubjects([fixed.id]); prefetchHeads([fixed.id]); }
         setCleaning(null);
       }} />}
       <form
@@ -913,7 +914,7 @@ export function ShowDialog() {
                 checked={form.findSubject}
                 onChange={(e) => {
                   set({ findSubject: e.target.checked });
-                  if (e.target.checked) prefetchSubjects(form.photos.map((p) => p.id));
+                  if (e.target.checked) { prefetchSubjects(form.photos.map((p) => p.id)); prefetchHeads(form.photos.map((p) => p.id)); }
                 }}
                 data-testid="find-subject"
               />{' '}

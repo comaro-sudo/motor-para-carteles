@@ -246,6 +246,18 @@ export interface PhotoAnalysis {
   paletteCounts?: number[];
   /** Subject mask (24 × 32, row-major, 0–1): how much each cell is the band (u2netp at import). */
   subject?: number[];
+  /**
+   * Head boxes of the people the pose model (RTMO-s) found, fractions of the image, with the person's score
+   * (0.3–1), surest first; [] when it found nobody (model/heads.ts). Sure heads with no face over them count as
+   * members whose face isn't visible.
+   */
+  heads?: Head[];
+}
+
+/** One person found by the pose model: a head box (fractions of the image) and how sure it is. */
+export interface Head {
+  box: Crop;
+  score: number;
 }
 
 export const GRID_W = 12;

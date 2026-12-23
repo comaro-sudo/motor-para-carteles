@@ -32,6 +32,8 @@ export interface RustAbFlags {
   nativeMasks: boolean;
   nativeText: boolean;
   nativeInpaint: boolean;
+  /** Pose model (RTMO-s, member heads) on native `ort` instead of the web worker: off until the A/B shows identical heads. */
+  nativeHeads: boolean;
   /**
    * Thumbnails, PNG exports and PDF pictures drawn by the editor's own code in several workers, on CPU canvases
    * (rust-ui-port-plan.md §4e). Pixels differ slightly from the GPU ones drawn before 2026-12-18.
@@ -54,6 +56,7 @@ export const rustAb: RustAbFlags = {
   nativeMasks: true, // user exception 2026-12-18: 37/39 identical (2 differ by one level), first batch about twice as fast
   nativeText: true,
   nativeInpaint: false,
+  nativeHeads: false,
   workerRender: true, // user OK'd the comparison 2026-12-18
 };
 

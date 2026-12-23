@@ -128,3 +128,8 @@ Persistent record of visual design decisions and layout preferences from real sh
    - IMPERIO's posters cover a member face in every zoom option because about 15 crowd faces leave no clean layout. The user judged them all bad.
 - **Set-times photo strip: nobody twice** (user 2026-12-19). When the strip's mirrored sides would repeat a member, the photo is shown once, narrower, with plain sides; blurred sides are a ◐ Variation (`docs/plans/mirror/set-times-doubles-plan.md`). Hiding only the copy's face isn't enough there.
 - **Running order for bands (`ITINERARIO`):** bold typographic look (`02`-black and `08`-colour), never a corporate table; always Spanish; fan set-times (`HORARIOS`) uses start times only, band logo, and no venue/date/doors (user 2026-12-12).
+
+## 5. Members whose face isn't visible (user, 2026-12-22; `docs/plans/faces/face-detection-plan.md` §2.4)
+- A member found by the pose model (hair over the face, head back, dark light) is treated like a face: crops keep them, text and logos stay off their head, mirrored copies are hidden.
+- Only sure heads of about member size count; the crowd and people behind the band don't.
+- A photo where no face was found gets no narrow lineup strip, even when heads were found: the strip would show hair or a back.

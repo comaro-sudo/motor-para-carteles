@@ -1,19 +1,17 @@
 # TODO
 
-## What's left (updated 2026-12-19)
+## What's left (updated 2026-12-22)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next, in this order (user, 2026-12-19)
+### 2. Next, in this order (user, 2026-12-19; face-search lineup size done 2026-12-19, its last weak spot moved into the pose model)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Face search weak spots:** the small lineup is fixed. The cut drummer (`braille-live-full-stage-purple`) waits for the pose model (3): the guitarist is in neither the faces nor the band outline, so moving the crop to the drummer would cut the guitarist in half instead.
-2. [ ] **Member counts for the 18 unchecked BRAILLE photos:** 4, 6, 9–12, 14, 15, 17, 20, 21, 24, 29, 32–36 (old numbers, `output/member-count-sheet-1/2.png`). Counted by eye, the unsure ones go to the user; used to judge the next two.
-3. [ ] **Pose model for heads** (user OK'd, about 9 MB): members with hair over the face or looking down (old photos 1, 8, 19). Test outside the app first: heads found, false finds, speed, memory, license.
-4. [ ] **Crowd photos (IMPERIO):** detect instruments and who is holding them (user's idea, `plans/faces/face-detection-plan.md` Q4). Must not drop members who hold nothing. Marked by hand until then.
-5. [ ] **Running-order image for the bands:** compare the Itinerario image the app makes with `plans/flyers/band-schedule-plan.md`, build only what is missing.
-6. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
+1. [ ] **Pose model for heads, native A/B:** on by default since 2026-12-22. Left: run `check.mjs` in the release exe for `nativeHeads` (identical heads + ≥ 5% faster → switch on; it should cut the wait before the first cards).
+2. [ ] **Crowd photos (IMPERIO):** detect instruments and who is holding them (user's idea, `plans/faces/face-detection-plan.md` Q4). Must not drop members who hold nothing. Marked by hand until then.
+3. [ ] **Running-order image for the bands:** compare the Itinerario image the app makes with `plans/flyers/band-schedule-plan.md`, build only what is missing.
+4. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
 
 ### 3. Later
 - [ ] Native import re-test: low value, its analysis isn't identical (36/38).

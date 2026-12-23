@@ -20,6 +20,8 @@ const FACE_W: usize = 320;
 const FACE_H: usize = 240;
 const YUNET_SIZE: usize = 640;
 const SFACE_SIZE: usize = 112;
+const POSE_SIZE: usize = 640;
+const POSE_PAD: f32 = 114.0;
 const IMAGENET_MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const IMAGENET_STD: [f32; 3] = [0.229, 0.224, 0.225];
 
@@ -32,6 +34,7 @@ pub struct AiState {
     migan: Arc<Mutex<Option<Session>>>,
     yunet: Arc<Mutex<Option<Session>>>,
     sface: Arc<Mutex<Option<Session>>>,
+    rtmo: Arc<Mutex<Option<Session>>>,
 }
 
 impl AiState {
@@ -394,6 +397,78 @@ pub fn run_sface_rgba(session: &mut Session, rgba: &[u8]) -> Result<Vec<f32>, St
     Ok(data.to_vec())
 }
 
+/// RTMO's input from a 640×640 RGBA picture with the photo in its top-left `nw × nh`: BGR planes,
+/// grey 114 outside the photo. Same numbers as `poseTensor` in model/heads.ts.
+pub fn pose_tensor(rgba: &[u8], nw: usize, nh: usize) -> Vec<f32> {
+    const N: usize = POSE_SIZE * POSE_SIZE;
+    let mut x = vec![POSE_PAD; 3 * N];
+    for y in 0..nh.min(POSE_SIZE) {
+        for xx in 0..nw.min(POSE_SIZE) {
+            let i = y * POSE_SIZE + xx;
+            x[i] = rgba[i * 4 + 2] as f32;
+            x[N + i] = rgba[i * 4 + 1] as f32;
+            x[2 * N + i] = rgba[i * 4] as f32;
+        }
+    }
+    x
+}
+
+/// RTMO-s (8-bit) pose model on a 640×640 RGBA picture → `[n, dets (n×5), keypoints (n×17×3)]`, input px.
+/// The head boxes are made from these in TypeScript (`headsFromPose`), as on the web path.
+pub fn run_rtmo_rgba(session: &mut Session, rgba: &[u8], nw: usize, nh: usize) -> Result<Vec<f32>, String> {
+    if rgba.len() != POSE_SIZE * POSE_SIZE * 4 {
+        return Err(format!("expected {} RGBA bytes for rtmo, got {}", POSE_SIZE * POSE_SIZE * 4, rgba.len()));
+    }
+    let input = Tensor::from_array(([1usize, 3, POSE_SIZE, POSE_SIZE], pose_tensor(rgba, nw, nh))).map_err(|e| e.to_string())?;
+    let outputs = session.run(ort::inputs![input]).map_err(|e| e.to_string())?;
+    let (shape, dets) = outputs["dets"].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+    let n = if shape.len() >= 2 { shape[1] as usize } else { 0 };
+    let (_, kps) = outputs["keypoints"].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+    let mut out = Vec::with_capacity(1 + dets.len() + kps.len());
+    out.push(n as f32);
+    out.extend_from_slice(&dets[..(n * 5).min(dets.len())]);
+    out.extend_from_slice(&kps[..(n * 51).min(kps.len())]);
+    Ok(out)
+}
+
+fn header_usize(request: &tauri::ipc::Request<'_>, name: &str) -> Result<usize, String> {
+    request
+        .headers()
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("missing header {name}"))
+}
+
+/// Runs RTMO-s natively on a 640×640 RGBA picture (`x-nw`, `x-nh`: the photo's size in it);
+/// returns `run_rtmo_rgba`'s numbers as float32 LE bytes.
+#[tauri::command]
+pub async fn ai_rtmo(app: AppHandle, state: tauri::State<'_, AiState>, request: tauri::ipc::Request<'_>) -> Result<tauri::ipc::Response, String> {
+    let rgba = crate::files::raw_body(&request)?.to_vec();
+    let nw = header_usize(&request, "x-nw")?;
+    let nh = header_usize(&request, "x-nh")?;
+    let env = state.env()?.clone();
+    let slot = Arc::clone(&state.rtmo);
+    let out = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<f32>, String> {
+        let mut guard = slot.lock().unwrap();
+        if guard.is_none() {
+            let bytes = load_model_bytes(&app, "rtmo-s-int8.onnx")?;
+            *guard = Some(build_cpu_session(&env, &bytes)?);
+        }
+        run_rtmo_rgba(guard.as_mut().unwrap(), &rgba, nw, nh)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(f32_slice_to_le_bytes(&out)))
+}
+
+/// Lets go of the pose model after a batch of photos (memory-plan.md M5; about 80 MB).
+#[tauri::command]
+pub async fn ai_release_pose(state: tauri::State<'_, AiState>) -> Result<(), String> {
+    let slot = Arc::clone(&state.rtmo);
+    tauri::async_runtime::spawn_blocking(move || *slot.lock().unwrap() = None).await.map_err(|e| e.to_string())
+}
+
 /// Runs YuNet natively on 640×640 RGBA; returns `[score, 5 points]` rows (see `run_yunet_rgba`).
 #[tauri::command]
 pub async fn ai_yunet(app: AppHandle, state: tauri::State<'_, AiState>, request: tauri::ipc::Request<'_>) -> Result<Vec<[f32; 11]>, String> {
@@ -464,6 +539,27 @@ mod tests {
             }
         }
         std::fs::write(format!("{dir}/native-{threads}-{opt}.bin"), f32_slice_to_le_bytes(&all)).unwrap();
+    }
+
+    #[test]
+    fn pose_tensor_pads_and_swaps_channels() {
+        let mut rgba = vec![0u8; POSE_SIZE * POSE_SIZE * 4];
+        rgba[0..4].copy_from_slice(&[10, 20, 30, 255]);
+        let x = pose_tensor(&rgba, 1, 1);
+        let n = POSE_SIZE * POSE_SIZE;
+        assert_eq!((x[0], x[n], x[2 * n]), (30.0, 20.0, 10.0));
+        assert_eq!((x[1], x[n + 1], x[2 * n + 1]), (POSE_PAD, POSE_PAD, POSE_PAD));
+    }
+
+    #[test]
+    fn rtmo_runs_natively() {
+        let Some(p) = find_model("rtmo-s-int8.onnx") else { return };
+        let env = ort::init().with_name("flyer-ai-test-pose").build().unwrap();
+        let mut sess = build_cpu_session(&env, &std::fs::read(p).unwrap()).unwrap();
+        let out = run_rtmo_rgba(&mut sess, &vec![128u8; POSE_SIZE * POSE_SIZE * 4], 640, 480).unwrap();
+        let n = out[0] as usize;
+        assert_eq!(out.len(), 1 + n * 5 + n * 51);
+        assert!(out.iter().all(|v| v.is_finite()));
     }
 
     #[test]

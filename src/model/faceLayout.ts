@@ -6,6 +6,7 @@
 import type { Measure } from './showLayout';
 import { wrapCount } from './wrap';
 import type { Asset, Crop, FlyerDoc, FlyerElement, ImageElement, TextElement } from './types';
+import { facesWithHeads } from './heads';
 
 export interface Rect {
   x: number;
@@ -38,8 +39,9 @@ export function intersection(a: Rect, b: Rect): number {
  * (+15% each side, +30% above for hair). Faces outside the visible crop are dropped.
  */
 export function facesOfPhoto(el: ImageElement, asset: Asset | undefined, W: number, H: number): Rect[] {
-  const faces = asset?.analysis?.faces;
-  if (!faces?.length || el.rotation || el.softFill) return []; // nobody to recognise in a blurred background
+  // Members' heads with no face found count as faces here (model/heads.ts; off until the user OKs it).
+  const faces = facesWithHeads(asset);
+  if (!faces.length || el.rotation || el.softFill) return []; // nobody to recognise in a blurred background
   const crop = el.crop ?? { x: 0, y: 0, w: 1, h: 1 };
   const fx = el.x * W;
   const fy = el.y * H;
@@ -102,7 +104,7 @@ export function blockBoxes(doc: FlyerDoc, measure: Measure): { el: FlyerElement;
     if (!e.visible) continue;
     if (e.type === 'text') {
       if (e.text.trim()) out.push({ el: e, rect: textBox(e, W, H, measure) });
-    } else if (!doc.assets[e.assetId]?.analysis?.faces?.length || e.bind === 'headliner' || e.bind?.startsWith('logo:')) {
+    } else if (!facesWithHeads(doc.assets[e.assetId]).length || e.bind === 'headliner' || e.bind?.startsWith('logo:')) {
       if (e.bind === 'mainPhoto' || e.softFill) continue;
       out.push({ el: e, rect: { x: e.x * W, y: e.y * H, w: e.w * W, h: e.w * W * e.aspect } });
     }
