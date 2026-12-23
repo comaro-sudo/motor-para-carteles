@@ -37,6 +37,7 @@ import { memberFaces, mirroredFaces, setSoftFaces } from "./model/mirror";
 import { extraHeads, mayBeCrowd, setHeads } from "./model/heads";
 import { clearHeadsCache, clearInstrumentsCache, headsFor, instrumentsFor, instrumentStats, poseStats, setHeadSearch, setInstrumentSearch } from "./lib/pose";
 import { crowdLimits, setCrowdRule } from "./model/instruments";
+import { setRunsheetColumns } from "./model/templates/runsheet";
 
 void initImagingWasm();
 // The member guess learned from this PC's Faces-dialog labels (used only once it beats the fixed rules).
@@ -53,7 +54,7 @@ refreshMemberModel();
   importImage: importImageFile, importTimings, batchTimings, prepTimings, openFromJson,
   isImagingWasmReady, backfillFaceIds, setSoftFaces, setTileSearch, setEdgeSearch,
   setHeads, extraHeads, headsFor, poseStats, clearHeadsCache, setHeadSearch,
-  instrumentsFor, instrumentStats, clearInstrumentsCache, setInstrumentSearch, setCrowdRule, crowdLimits, memberFaces, mayBeCrowd,
+  instrumentsFor, instrumentStats, clearInstrumentsCache, setInstrumentSearch, setCrowdRule, crowdLimits, memberFaces, mayBeCrowd, setRunsheetColumns,
   ab: {
     flags: rustAb, setFlags: setRustAb, initImagingWasm,
     ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf },

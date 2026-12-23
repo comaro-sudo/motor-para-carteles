@@ -23,6 +23,8 @@ const TREATMENTS: { id: Treatment; label: string }[] = [
 
 const treatmentLabel = (t: Treatment) => TREATMENTS.find((x) => x.id === t)?.label ?? t;
 const FINISH_LABEL: Record<Finish, string> = { clean: 'Clean', grain: 'Grain', folds: 'Folds', paper_folds: 'Paper + Folds' };
+/** One shared empty list: a selector returning a new `[]` each time re-renders forever (React error 185). */
+const NO_IDS: string[] = [];
 const finishOf = (v: Variant): Finish => knownFinish(v.recipe?.style.finish);
 const lookLabel = (v: Variant) =>
   (v.recipe?.style.darkTwin ? 'Dark' : v.recipe ? treatmentLabel(v.recipe.style.treatment) : 'Custom') +
@@ -375,7 +377,7 @@ function LockChips() {
 function FacetBar({ variants }: { variants: Variant[] }) {
   const facets = useProject((s) => s.facets);
   const assets = useProject((s) => s.assets);
-  const unused = useProject((s) => s.show.unusedPhotoIds ?? []);
+  const unused = useProject((s) => s.show.unusedPhotoIds ?? NO_IDS);
   const setP = useProject((s) => s.set);
   const set = (patch: Partial<GalleryFacets>) => setP({ facets: { ...facets, ...patch } });
   const photos = [...new Set(variants.flatMap((v) => (v.recipe ? [v.recipe.photoId] : [])))];

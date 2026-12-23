@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyRunningOrder, formatDuration, formatSetTime, formatTimeRange, parseRunningOrder, runningOrderRows, runningOrderText, setTimeRows } from '../setTimes';
 import { buildFlyer, cutsFaces, deriveRecipe, runsheetRecipes, setTimesRecipes, type BuildEnv } from '../generator';
 import { TEMPLATES } from '../templates';
+import { setRunsheetColumns } from '../templates/runsheet';
 import { blockOverlaps, faceOverlaps, facesOnFlyer, textBox } from '../faceLayout';
 import { applyShowToDoc } from '../showLayout';
 import { makeAsset } from '../doc';
@@ -334,5 +335,38 @@ describe('running order for the bands (runsheet / ITINERARIO)', () => {
     expect(plain).toContain('11:50 PM – 12:05 AM · Cambio de escenario 5 (15 min)');
     expect(plain).toContain('12:40 – 1:00 AM · Margen de seguridad / cierre (20 min)');
     expect(plain).toContain('Load-in 7:00 PM · Backline compartido');
+  });
+});
+
+describe('running order for the bands: long schedules', () => {
+  const env: BuildEnv = { presetId: 'ig-3x4', fontPairs: pairs, measure, locale: 'en-US' };
+  const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const build = (n: number) => {
+    const support = Array.from({ length: n - 1 }, (_, i) => ({ ...act(`Banda Numero ${i + 1}`), start: hm(15 * 60 + i * 40), end: hm(15 * 60 + i * 40 + 30) }));
+    const { assets, info } = fixture({ headliner: 'BRAILLE', headlinerStart: hm(15 * 60 + (n - 1) * 40), headlinerEnd: hm(15 * 60 + (n - 1) * 40 + 45), support, eventName: 'Festival', venue: 'Nodriza Estudio' }, 1);
+    const doc = buildFlyer(runsheetRecipes(info, assets, pairs)[0], info, assets, env);
+    const acts = doc.elements.filter((e) => e.type === 'text' && e.bind?.startsWith('runAct:')) as TextElement[];
+    // Columns = places where the time column starts.
+    const columns = new Set(doc.elements.filter((e) => e.bind?.startsWith('runTime:')).map((e) => Math.round(e.x * 100))).size;
+    return { doc, acts, columns, smallest: Math.min(...acts.map((e) => e.fontSize)) };
+  };
+
+  it('is on by default; one column with the switch off; with it on, 24 bands go to two columns with bigger rows (the test measurer is wider than real fonts)', () => {
+    expect(build(24).columns).toBe(2);
+    setRunsheetColumns(false);
+    const one = build(24);
+    expect(one.columns).toBe(1);
+    setRunsheetColumns(true);
+    try {
+      const two = build(24);
+      expect(two.acts).toHaveLength(47);
+      expect(two.columns).toBe(2);
+      expect(two.smallest).toBeGreaterThan(one.smallest * 1.15);
+      expect(blockOverlaps(two.doc, measure)).toEqual([]);
+      // A normal night (6 bands) keeps one column.
+      expect(build(6).columns).toBe(1);
+    } finally {
+      setRunsheetColumns(true);
+    }
   });
 });

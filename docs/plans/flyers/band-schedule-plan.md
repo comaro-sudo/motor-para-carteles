@@ -1,6 +1,13 @@
 # Plan: running-order image for the bands ("Itinerario")
 
-Status: **built and verified 2026-12-12** (following "User answers" below). Asked by the user: "a single image, it doesn't need to be fancy, with the 'Cambio de escenario' and etc included … it's for the band members of the different bands." Companion to `set-times-plan.md` (the fans' version, built the same day).
+Status: **built and verified 2026-12-12; checked against this plan 2026-12-23 (two columns for long schedules built and on, see "Compared with the app")** (following "User answers" below). Asked by the user: "a single image, it doesn't need to be fancy, with the 'Cambio de escenario' and etc included … it's for the band members of the different bands." Companion to `set-times-plan.md` (the fans' version, built the same day).
+
+## Compared with the app (2026-12-23)
+Checked point by point (user: "do the running-order image for the bands"):
+- **Built as planned:** the pasted running order is kept (`ShowInfo.runningOrder`, all 12 BRAILLE rows); without a paste, rows come from typed start/end times ("Set ends" in Show details) with "Cambio de escenario N" in the gaps; 3:4, always Spanish, header (ITINERARIO, event, date · first start – last end); gallery "Set times" menu → "Itinerario para las bandas", replaced when untouched; "Copy as text" for WhatsApp; PNG named `…-itinerario.png`; e2e `settimes` (12 rows, 5 stage changes + closing, 0 overlaps).
+- **Changed on purpose** (user, 2026-12-12): styled like the fans' plain set-times cards (black or colour, centred, big condensed band names, smaller muted stage changes) instead of a white striped table; a footer with venue, address, doors and band notes ("Notas para bandas").
+- **Missing until now: long schedules.** Rows only shrank: with 16 bands the times are 18 px tall, with 20 bands 14 px (about 5 px on a phone). Built 2026-12-23: **two columns** when they make the rows at least 15% bigger (each column a band first, split where the heights match). `setRunsheetColumns`: **on by default** since 2026-12-23 (user: "yes, switch on"). With real fonts: 12 bands stay one column (24 px), 16 bands 18 → 21 px, 20 bands 14 → 22 px; 6-band nights never change. Images: `reference/test-shows/braille/output/runsheet-long-2026-12-23/` (`compare-16.png`, `compare-20.png`), e2e `runsheet-long`.
+- Fixed on the way: making the image in a project with no photos froze the gallery (React error 185: a selector returned a new `[]` each time, `Gallery.tsx` `FacetBar`). Older projects without `unusedPhotoIds` could hit it too.
 
 ## Goal
 One plain, readable image of the **whole running order** for the musicians and crew of every band: every set with its start–end and length, **plus** the stage changes, the safety margin / closing, and anything else in the pasted schedule (soundcheck, doors, load-in). Sent to the bands (WhatsApp group, DM), read on a phone, maybe printed backstage. No design choices, no batch: one image per show.

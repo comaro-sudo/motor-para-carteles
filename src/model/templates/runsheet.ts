@@ -8,6 +8,8 @@
  * - Centered 2-column list: right-aligned time range + left-aligned band name (big condensed caps,
  *   all bands equal) with small duration; crew rows (Cambio de escenario, cierre) smaller and muted.
  * - Centered footer with extra band-member info: venue, address, doors time, and optional band notes.
+ * - Long schedules (festivals) go to two columns when one column would make the rows much smaller
+ *   (`setRunsheetColumns`; band-schedule-plan.md "Format").
  */
 import { contrast, luminance, shade } from '../color';
 import { formatDuration, formatTimeRange, runningOrderFooter, runningOrderHeader, runningOrderRows } from '../setTimes';
@@ -17,6 +19,14 @@ import { writer, type Template } from './common';
 const ACT_UNIT = 1.0;
 const CREW_UNIT = 0.66;
 const ROW_PITCH = 1.38;
+/** Two columns only when they make the rows at least this much bigger than one column. */
+const TWO_COL_GAIN = 1.15;
+
+/** Two columns for long schedules: on since the user OK'd the preview (2026-12-23). */
+let columnsOn = true;
+export function setRunsheetColumns(on: boolean): void {
+  columnsOn = on;
+}
 
 export const runsheetTemplate: Template = {
   id: 'runsheet',
@@ -85,32 +95,51 @@ export const runsheetTemplate: Template = {
         ? `${r.name}${r.durationMin ? ` · ${formatDuration(r.durationMin)}` : ''}`
         : r.name.toUpperCase(),
     }));
-    const units = items.reduce((s, r) => s + (r.crew ? CREW_UNIT : ACT_UNIT), 0);
+    type Item = (typeof items)[number];
+    const unitsOf = (list: Item[]) => list.reduce((s, r) => s + (r.crew ? CREW_UNIT : ACT_UNIT), 0);
     const TIME_ACT_SCALE = 0.58;
     const TIME_CREW_SCALE = 0.5;
     const CREW_TEXT_SCALE = 0.52;
     const DUR_SCALE = 0.44;
     const ACT_TRACK = 0.03;
 
-    const timeColW = (px: number) =>
+    const timeColW = (list: Item[], px: number) =>
       Math.max(
-        ...items.map((r) => m(r.time, r.crew ? metaReg : metaBold) * px * (r.crew ? TIME_CREW_SCALE : TIME_ACT_SCALE)),
+        ...list.map((r) => m(r.time, r.crew ? metaReg : metaBold) * px * (r.crew ? TIME_CREW_SCALE : TIME_ACT_SCALE)),
       );
-    const rightColW = (px: number) =>
+    const rightColW = (list: Item[], px: number) =>
       Math.max(
-        ...items.map((r) =>
+        ...list.map((r) =>
           r.crew
             ? m(r.label, metaReg) * px * CREW_TEXT_SCALE
             : m(r.label, display, ACT_TRACK) * px + (r.dur ? px * 0.28 + m(r.dur, metaReg) * px * DUR_SCALE : 0),
         ),
       );
     const colGap = (px: number) => px * 0.5;
-    const blockW = (px: number) => timeColW(px) + colGap(px) + rightColW(px);
+    const blockW = (list: Item[], px: number) => timeColW(list, px) + colGap(px) + rightColW(list, px);
+    /** Row size (act name px) for a list in a column `maxW` wide. */
+    const sizeFor = (list: Item[], maxW: number) => {
+      let p = Math.min(f.sw * 0.068, availListH / Math.max(1, unitsOf(list) * ROW_PITCH));
+      while (p > f.sw * 0.024 && blockW(list, p) > maxW) p *= 0.96;
+      return p;
+    };
 
-    let px = Math.min(f.sw * 0.068, availListH / Math.max(1, units * ROW_PITCH));
-    while (px > f.sw * 0.024 && blockW(px) > f.sw * 0.96) px *= 0.96;
+    // One centred column, or two (split where the heights match best).
+    let columns: Item[][] = [items];
+    let px = sizeFor(items, f.sw * 0.96);
+    if (columnsOn && items.length >= 8) {
+      const total = unitsOf(items);
+      // The right column starts with a band, not a stage change.
+      let best = -1;
+      const off = (k: number) => Math.abs(unitsOf(items.slice(0, k)) - total / 2);
+      for (let k = 1; k < items.length; k++) if (!items[k].crew && (best < 0 || off(k) < off(best))) best = k;
+      if (best < 0) best = Math.ceil(items.length / 2);
+      const two = [items.slice(0, best), items.slice(best)];
+      const px2 = Math.min(...two.map((c) => sizeFor(c, f.sw * 0.46)));
+      if (px2 > px * TWO_COL_GAIN) [columns, px] = [two, px2];
+    }
 
-    const listH = units * px * ROW_PITCH;
+    const listH = Math.max(...columns.map((c) => unitsOf(c) * px * ROW_PITCH));
     const totalH = headerH + topGap + listH + bottomGap + footerH;
     let y = f.sy + Math.max(0, (f.sh - totalH) / 2);
 
@@ -153,71 +182,79 @@ export const runsheetTemplate: Template = {
 
     y += topGap;
 
-    // --- Draw Rows (centered 2-column block) ----------------------------------------------------
-    const tw = timeColW(px);
-    const gap = colGap(px);
-    const x0 = f.sx + (f.sw - blockW(px)) / 2;
-    const nameX = x0 + tw + gap;
+    // --- Draw Rows (each column a centered time + name block) ----------------------------------
+    const listTop = y;
+    let k = -1;
+    columns.forEach((col, ci) => {
+      y = listTop;
+      const centre = columns.length === 1 ? f.sx + f.sw / 2 : f.sx + f.sw * (ci === 0 ? 0.25 : 0.75);
+      const tw = timeColW(col, px);
+      const gap = colGap(px);
+      const x0 = centre - blockW(col, px) / 2;
+      const nameX = x0 + tw + gap;
 
-    items.forEach((r, k) => {
-      const rowH = (r.crew ? CREW_UNIT : ACT_UNIT) * px * ROW_PITCH;
-      const cy = y + rowH / 2;
-      const tpx = px * (r.crew ? TIME_CREW_SCALE : TIME_ACT_SCALE);
-      const tFont = r.crew ? metaReg : metaBold;
+      col.forEach((r) => {
+        k++;
+        const rowH = (r.crew ? CREW_UNIT : ACT_UNIT) * px * ROW_PITCH;
+        const cy = y + rowH / 2;
+        const tpx = px * (r.crew ? TIME_CREW_SCALE : TIME_ACT_SCALE);
+        const tFont = r.crew ? metaReg : metaBold;
 
-      // Left column: right-aligned time range
-      els.push(
-        w.text(`runTime:${k}`, 'meta', `Fila ${k + 1} horario`, r.time, tFont, tpx, cy - tpx * 0.5, {
-          align: 'right',
-          x: (x0 - tw * 0.04) / f.W,
-          w: (tw * 1.04) / f.W,
-          fill: r.crew ? muted : timeActColor,
-          strokeWidth: 0,
-        }),
-      );
-
-      if (r.crew) {
-        const cpx = px * CREW_TEXT_SCALE;
-        const cw = m(r.label, metaReg) * cpx;
+        // Left column: right-aligned time range
         els.push(
-          w.text(`runAct:${k}`, 'meta', `Fila ${k + 1} bloque`, r.label, metaReg, cpx, cy - cpx * 0.5, {
-            align: 'left',
-            x: nameX / f.W,
-            w: (cw * 1.08 + 4) / f.W,
-            fill: muted,
+          w.text(`runTime:${k}`, 'meta', `Fila ${k + 1} horario`, r.time, tFont, tpx, cy - tpx * 0.5, {
+            align: 'right',
+            x: (x0 - tw * 0.04) / f.W,
+            w: (tw * 1.04) / f.W,
+            fill: r.crew ? muted : timeActColor,
             strokeWidth: 0,
           }),
         );
-      } else {
-        const aw = m(r.label, display, ACT_TRACK) * px;
-        const ay = cy - px * 0.5;
-        els.push(
-          w.text(`runAct:${k}`, 'support', `Fila ${k + 1} banda`, r.label, display, px, ay, {
-            align: 'left',
-            letterSpacing: ACT_TRACK,
-            x: nameX / f.W,
-            w: (aw * 1.06 + 4) / f.W,
-            fill: fg,
-            strokeWidth: 0,
-          }),
-        );
-        if (r.dur) {
-          const dpx = px * DUR_SCALE;
-          const dw = m(r.dur, metaReg) * dpx;
-          const dx = nameX + aw + px * 0.28;
+
+        if (r.crew) {
+          const cpx = px * CREW_TEXT_SCALE;
+          const cw = m(r.label, metaReg) * cpx;
           els.push(
-            w.text(`runLen:${k}`, 'meta', `Fila ${k + 1} duración`, r.dur, metaReg, dpx, ay + (px - dpx) * 0.72, {
+            w.text(`runAct:${k}`, 'meta', `Fila ${k + 1} bloque`, r.label, metaReg, cpx, cy - cpx * 0.5, {
               align: 'left',
-              x: dx / f.W,
-              w: (dw * 1.12 + 4) / f.W,
+              x: nameX / f.W,
+              w: (cw * 1.08 + 4) / f.W,
               fill: muted,
               strokeWidth: 0,
             }),
           );
+        } else {
+          const aw = m(r.label, display, ACT_TRACK) * px;
+          const ay = cy - px * 0.5;
+          els.push(
+            w.text(`runAct:${k}`, 'support', `Fila ${k + 1} banda`, r.label, display, px, ay, {
+              align: 'left',
+              letterSpacing: ACT_TRACK,
+              x: nameX / f.W,
+              w: (aw * 1.06 + 4) / f.W,
+              fill: fg,
+              strokeWidth: 0,
+            }),
+          );
+          if (r.dur) {
+            const dpx = px * DUR_SCALE;
+            const dw = m(r.dur, metaReg) * dpx;
+            const dx = nameX + aw + px * 0.28;
+            els.push(
+              w.text(`runLen:${k}`, 'meta', `Fila ${k + 1} duración`, r.dur, metaReg, dpx, ay + (px - dpx) * 0.72, {
+                align: 'left',
+                x: dx / f.W,
+                w: (dw * 1.12 + 4) / f.W,
+                fill: muted,
+                strokeWidth: 0,
+              }),
+            );
+          }
         }
-      }
-      y += rowH;
+        y += rowH;
+      });
     });
+    y = listTop + listH;
 
     // --- Draw Footer (venue, address, doors, band notes) ----------------------------------------
     if (footerH > 0) {
