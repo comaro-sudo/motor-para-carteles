@@ -11,6 +11,9 @@
 /// The browser's own `drawImage` shrinking (Edge / Skia), for matching the TS photo analysis.
 pub mod browser_resize;
 
+/// Editor snapping (`src/model/snap.ts`), Rust UI stage U2.
+pub mod snap;
+
 /// RGBA pixels, row-major (like ImageData).
 pub struct Pixels {
     pub data: Vec<u8>,
@@ -953,6 +956,27 @@ pub fn fnv(d: &[u8]) -> String {
         h = (h ^ b as u32).wrapping_mul(16777619);
     }
     format!("{h:08x}")
+}
+
+/// Editor snapping for one drag frame. `buf` holds, as f64: artboard (width, height, bleed, safe left, right,
+/// top, bottom), the moving box (x, y, w, h), then `n_others` boxes (x, y, w, h). Writes to `out`:
+/// dx, dy, has guide x (0/1), guide x, has guide y, guide y.
+#[no_mangle]
+pub unsafe extern "C" fn wasm_snap(buf: *const f64, n_others: usize, threshold: f64, out: *mut f64) {
+    let v = std::slice::from_raw_parts(buf, 11 + n_others * 4);
+    let ab = snap::Board { width: v[0], height: v[1], bleed: v[2], safe_left: v[3], safe_right: v[4], safe_top: v[5], safe_bottom: v[6] };
+    let moving = snap::Rect { x: v[7], y: v[8], w: v[9], h: v[10] };
+    let others: Vec<snap::Rect> =
+        v[11..].chunks_exact(4).map(|c| snap::Rect { x: c[0], y: c[1], w: c[2], h: c[3] }).collect();
+    let (xs, ys) = snap::snap_targets(&ab, &others);
+    let s = snap::snap(moving, &xs, &ys, threshold);
+    let o = std::slice::from_raw_parts_mut(out, 6);
+    o[0] = s.dx;
+    o[1] = s.dy;
+    o[2] = if s.guide_x.is_some() { 1.0 } else { 0.0 };
+    o[3] = s.guide_x.unwrap_or(0.0);
+    o[4] = if s.guide_y.is_some() { 1.0 } else { 0.0 };
+    o[5] = s.guide_y.unwrap_or(0.0);
 }
 
 #[cfg(test)]

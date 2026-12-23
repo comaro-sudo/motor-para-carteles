@@ -6,9 +6,9 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos, fewer "check faces" questions, the running-order check and the heads/instruments native A/B 2026-12-23 done)
+### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos, fewer "check faces" questions, the running-order check, the heads/instruments native A/B and Rust UI U2 2026-12-23 done)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
+1. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
 
 ### 3. Later
 - [ ] Native import re-test: low value, its analysis isn't identical (36/38).

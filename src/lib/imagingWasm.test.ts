@@ -14,10 +14,13 @@ import {
   runWasmKeyGradient,
   runWasmPaper,
   runWasmPatchFill,
+  runWasmSnap,
   runWasmUndarken,
   type PixelsLike,
 } from './imagingWasm';
 import { setRustAb } from './rustAb';
+import { newDoc } from '../model/doc';
+import { snap, snapTargets } from '../model/snap';
 
 function makePhoto(width: number, height: number): PixelsLike {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -170,5 +173,41 @@ describe('imagingWasm', () => {
     keyGradient(tsImg, 35);
     expect(runWasmKeyGradient(wasmImg, 35)).toBe(true);
     expect(wasmImg.data).toEqual(tsImg.data);
+  });
+});
+
+describe('snapping in WebAssembly (Rust UI stage U2)', () => {
+  beforeAll(async () => {
+    const fsMod = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsMod)) as { readFileSync(path: string): Uint8Array };
+    expect(await initImagingWasm(readFileSync('public/wasm/flyer_imaging.wasm'))).toBe(true);
+  });
+
+  it('gives the same moves and guides as snap.ts, bit for bit, on 20 000 drag frames', () => {
+    let s = 987654321;
+    const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 2 ** 32);
+    const boards = [newDoc().artboard, { ...newDoc().artboard, width: 1080, height: 1920, bleed: 18 }];
+    let snapped = 0;
+    for (let k = 0; k < 20000; k++) {
+      const ab = boards[k % 2];
+      // Whole px, half px and odd fractions, so exact ties and threshold edges both come up.
+      const v = (max: number) => (k % 3 === 0 ? Math.round(rnd() * max) : k % 3 === 1 ? Math.round(rnd() * max * 2) / 2 : rnd() * max);
+      const others = Array.from({ length: Math.floor(rnd() * 12) }, () => ({ x: v(1000), y: v(1800), w: v(500) + 1, h: v(300) + 1 }));
+      const moving = { x: v(1000), y: v(1800), w: v(600) + 1, h: v(300) + 1 };
+      const threshold = [6, 3, 12, 6 / 0.37][k % 4];
+      const ts = snap(moving, snapTargets(ab, others), threshold);
+      const rs = runWasmSnap(ab, moving, others, threshold, true);
+      expect(rs).not.toBeNull();
+      if (!Object.is(rs!.dx, ts.dx) || !Object.is(rs!.dy, ts.dy)) expect({ k, rs }).toEqual({ k, rs: ts });
+      expect(rs!.guidesX).toEqual(ts.guidesX);
+      expect(rs!.guidesY).toEqual(ts.guidesY);
+      if (ts.guidesX.length || ts.guidesY.length) snapped++;
+    }
+    expect(snapped).toBeGreaterThan(5000);
+  });
+
+  it('stays off unless the switch is on', () => {
+    setRustAb({ wasmSnap: false });
+    expect(runWasmSnap(newDoc().artboard, { x: 0, y: 0, w: 1, h: 1 }, [], 6)).toBeNull();
   });
 });

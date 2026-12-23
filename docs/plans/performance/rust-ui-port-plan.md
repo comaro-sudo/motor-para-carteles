@@ -44,9 +44,13 @@ The user asked to plan what the port rule (CLAUDE.md: "always port functions to 
 4. **Output:** the editor, gallery and export images are identical (one code path). Compare against today's Konva images to list the visible differences for the user, since the look may shift slightly (font rasterising). **User OK needed before switching**: `preview-before-wiring`.
 5. If it wins, `nativeThumbs` and `nativeExport` meet the rule by construction.
 
-### U2: interaction in Rust/WASM (2–3 days)
+### U2: interaction in Rust/WASM (2–3 days) — done 2026-12-23, TypeScript stays
 - Hit-testing, snapping and transforms; text typing stays in an HTML overlay.
 - A/B: drag latency, and the same resulting element positions (identical numbers).
+- **What the app's own interaction code is:** the snapping (`src/model/snap.ts`, on every drag frame) plus a few multiplications when a resize or rotate ends (`ElementNode.tsx`, `FlyerStage.tsx`). Hit-testing and the resize/rotate handles are inside Konva; replacing them only makes sense with a native UI (U4).
+- **Built:** `crates/flyer-imaging/src/snap.rs` (line-by-line port), WASM export `wasm_snap`, `runWasmSnap` in `src/lib/imagingWasm.ts` behind the switch `wasmSnap` (off), used by the drag handler when on. The end-of-gesture math wasn't ported: it runs once per gesture and is cheaper than one WASM call.
+- **Same output:** unit test on 20 000 random drag frames (whole px, half px, ties, threshold edges), and 30 760 frames from 60 BRAILLE flyers in the release exe: all moves and guide lines identical, bit for bit.
+- **Speed** (`node scripts/bench/u2-snap.mjs`, release exe, ARM64 on the charger, warm-up + 7 interleaved rounds, all 30 760 frames a round; `bench/results/2026-12-23-arm64-u2-snap.json`): TypeScript 26.2–27.9 ms a round (0.87 µs a frame), WASM 36.4–37.5 ms (1.19 µs a frame), so WASM is 38% slower: copying the boxes into WASM memory costs more than the dozen subtractions per box. Verdict: **TypeScript stays** (`wasmSnap` off). Both are about 10 000× under a 16 ms frame, so drag latency comes from Konva's redraw, not from snapping.
 
 ### U3: stores and actions in Rust (after the model port; 1–2 weeks with it)
 - Only together with `rust-someday-plan.md` (model + generator in Rust).
@@ -70,7 +74,7 @@ The user asked to plan what the port rule (CLAUDE.md: "always port functions to 
 1. **U0** (now): measure Konva vs Rust identity and editor frame time.
 2. **§3** margin rule in the bench scripts (small).
 3. **U1** one renderer, with a preview for the user before switching.
-4. **U2.**
+4. **U2** (done 2026-12-23: identical, TypeScript faster, stays).
 5. **U4 prototype** (RAM/start-up numbers) → the user decides on a native UI.
 6. **U3** with the model port.
 

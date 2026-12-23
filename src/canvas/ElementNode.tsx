@@ -2,6 +2,7 @@ import type Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { Image as KImage, Text, Shape, TextPath } from 'react-konva';
 import { getImage, useAssetUrls } from '../lib/assets';
+import { runWasmSnap } from '../lib/imagingWasm';
 import { ensureFamily, useFonts } from '../lib/fonts';
 import type { Artboard, FlyerElement, ImageElement, TextElement } from '../model/types';
 import { useDoc } from '../store/docStore';
@@ -61,7 +62,9 @@ function useHandlers(el: FlyerElement, ab: Artboard) {
         .filter((o) => o.width * o.height < doc.artboard.width * doc.artboard.height * 0.6)
         .map((o) => ({ x: o.x, y: o.y, w: o.width, h: o.height }));
       const scale = n.getAbsoluteScale().x / (n.scaleX() || 1);
-      const s = snap({ x: r.x, y: r.y, w: r.width, h: r.height }, snapTargets(doc.artboard, others), 6 / (scale || 1));
+      const moving = { x: r.x, y: r.y, w: r.width, h: r.height };
+      const threshold = 6 / (scale || 1);
+      const s = runWasmSnap(doc.artboard, moving, others, threshold) ?? snap(moving, snapTargets(doc.artboard, others), threshold);
       if (s.dx || s.dy) n.position({ x: n.x() + s.dx, y: n.y() + s.dy });
       useUi.getState().setGuides({ xs: s.guidesX, ys: s.guidesY });
     },

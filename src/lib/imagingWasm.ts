@@ -1,4 +1,6 @@
 import type { MaskPixels } from '../model/effects/cutout';
+import type { Rect } from '../model/faceLayout';
+import type { Snapped } from '../model/snap';
 import type { Crop } from '../model/types';
 import { rustAb } from './rustAb';
 
@@ -36,6 +38,7 @@ interface ImagingWasmExports {
   wasm_undarken(ptr: number, w: number, h: number, hasKeep: number, kx: number, ky: number, kw: number, kh: number): void;
   wasm_key_flat_background(ptr: number, w: number, h: number, r: number, g: number, b: number, inner: number, outBox: number): void;
   wasm_key_gradient(ptr: number, w: number, h: number, softness: number): void;
+  wasm_snap(buf: number, nOthers: number, threshold: number, out: number): void;
 }
 
 let wasm: ImagingWasmExports | null = null;
@@ -250,4 +253,54 @@ export function runWasmKeyGradient(image: PixelsLike, softness = 35): boolean {
   } finally {
     mod.wasm_free(ptr, len);
   }
+}
+
+/** One scratch buffer kept between drag frames (input boxes + 6 result numbers), grown when needed. */
+let snapBuf = { ptr: 0, len: 0 };
+
+/** Artboard fields `snapTargets` reads. */
+export interface SnapBoard {
+  width: number;
+  height: number;
+  bleed: number;
+  safe: { left: number; right: number; top: number; bottom: number };
+}
+
+/**
+ * `snap(moving, snapTargets(ab, others), threshold)` in WebAssembly (Rust UI stage U2). Same numbers bit for bit;
+ * returns null when the switch is off or the module isn't loaded, so the caller uses the TypeScript one.
+ */
+export function runWasmSnap(ab: SnapBoard, moving: Rect, others: Rect[], threshold: number, force = false): Snapped | null {
+  if (!force && (!rustAb.wasm || !rustAb.wasmSnap)) return null;
+  const mod = wasm;
+  if (!mod) return null;
+  const need = 11 + others.length * 4 + 6;
+  if (snapBuf.len < need) {
+    if (snapBuf.len) mod.wasm_free_f64(snapBuf.ptr, snapBuf.len);
+    const len = Math.max(need, 256);
+    snapBuf = { ptr: mod.wasm_alloc_f64(len), len };
+  }
+  const v = new Float64Array(mod.memory.buffer, snapBuf.ptr, need);
+  v[0] = ab.width;
+  v[1] = ab.height;
+  v[2] = ab.bleed;
+  v[3] = ab.safe.left;
+  v[4] = ab.safe.right;
+  v[5] = ab.safe.top;
+  v[6] = ab.safe.bottom;
+  v[7] = moving.x;
+  v[8] = moving.y;
+  v[9] = moving.w;
+  v[10] = moving.h;
+  let i = 11;
+  for (const r of others) {
+    v[i++] = r.x;
+    v[i++] = r.y;
+    v[i++] = r.w;
+    v[i++] = r.h;
+  }
+  const outPtr = snapBuf.ptr + i * 8;
+  mod.wasm_snap(snapBuf.ptr, others.length, threshold, outPtr);
+  const o = new Float64Array(mod.memory.buffer, outPtr, 6);
+  return { dx: o[0], dy: o[1], guidesX: o[2] ? [o[3]] : [], guidesY: o[4] ? [o[5]] : [] };
 }

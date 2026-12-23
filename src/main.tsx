@@ -25,7 +25,8 @@ import { mirrorCacheStats } from "./canvas/attrs";
 import { searchEdges } from "./lib/faceDetect";
 import { computeFaceIds, webModels as webFaceIdModels } from "./lib/faceIds";
 import { aiSface, aiYunet } from "./lib/backend";
-import { initImagingWasm, isImagingWasmReady, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill } from "./lib/imagingWasm";
+import { initImagingWasm, isImagingWasmReady, runWasmCutoutAlpha, runWasmFolds, runWasmGrain, runWasmPaper, runWasmPatchFill, runWasmSnap } from "./lib/imagingWasm";
+import { snap, snapTargets } from "./model/snap";
 import { rustAb, setRustAb } from "./lib/rustAb";
 import { assetMemoryStats, clearAssets, getBlob, importFolderImages, makeMirrorAsset } from "./lib/assets";
 import { exportBatchPngsNative, exportCacheAsset, exportClearCache, exportRgbPdf, pickSourceFolder, renderThumbsBatchNative, thumbCacheAsset, writeExport } from "./lib/backend";
@@ -57,8 +58,8 @@ refreshMemberModel();
   instrumentsFor, instrumentStats, clearInstrumentsCache, setInstrumentSearch, setCrowdRule, crowdLimits, memberFaces, mayBeCrowd, setRunsheetColumns,
   ab: {
     flags: rustAb, setFlags: setRustAb, initImagingWasm,
-    ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf },
-    wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill },
+    ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf, snap, snapTargets },
+    wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill, snap: runWasmSnap },
     pickSourceFolder, importFolderImages, makeMirrorAsset, mirroredFaces, clearAssets, exportRgbPdf,
     subjectFor, clearSubjectCache, headsFor, clearHeadsCache, instrumentsFor, clearInstrumentsCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
     exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport, assetMemoryStats, mirrorCacheStats, searchEdges, renderInWorker, closeRenderPool, fingerprintFaces, computeFaceIds, webFaceIdModels, aiYunet, aiSface,

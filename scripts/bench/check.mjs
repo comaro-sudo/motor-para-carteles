@@ -20,21 +20,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verdict } from './verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUNS = Number(process.env.RUNS) || 5;
 const tmp = path.join(ROOT, 'bench/tmp');
 fs.mkdirSync(tmp, { recursive: true });
-
-/** The rule: identical, every B run under A's best, median gain ≥ 5%. */
-export function verdict(timesA, timesB, identical) {
-  const med = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
-  const gain = 1 - med(timesB) / med(timesA);
-  const repeatable = Math.max(...timesB) < Math.min(...timesA);
-  const rustWins = identical && repeatable && gain >= 0.05;
-  const why = !identical ? 'outputs differ' : !repeatable ? 'not repeatably faster' : gain < 0.05 ? `gain ${(gain * 100).toFixed(1)}% < 5%` : `identical, ${(1 / (1 - gain)).toFixed(2)}× faster`;
-  return { rustWins, identical, gain: +gain.toFixed(3), medA: med(timesA), medB: med(timesB), why };
-}
 
 const run = (script, env) => {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/bench', script)], { cwd: ROOT, env: { ...process.env, ...env }, stdio: 'inherit' });

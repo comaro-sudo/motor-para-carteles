@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-23",
+  "arch": "arm64",
+  "project": "reference\\test-shows\\braille\\output\\questions-after-2026-12-23\\braille.flyer",
+  "frames": 30760,
+  "otherBoxesPerFrame": 11.8,
+  "snappedFrames": 30756,
+  "identical": "30760/30760",
+  "timesMsTs": [
+    27.7,
+    26.5,
+    26.6,
+    26.2,
+    26.6,
+    26.2,
+    27.9
+  ],
+  "timesMsWasm": [
+    37.1,
+    36.8,
+    37.5,
+    36.7,
+    36.5,
+    36.4,
+    36.7
+  ],
+  "medianMicrosecondsPerFrame": {
+    "ts": 0.865,
+    "wasm": 1.193
+  },
+  "verdict": {
+    "rustWins": false,
+    "identical": true,
+    "gain": -0.38,
+    "medA": 26.599999994039536,
+    "medB": 36.69999998807907,
+    "why": "not repeatably faster"
+  }
+}

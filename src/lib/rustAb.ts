@@ -41,6 +41,8 @@ export interface RustAbFlags {
    * (rust-ui-port-plan.md §4e). Pixels differ slightly from the GPU ones drawn before 2026-12-18.
    */
   workerRender: boolean;
+  /** Rust UI stage U2: editor snapping per drag frame in WebAssembly (`snap.rs`) instead of `src/model/snap.ts`. */
+  wasmSnap: boolean;
 }
 
 export const rustAb: RustAbFlags = {
@@ -61,6 +63,7 @@ export const rustAb: RustAbFlags = {
   nativeHeads: false,
   nativeInstruments: false,
   workerRender: true, // user OK'd the comparison 2026-12-18
+  wasmSnap: false,
 };
 
 export function setRustAb(patch: Partial<RustAbFlags>): RustAbFlags {
