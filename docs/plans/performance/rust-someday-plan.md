@@ -1,6 +1,6 @@
 # Plan: Full Rust Engine & Headless CLI (`crates/flyer-model` + `flyer-cli`)
 
-Status: **expanded plan (2026-12-13), parked until triggered. Started 2026-12-23 as Rust UI U3: `crates/flyer-model` holds phase M1's colour, palette, wrap, presets and `.flyer` read/write, identical to the TypeScript (`rust-ui-port-plan.md` §4g); M2–M5 not started.** Originally drafted 2026-12-12; updated after Stages B, C, and D shipped native ONNX AI, parallel Rust rendering (`tiny-skia` + `cosmic-text` + `rayon`), full-res PNG export, bundled OFL fonts, and bundled CC0 CMYK ICC profile.
+Status: **expanded plan (2026-12-13), parked until triggered. Started 2026-12-23 as Rust UI U3: `crates/flyer-model` holds phase M1's colour, palette, wrap, presets and `.flyer` read/write, identical to the TypeScript (`rust-ui-port-plan.md` §4g); M2–M5 not started: stopped by the user 2026-12-23 until the batch build becomes a felt wait.** Originally drafted 2026-12-12; updated after Stages B, C, and D shipped native ONNX AI, parallel Rust rendering (`tiny-skia` + `cosmic-text` + `rayon`), full-res PNG export, bundled OFL fonts, and bundled CC0 CMYK ICC profile.
 
 ---
 

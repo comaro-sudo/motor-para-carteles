@@ -1,6 +1,6 @@
 # Plan: port the UI side to Rust too (editor, stores, React interface), and how the A/B margin is decided
 
-Status: **U0, U0b, U1 (render workers, §4e), U2 (TypeScript stays) done; U4 prototype measured, full native UI not now (user, 2026-12-23, §4f); U3 phase 1 built and measured 2026-12-23 (§4g: identical, TypeScript faster, stays), the rest waits for the user's decision.**
+Status: **U0, U0b, U1 (render workers, §4e), U2 (TypeScript stays) done; U4 prototype measured, full native UI not now (user, 2026-12-23, §4f); U3 phase 1 built and measured 2026-12-23 (§4g: identical, TypeScript faster, stays), the rest **stopped** (user, 2026-12-23), phase 1 kept off.**
 
 The user asked to plan what the port rule (CLAUDE.md: "always port functions to rust, a/b the two, keep the fastest one if both have the same outputs") had left out:
 - the React interface (about 2,800 lines in `src/components/` + `App.tsx`);
@@ -56,7 +56,7 @@ The user asked to plan what the port rule (CLAUDE.md: "always port functions to 
 - Only together with `rust-someday-plan.md` (model + generator in Rust).
 - A/B: batch build time, and the same recipes and elements byte for byte, as JSON.
 - On its own it's mostly a rewrite with little speed to gain, so it waits for that plan's trigger.
-- **Phase 1 built and measured 2026-12-23 (§4g); the rest waits for the user's decision.**
+- **Phase 1 built and measured 2026-12-23 (§4g). User: stop here, keep phase 1 off** (2026-12-23).
 
 ### U4: native Rust UI, no webview (4–8 weeks; decision needed)
 - Only worth it for **memory and start-up**: about 0.3–0.5 GB less and a faster start. Measure with a small prototype first: one screen (the gallery) in Slint or egui showing BRAILLE thumbnails, compared on RAM and start time.
@@ -255,7 +255,7 @@ The Rust is 14–20× slower: V8's built-in `JSON.parse`/`JSON.stringify` are na
 - Any model function whose input or output is big and whose own work is small loses the same way, as snapping did in U2.
 - Only one call can plausibly win: **the whole batch build in one WebAssembly call** (show + photo analyses in, about 345 flyers out; today 1.3–2.1 s in TypeScript), with text measuring and Math supplied by the browser. That needs the rest of the model ported first: phases 2–5 of `rust-someday-plan.md` §4 (show text and dates, set times, faces and mirrors, all templates, the generator), about 2–3 weeks, every step byte-identical.
 - Risks: each template must match to the bit (the identity tests show exactly where); the gain is unknown until the end, since the batch is only 1.3–2.1 s now.
-- Recommendation: stop U3 here unless the batch build becomes a felt wait (e.g. much bigger shows), and keep phase 1 (it's tested and costs nothing while off).
+- **Decision (user, 2026-12-23): stop here, keep phase 1 off.** The recommendation was: stop U3 here unless the batch build becomes a felt wait (e.g. much bigger shows), and keep phase 1 (it's tested and costs nothing while off).
 
 ## 5. Answers (user, 2026-12-15)
 1. **Yes:** if U0 shows the Rust thumbnails/export aren't pixel-identical to Konva, `nativeThumbs` and `nativeExport` go off until U1 makes them identical (the rule wins over speed).
