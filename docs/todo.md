@@ -6,14 +6,13 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos, fewer "check faces" questions and the running-order check 2026-12-23 done)
+### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos, fewer "check faces" questions, the running-order check and the heads/instruments native A/B 2026-12-23 done)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Pose model and instrument finder, native A/B:** heads on by default since 2026-12-22, the crowd rule (instruments) since 2026-12-23. Left: run `check.mjs` in the release exe for `nativeHeads` and `nativeInstruments` (identical output + ≥ 5% faster → switch on; it should cut the wait before the first cards).
-2. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
+1. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
 
 ### 3. Later
 - [ ] Native import re-test: low value, its analysis isn't identical (36/38).
-- [ ] The instrument model is slow in the web workers (2–4.6 s a photo with WASM, 240 ms in Python on the same PC). Only photos with ≥ 6 people run it, so it rarely matters; the native A/B (§2 item 1) may fix it. If not, try the full-precision model in the web path (42 MB).
+- [ ] The instrument model is slow in the web workers (2–4.6 s a photo with WASM; native is about 8× faster but not identical, check 2026-12-23). Only photos with ≥ 6 people run it, so it rarely matters. Ideas if it does: the full-precision model in the web path (42 MB), or ask the user for an exception like `nativeMasks` (native heads/instruments are about 4× / 8× faster, with slightly different boxes).
 - [ ] Zoomed-in poster of `braille-live-full-stage-purple` cuts the guitarist at the right edge (seen 2026-12-22; the user didn't object).
 - [ ] Face plan §2.3 (a second face model, YuNet) only if misses remain: with the pose model 84 of 86 BRAILLE members are found, so not needed now.
 

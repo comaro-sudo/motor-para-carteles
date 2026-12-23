@@ -1,0 +1,130 @@
+{
+  "machine": {
+    "arch": "arm64",
+    "cpus": 12
+  },
+  "runs": 5,
+  "warmup": 1,
+  "rows": [
+    {
+      "switch": "nativeFaceIds",
+      "default": true,
+      "shouldBe": true,
+      "ok": true,
+      "rustWins": true,
+      "identical": true,
+      "gain": 0.746,
+      "medA": 14272,
+      "medB": 3631,
+      "why": "identical, 3.93× faster"
+    },
+    {
+      "switch": "nativeRgbPdf",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": true,
+      "gain": -14,
+      "medA": 1,
+      "medB": 15,
+      "why": "not repeatably faster"
+    },
+    {
+      "switch": "nativeFaces",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.405,
+      "medA": 7420,
+      "medB": 4415,
+      "why": "outputs differ"
+    },
+    {
+      "switch": "nativeMasks",
+      "default": true,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.766,
+      "medA": 10534,
+      "medB": 2463,
+      "why": "outputs differ · user exception 2026-12-18 (2 of 39 masks differ by one level)"
+    },
+    {
+      "switch": "nativeHeads",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.748,
+      "medA": 16209,
+      "medB": 4092,
+      "why": "outputs differ"
+    },
+    {
+      "switch": "nativeInstruments",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.88,
+      "medA": 44732,
+      "medB": 5363,
+      "why": "outputs differ"
+    },
+    {
+      "switch": "nativeText",
+      "default": true,
+      "shouldBe": true,
+      "ok": true,
+      "rustWins": true,
+      "identical": true,
+      "gain": 0.37,
+      "medA": 24025,
+      "medB": 15133,
+      "why": "identical, 1.59× faster"
+    },
+    {
+      "switch": "nativeInpaint",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "gain": 0.672,
+      "medA": 9609,
+      "medB": 3149,
+      "why": "outputs differ"
+    },
+    {
+      "switch": "nativeThumbs",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "why": "0/60 pixel-identical"
+    },
+    {
+      "switch": "nativeExport",
+      "default": false,
+      "shouldBe": false,
+      "ok": true,
+      "rustWins": false,
+      "identical": false,
+      "why": "0/60 pixel-identical"
+    }
+  ],
+  "memory": {
+    "firstBatchMb": 2448,
+    "baselineMb": 2175,
+    "growth": 0.126,
+    "ok": true
+  }
+}
