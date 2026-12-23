@@ -1,6 +1,6 @@
 # Plan: one photo analysis, identical in TypeScript and Rust
 
-Status: **planned 2026-12-12, no code yet.** Asked by the user after the check in `rust-port-plan.md` ("Checked after phases 1, 2 and 4"): "plan how to make the Rust analysis match TypeScript exactly, with a test like phase 1's". Prerequisite for committing phase 2 (native folder import).
+Status: **done 2026-12-12/13:** the browser's shrinking in Rust (`browser_resize.rs`), analysis on decoded pixels and a 1-ULP saturation fix give 36 of 38 BRAILLE photos the same palette (the last 2: `hash-and-palette-ties-plan.md`). The rest of this page is the plan as written.
 
 ## Why they differ today (root cause)
 The analysis (`analyze`, `gridAndQuality`, `shapeOf`, `hashOf` in `src/lib/assets.ts`) has three layers, and only the last one is our code:

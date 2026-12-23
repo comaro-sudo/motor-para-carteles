@@ -1,6 +1,6 @@
 # Plan: Rust A/B, round 2 (what else to port, how to measure it, how to keep the fastest)
 
-Status: **planned 2026-12-15, no code.** The user asked: "plan what can be ported to rust, plan A/B speed tests, plan to keep the fastest".
+Status (2026-12-23): **R0 and R1 done (SFace native, identical, 4.75×); R3 measured: native pose not identical (4 of 39 photos), stays web (check 2026-12-23, `bench/results/2026-12-23-arm64-check.json`); R4 low value (native import analysis 36/38); R6 moot (native thumbnails off, render workers since 2026-12-18); R2, R5, R7 not started, each waits for its trigger (`todo.md` → Later).** Planned 2026-12-15; the user asked: "plan what can be ported to rust, plan A/B speed tests, plan to keep the fastest".
 
 Round 1 (stages A–D, 2026-12-12/13) is in `rust-ab-plan.md`, `rust-ab-stage-b-onnx.md`, `rust-ab-stage-c-renderer.md` and `rust-ab-stage-d-plan.md`. This round covers what changed since then. The engine grew a face pipeline, mirror guards, soft faces and face learning, all in TypeScript, and more of that work is planned.
 

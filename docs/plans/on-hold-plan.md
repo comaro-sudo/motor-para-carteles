@@ -1,6 +1,6 @@
 # Plan: the on-hold items
 
-Status: **planned 2026-11-22, not started.** Each item has a trigger (when it becomes worth doing), the approach, the steps, the tests, and what "done" means. Order below = the order I would pick them up if triggered.
+Status: **all four items settled (2026-11-22):** faster face detection done, second face model not adopted, CMYK PDF built, plastic wrap rejected. Kept for the triggers and measurements.
 
 | Item | Trigger | Size |
 |---|---|---|

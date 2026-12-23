@@ -1,6 +1,6 @@
 # Plan: subject detection
 
-Status: **planned 2026-11-21, not built.** User decision 2026-11-21: the installer may grow by **up to ~50 MB**, so prefer a model that finds people and instruments and can be reused for background removal. Still run the comparison spike first. TODO "Next up" item 6 (Phase 4).
+Status: **built 2026-11-21 (u2netp subject masks), on by default since 2026-11-22.** Instruments on crowd photos came later with D-FINE (`face-detection-plan.md` §2.4d–e). The rest of this page is the original plan.
 
 ## On by default, faster (2026-11-22, user: "on by default, do the 3 options together")
 - **Web Workers** (`lib/subjectWorker.ts`, pool in `lib/subject.ts`): the first worker tries **WebGPU**; if it works it does every photo, otherwise 2–4 CPU workers (WASM, 1 thread each) share them. No COOP/COEP headers needed.

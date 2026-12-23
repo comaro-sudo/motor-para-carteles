@@ -1,18 +1,21 @@
 # TODO
 
-## What's left (updated 2026-12-23)
+## What's left (updated 2026-12-23, after the U4 prototype)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos, fewer "check faces" questions, the running-order check, the heads/instruments native A/B and Rust UI U2 and the U4 prototype 2026-12-23 done)
+### 2. Next (user, 2026-12-19; everything on that list up to the U4 prototype done 2026-12-22/23)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Rust UI stage U3** (`plans/performance/rust-ui-port-plan.md`, with the model port): ask the user before starting it.
+1. [ ] **Rust UI stage U3**, stores and actions in Rust (`plans/performance/rust-ui-port-plan.md`). It only pays off together with the model + generator port (`plans/performance/rust-someday-plan.md`, parked), so: **ask the user before starting it.**
 
-### 3. Later
+Nothing else is queued. Everything below waits for a trigger or for someone else.
+
+### 3. Later (each waits for its trigger)
+- [ ] Rust round 2 leftovers (`plans/performance/rust-ab-round-2-plan.md`): **R2** batched edge-strip/tile face runs in Rust (if import gets slow on big folders); **R5** generator hot spots (if the batch build, now 1.3–2.1 s for ~345 flyers, grows); **R7** `mirrorFaces` in WASM for the editor (if redraws feel slow). R6 is moot (native thumbnails are off).
 - [ ] Full native Rust UI (U4): **not now** (user, 2026-12-23; prototype `crates/flyer-gallery-native` kept). Look again if memory becomes a problem or a native renderer gives flyers identical to Konva's (`plans/performance/rust-ui-port-plan.md` §4f).
-- [ ] Native import re-test: low value, its analysis isn't identical (36/38).
+- [ ] Native import re-test (R4): low value, its analysis isn't identical (36/38).
 - [ ] The instrument model is slow in the web workers (2–4.6 s a photo with WASM; native is about 8× faster but not identical, check 2026-12-23). Only photos with ≥ 6 people run it, so it rarely matters. Ideas if it does: the full-precision model in the web path (42 MB), or ask the user for an exception like `nativeMasks` (native heads/instruments are about 4× / 8× faster, with slightly different boxes).
 - [ ] Zoomed-in poster of `braille-live-full-stage-purple` cuts the guitarist at the right edge (seen 2026-12-22; the user didn't object).
 - [ ] Face plan §2.3 (a second face model, YuNet) only if misses remain: with the pose model 84 of 86 BRAILLE members are found, so not needed now.

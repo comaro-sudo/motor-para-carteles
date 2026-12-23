@@ -1,6 +1,6 @@
 # Plan: Image Clean-up (photos) and Transparent Logos
 
-**Status: M1 core built 2026-11-21** (see "M1 as built" below and done.md); M2/M3 planned. Requested 2026-11-15; plan refreshed 2026-11-21. Tasks are mirrored in `todo.md` → "Image clean-up".
+**Status: M1, M2 and M3 built (2026-11-21/22; done.md).** Textured logo backgrounds not needed (bands send clean files). Requested 2026-11-15. The sections below are the plan as written.
 
 ## M3 AI pack as built (2026-11-22)
 - **Find text (AI)** in Clean…: PP-OCRv4 detector (4.7 MB, Apache-2.0) at ≤ 960 px, DB map → boxes (`model/imaging/textBoxes.ts`, kernel grown 0.8 × its height). Adds the boxes as marks for review: it also finds graffiti and shirt prints (seen on BRAILLE), so nothing is filled automatically.
