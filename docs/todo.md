@@ -1,14 +1,14 @@
 # TODO
 
-## What's left (updated 2026-12-23, after the U4 prototype)
+## What's left (updated 2026-12-23, after U3 phase 1)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next (user, 2026-12-19; everything on that list up to the U4 prototype done 2026-12-22/23)
+### 2. Next (user, 2026-12-19; the whole list done 2026-12-22/23, ending with Rust UI U2, the U4 prototype and U3 phase 1)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-- Nothing queued. Everything below waits for a trigger or for someone else.
+- Nothing queued. Everything below waits for a trigger or for someone else; new work comes from the user (or from reviewing a new show's flyers).
 
 ### 3. Later (each waits for its trigger)
 - [ ] Rust UI U3 phases 2–5 (the rest of the model and the generator in Rust, about 2–3 weeks): **stopped after phase 1** (user, 2026-12-23; phase 1 kept, `wasmModel` off). Look again if the batch build (1.3–2.1 s for ~345 flyers) becomes a felt wait (`plans/performance/rust-ui-port-plan.md` §4g).
@@ -35,6 +35,7 @@ Everything visible gets before/after pictures first; the app changes only after 
 - The joined-lineup "re-time the batch build on a quiet machine": done by `bench-session.mjs` (build about 1.3–2.1 s for ~345 flyers).
 - Soft faces: on by default.
 - Native SFace: identical, 4.75×.
+- Rust UI port (`plans/performance/rust-ui-port-plan.md`): U0, U0b, U1 (render workers), U2 (snapping: identical, TypeScript faster), U4 prototype (full native UI not now), U3 phase 1 (model in Rust: identical, TypeScript faster; the rest stopped). The editor stays React + Konva on TypeScript.
 - Memory: the peak of about 2.4–2.5 GB during import and the first batch is OK (user, 2026-12-18), so the lean mode for PCs under 16 GB is not built. Idle is about 0.6 GB after a minute.
 
 ## ★ Phase 2 — Flyer Generator (the main workflow)
