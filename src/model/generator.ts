@@ -5,7 +5,7 @@
  * planRecipes()  chooses template × photo × style for N new variants
  * buildFlyer()   turns one recipe into a FlyerDoc
  */
-import { cropCutReason, cropCutsFaces, facelessShare, memberFaces, softFaces, softFacesEnabled, zoomedInCrop } from './mirror';
+import { cropCutReason, cropCutsFaces, bandFacelessShare, memberFaces, softFaces, softFacesEnabled, zoomedInCrop } from './mirror';
 import { contrast, shade, textOn, hexToHsl, luminance } from './color';
 import { coveredBoxArea, coveredFaceArea, faceOverlaps } from './faceLayout';
 import { findPair, type FontPair } from './fontPairs';
@@ -550,7 +550,7 @@ export function posterHidesUnseenMembers(recipe: Recipe | null | undefined, doc:
   // Faces the user picked are the members: nothing unseen to guess about.
   if (!photo || photo.analysis?.facesManual) return false;
   const faces = memberFaces(photo.analysis?.faces, photo);
-  if (!(faces.length >= 2 && facelessShare(photo, faces) >= 0.5)) return false;
+  if (!(faces.length >= 2 && bandFacelessShare(photo, faces) >= 0.5)) return false;
   // Soft faces on (face-detection-plan.md §2.5): the poster's text avoided the faceless members' heads;
   // only a poster whose text still covers one is dropped.
   if (softFacesEnabled() && measure) {

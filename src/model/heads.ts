@@ -8,7 +8,7 @@
  * Heads only fill gaps: a head with a detected face over it adds nothing. Pure, unit-tested.
  */
 import type { Asset, Crop, Head } from './types';
-import { CROWD_PEOPLE, crowdLimits } from './instruments';
+import { CROWD_PEOPLE, crowdLimits, withoutCrowd } from './instruments';
 
 /** RTMO input: a 640 × 640 BGR picture, the photo scaled into its top-left corner, grey (114) around it. */
 export const POSE_SIZE = 640;
@@ -194,9 +194,13 @@ export function extraHeads(a: Asset | undefined): Crop[] {
   return free.filter((h) => h.box.w >= minW).map((h) => h.box);
 }
 
-/** The photo's faces plus its member heads (where text, tape and crops must keep clear). */
+/**
+ * The photo's faces plus its member heads (where text, tape and crops must keep clear). On crowd photos the
+ * crowd's faces are left out (model/instruments.ts): text may sit over the audience, not over the band.
+ */
 export function facesWithHeads(a: Asset | undefined): Crop[] {
-  const faces = a?.analysis?.faces ?? [];
+  const all = a?.analysis?.faces ?? [];
+  const faces = all.length ? withoutCrowd(all, a, freeHeadCount(a)) : all;
   const heads = extraHeads(a);
   return heads.length ? [...faces, ...heads] : faces;
 }

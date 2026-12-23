@@ -10,8 +10,8 @@ import { coverCrop } from './templates/common';
 import { SUBJECT_H, SUBJECT_W, subjectIn } from './subject';
 import { faceFeatures, getMemberModel, memberProbability } from './memberModel';
 import { getIdentityState, identityGuess } from './faceIds';
-import { extraHeads, freeHeadCount } from './heads';
-import { withoutCrowd } from './instruments';
+import { extraHeads, freeHeadCount, headsEnabled, MEMBER_SCORE } from './heads';
+import { crowdFaces, crowdLimits, withoutCrowd } from './instruments';
 
 /** Photos less tall than this (height / width) get a `_mirrors` companion: anything flatter than the 3:4 poster frame. */
 export const MIRROR_BELOW = 1.3;
@@ -494,17 +494,23 @@ export function subjectExtentY(a: Asset | undefined): { y0: number; y1: number }
 export function facesUnsure(a: Asset): string | undefined {
   const an = a.analysis;
   if (!an || a.mirrorOf || an.facesManual) return undefined;
-  const faces = an.faces ?? [];
+  const all = an.faces ?? [];
+  // The crowd rule (players + people their size; model/instruments.ts) already told the band from the
+  // crowd: those faces are settled, the rest is judged as usual.
+  const crowd = crowdFaces(a, freeHeadCount(a));
+  const faces = crowd.length ? all.filter((f) => !crowd.includes(f)) : all;
   if (faces.length > 6) return `${faces.length} faces found: a crowd?`;
-  const members = memberFaces(faces, a);
+  const members = memberFaces(an.faces, a);
   const dropped = faces.filter((f) => !members.includes(f)).length;
   if (dropped > 0) return `${dropped} face${dropped === 1 ? ' was' : 's were'} taken for a poster or the crowd`;
   if (faces.length >= 2) {
     const areas = faces.map((f) => f.w * f.h);
     if (Math.max(...areas) > 4 * Math.min(...areas)) return 'faces of very different sizes';
   }
-  if (an.subject && faces.length && facelessShare(a, members) >= 0.5) return 'most of the band has no face found';
-  if (an.subject && !faces.length) {
+  if (an.subject && members.length && bandFacelessShare(a, members) >= 0.5) return 'most of the band has no face found';
+  if (an.subject && !members.length) {
+    // The pose model looked and found nobody: gear or a stage, no one to mark.
+    if (headsEnabled() && an.heads && !an.heads.some((h) => h.score >= MEMBER_SCORE)) return undefined;
     const ext = subjectExtentY(a);
     if (ext && ext.y1 - ext.y0 > 0.3) return 'no face was found on the band';
   }
@@ -512,10 +518,36 @@ export function facesUnsure(a: Asset): string | undefined {
 }
 
 /**
- * Share (0–1) of the band's outline (subject mask cells ≥ 0.45, weighted) in columns with no member
- * face over them (± about a face width): bodies whose face wasn't found. 0 without a mask.
+ * Should the first batch hold this dropped flyer back and ask the user to check the photo's faces (band-faces-
+ * plan.md §3.3b)? Not for photos whose faces the user set (trusted), and not for faceless lineup strips of a
+ * photo the engine is sure about: the pose model found the members' heads, or nobody at all, so marking faces
+ * wouldn't bring that strip back (user, 2026-12-22: "drop the faceless lineup strips").
  */
-export function facelessShare(a: Asset, faces: Crop[]): number {
+export function holdBackFor(reason: string, a: Asset | undefined): boolean {
+  if (!a || a.analysis?.facesManual) return false;
+  if (reason === FACELESS_STRIP && !facesUnsure(a)) return false;
+  return true;
+}
+
+/**
+ * `facelessShare` for the band: the crowd (faces and heads the crowd rule sets aside) is people already
+ * accounted for, not members whose face wasn't found; and the outline over a found instrument (cymbals, a
+ * drum kit) is gear, not a member. IMPERIO crowd's outline is a cymbal and a speaker at the left edge, over
+ * a small crowd head.
+ */
+export function bandFacelessShare(a: Asset, members: Crop[]): number {
+  const free = freeHeadCount(a);
+  const lim = crowdLimits(a, free);
+  const crowd = lim ? [...crowdFaces(a, free), ...(a.analysis?.heads ?? []).filter((h) => h.box.w < lim.head).map((h) => h.box)] : [];
+  return facelessShare(a, crowd.length ? [...members, ...crowd] : members, a.analysis?.instruments?.map((i) => i.box));
+}
+
+/**
+ * Share (0–1) of the band's outline (subject mask cells ≥ 0.45, weighted) in columns with no member
+ * face over them (± about a face width): bodies whose face wasn't found. 0 without a mask. Cells whose
+ * centre is inside a `skip` box (instruments) don't count.
+ */
+export function facelessShare(a: Asset, faces: Crop[], skip?: Crop[]): number {
   const s = a.analysis?.subject;
   if (!s || s.length !== SUBJECT_W * SUBJECT_H) return 0;
   let total = 0;
@@ -524,8 +556,12 @@ export function facelessShare(a: Asset, faces: Crop[]): number {
     for (let gx = 0; gx < SUBJECT_W; gx++) {
       const v = s[gy * SUBJECT_W + gx];
       if (v < 0.45) continue;
-      total += v;
       const cx = (gx + 0.5) / SUBJECT_W;
+      if (skip?.length) {
+        const cy = (gy + 0.5) / SUBJECT_H;
+        if (skip.some((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h)) continue;
+      }
+      total += v;
       if (!faces.some((f) => cx >= f.x - f.w && cx <= f.x + 2 * f.w)) orphan += v;
     }
   return total ? orphan / total : 0;
@@ -811,6 +847,9 @@ export function cropCutsFaces(el: { assetId: string; crop?: Crop }, assets: Reco
  * Photos whose faces the user set (`facesManual`) skip the guessing rules (no face found, faceless band):
  * their faces are the members, only a real cut counts (band-faces-plan.md §3.3b).
  */
+/** `cropCutReason` for a narrow strip of a photo with no face found (only heads, or nobody). */
+export const FACELESS_STRIP = 'no face was found, and this narrow strip can show only part of the band';
+
 export function cropCutReason(el: { assetId: string; crop?: Crop }, assets: Record<string, Asset>): string | undefined {
   const a = assets[el.assetId];
   const original = a?.mirrorOf ? assets[a.mirrorOf] : a;
@@ -832,13 +871,13 @@ export function cropCutReason(el: { assetId: string; crop?: Crop }, assets: Reco
     // (several people, or a stage/lights the mask took for the band). One lone figure is fine: the
     // strip starts at the top of its outline, its head.
     return !!ext && !!span && crop.h < 0.6 && ext.y1 - ext.y0 > crop.h + 0.1 && span.x1 - span.x0 > 0.5
-      ? 'no face was found, and this narrow strip can show only part of the band'
+      ? FACELESS_STRIP
       : undefined;
   }
   // 2+ faces found, but most of the band outline has no face over it: more members than faces
   // (BRAILLE punkis 3: 2 of 5 found, 56% faceless). A narrow strip would cut the unseen ones
   // (user, 2026-12-13: 603 "cropping out a member's face"). Skip it there.
-  if (!manual && faces.length >= 2 && crop.h < 0.6 && facelessShare(original, faces) >= 0.5)
+  if (!manual && faces.length >= 2 && crop.h < 0.6 && bandFacelessShare(original, faces) >= 0.5)
     return 'most of the band has no face found, and this narrow strip could cut members off';
   // A close-up's single face still has to be whole (with room for the mouth, `facesFit`).
   if (faces.length === 1 && faces[0].w >= CLOSE_UP_W)

@@ -3,8 +3,8 @@ import type { Asset, Crop, Head, Instrument } from '../types';
 import {
   crowdLimits, INSTR_SIZE, instrumentHolders, instrumentsFromDetector, instrumentTensor, moveInstruments, setCrowdRule, withoutCrowd,
 } from '../instruments';
-import { extraHeads, mayBeCrowd, moveHeads } from '../heads';
-import { memberFaces, mirroredFaces } from '../mirror';
+import { extraHeads, facesWithHeads, mayBeCrowd, moveHeads } from '../heads';
+import { FACELESS_STRIP, facesUnsure, holdBackFor, memberFaces, mirroredFaces } from '../mirror';
 
 afterEach(() => setCrowdRule(true));
 
@@ -160,5 +160,31 @@ describe('moving into mirror copies', () => {
     const [h] = moveHeads([head(0.1, 0.4, 0.1, [[0.5, 0.7]])], mirroredFaces);
     expect(h.hands).toEqual([[0.5, (0.7 + 1) / 3]]);
     expect(moveHeads([head(0.1, 0.4, 0.1)], mirroredFaces)[0].hands).toBeUndefined();
+  });
+});
+
+describe('fewer "check faces" questions', () => {
+  it('a crowd the rule settled is not asked about, and its faces may be covered by text', () => {
+    const a = crowdPhoto();
+    expect(facesUnsure(a)).toBeUndefined();
+    expect(facesWithHeads(a).filter((f) => f.w < 0.03)).toEqual([]);
+    setCrowdRule(false);
+    expect(facesUnsure(a)).toMatch(/a crowd\?/);
+    expect(facesWithHeads(a).length).toBeGreaterThanOrEqual(11);
+  });
+
+  it('a photo where the pose model found nobody is not asked about', () => {
+    const gear = { id: 'g', name: 'gear', kind: 'photo', aspect: 1, width: 1000, height: 1000, analysis: { faces: [], heads: [] } } as unknown as Asset;
+    expect(facesUnsure(gear)).toBeUndefined();
+  });
+
+  it('faceless strips are dropped, not held, unless the photo is unsure; user-picked photos are never held', () => {
+    const sure = crowdPhoto();
+    expect(holdBackFor(FACELESS_STRIP, sure)).toBe(false);
+    expect(holdBackFor('a band member would be cut off in this layout', sure)).toBe(true);
+    setCrowdRule(false); // now "a crowd?"
+    expect(holdBackFor(FACELESS_STRIP, sure)).toBe(true);
+    sure.analysis!.facesManual = true;
+    expect(holdBackFor('a band member would be cut off in this layout', sure)).toBe(false);
   });
 });

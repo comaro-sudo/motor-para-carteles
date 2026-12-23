@@ -88,6 +88,8 @@ The user knows the band, so the user's choice should win.
 - Pure function `facesUnsure(asset): string | undefined` (returns the reason) in `src/model/faceLayout.ts`, with unit tests.
 
 ### 3.3b Ask before dropping (user, 2026-12-14: "ask the user to select band member faces before dropping photos or flyers")
+Since 2026-12-23 (`holdBackFor` in `model/mirror.ts`): faceless lineup strips of a photo the engine is sure about (heads found, or nobody) are dropped without asking, and the questions know about heads and the crowd rule (`face-detection-plan.md` §2.4f).
+
 The engine never silently drops a photo or flyer for a face reason that the user could fix by marking faces.
 1. **Which drops count.** Every rule that skips a photo × layout, or a whole poster, because of faces:
    - a member would be cut (`cropCutsFaces`);

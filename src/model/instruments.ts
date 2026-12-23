@@ -164,6 +164,13 @@ export function crowdLimits(a: Asset | undefined, extraHeadCount = 0): { face: n
   return { face: face * CROWD_SHARE, head: head * CROWD_SHARE };
 }
 
+/** The photo's faces the crowd rule sets aside (people, but not members); empty when it doesn't apply. */
+export function crowdFaces(a: Asset | undefined, extraHeadCount = 0): Crop[] {
+  const faces = a?.analysis?.faces ?? [];
+  const kept = withoutCrowd(faces, a, extraHeadCount);
+  return kept.length === faces.length ? [] : faces.filter((f) => !kept.includes(f));
+}
+
 /** `faces` without the crowd (see `crowdLimits`); never empties the list. */
 export function withoutCrowd(faces: Crop[], a: Asset | undefined, extraHeadCount = 0): Crop[] {
   const lim = crowdLimits(a, extraHeadCount);

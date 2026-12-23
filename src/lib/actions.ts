@@ -18,7 +18,7 @@ import { labelFaces } from '../model/faceLabels';
 import { ensureFaceIds, recordFaceLabels, refreshIdentities } from './faceLearning';
 import { useUi } from '../store/uiStore';
 import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importImageFiles, rebuildMirrorPixels, registerBlob, relinkAsset } from './assets';
-import { mirroredFaces, mirroredFacesH } from '../model/mirror';
+import { holdBackFor, mirroredFaces, mirroredFacesH } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { maskFor, subjectFor } from './subject';
 import { headsFor, instrumentsFor } from './pose';
@@ -224,7 +224,8 @@ async function addGenerated(recipes: Recipe[], afterId?: string, opts: { skipCut
   // Batches leave out flyers that would lose a band member (cut off, an unseen member under poster text,
   // a zoomed-in extra over a face; `faceDropReason`). The first batch HOLDS them back instead and asks the
   // user to mark the band's faces (band-faces-plan.md §3.3b); photos whose faces the user already set are
-  // trusted and their failing flyers dropped. Later batches drop them and leave the photo to "Check faces".
+  // trusted and their failing flyers dropped, and so are faceless strips of photos the engine is sure about
+  // (`holdBackFor`). Later batches drop them and leave the photo to "Check faces".
   let fresh = built;
   if (opts.skipCutFaces) {
     const held: HeldBack[] = [];
@@ -232,7 +233,7 @@ async function addGenerated(recipes: Recipe[], afterId?: string, opts: { skipCut
       const reason = faceDropReason(v.recipe, v.doc, env.measure);
       if (!reason) return true;
       const photoId = v.recipe?.photoId;
-      if (opts.holdBack && v.recipe && photoId && !assets[photoId]?.analysis?.facesManual) held.push({ recipe: v.recipe, photoId, reason });
+      if (opts.holdBack && v.recipe && photoId && holdBackFor(reason, assets[photoId])) held.push({ recipe: v.recipe, photoId, reason });
       return false;
     });
     if (held.length) useProject.setState((s) => ({ heldBack: [...s.heldBack, ...held], heldBackDismissed: false }));

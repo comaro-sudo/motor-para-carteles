@@ -1,12 +1,12 @@
 # TODO
 
-## What's left (updated 2026-12-22)
+## What's left (updated 2026-12-23)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next, in this order (user, 2026-12-19; face-search lineup size done 2026-12-19, its last weak spot moved into the pose model)
+### 2. Next, in this order (user, 2026-12-19; heads 2026-12-22, crowd photos and fewer "check faces" questions 2026-12-23 done)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
 1. [ ] **Pose model and instrument finder, native A/B:** heads on by default since 2026-12-22, the crowd rule (instruments) since 2026-12-23. Left: run `check.mjs` in the release exe for `nativeHeads` and `nativeInstruments` (identical output + ≥ 5% faster → switch on; it should cut the wait before the first cards).
 2. [ ] **Running-order image for the bands:** compare the Itinerario image the app makes with `plans/flyers/band-schedule-plan.md`, build only what is missing.
@@ -14,6 +14,9 @@ Everything visible gets before/after pictures first; the app changes only after 
 
 ### 3. Later
 - [ ] Native import re-test: low value, its analysis isn't identical (36/38).
+- [ ] The instrument model is slow in the web workers (2–4.6 s a photo with WASM, 240 ms in Python on the same PC). Only photos with ≥ 6 people run it, so it rarely matters; the native A/B (§2 item 1) may fix it. If not, try the full-precision model in the web path (42 MB).
+- [ ] Zoomed-in poster of `braille-live-full-stage-purple` cuts the guitarist at the right edge (seen 2026-12-22; the user didn't object).
+- [ ] Face plan §2.3 (a second face model, YuNet) only if misses remain: with the pose model 84 of 86 BRAILLE members are found, so not needed now.
 
 ### 4. Temporary settings for BRAILLE review runs (user, 2026-12-14)
 - No editorial layout (Show details → "Layouts in batches"; `EDITORIAL=1` brings it back).
