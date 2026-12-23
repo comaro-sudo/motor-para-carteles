@@ -8,6 +8,7 @@ const OTHER = [
   { name: 'UltraFace RFB-320 face detector', license: 'MIT', file: '/models/ultraface-LICENSE.txt' },
   { name: 'U²-Net small (u2netp) subject mask', license: 'Apache-2.0', file: '/models/u2netp-LICENSE.txt' },
   { name: 'RTMO-s pose model, 8-bit (OpenMMLab MMPose, band members\' heads)', license: 'Apache-2.0', file: '/models/rtmo-LICENSE.txt' },
+  { name: 'D-FINE small Objects365, 8-bit (instruments and who plays them)', license: 'Apache-2.0', file: '/models/dfine-LICENSE.txt' },
   { name: 'YuNet face landmarks (OpenCV Zoo, face alignment)', license: 'MIT', file: '/models/yunet-LICENSE.txt' },
   { name: 'SFace face recognition, int8 (OpenCV Zoo, same people across photos)', license: 'Apache-2.0', file: '/models/sface-LICENSE.txt' },
   { name: 'MI-GAN inpainting (clean-up AI fill)', license: 'MIT', file: '/models/migan-LICENSE.txt' },

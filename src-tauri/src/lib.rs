@@ -26,6 +26,7 @@ pub fn run() {
             ai::ai_sface,
             ai::ai_rtmo,
             ai::ai_release_pose,
+            ai::ai_dfine,
             thumbs::thumb_cache_asset,
             thumbs::thumb_clear_cache,
             thumbs::render_thumbs_batch,

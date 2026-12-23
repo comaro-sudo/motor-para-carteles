@@ -10,7 +10,8 @@ import { coverCrop } from './templates/common';
 import { SUBJECT_H, SUBJECT_W, subjectIn } from './subject';
 import { faceFeatures, getMemberModel, memberProbability } from './memberModel';
 import { getIdentityState, identityGuess } from './faceIds';
-import { extraHeads } from './heads';
+import { extraHeads, freeHeadCount } from './heads';
+import { withoutCrowd } from './instruments';
 
 /** Photos less tall than this (height / width) get a `_mirrors` companion: anything flatter than the 3:4 poster frame. */
 export const MIRROR_BELOW = 1.3;
@@ -44,6 +45,8 @@ function memberFacesOnly(faces: Crop[] | undefined, a?: Asset): Crop[] {
   if (!faces || !faces.length) return [];
   // Faces the user picked (Faces dialog / Mark faces) are exactly the members: no guessing.
   if (a?.analysis?.facesManual) return faces;
+  // Crowd photos: faces much smaller than the people holding the instruments aren't members (model/instruments.ts).
+  if (a && faces === a.analysis?.faces) faces = withoutCrowd(faces, a, freeHeadCount(a));
   const guessed = guessMembers(faces, a);
   // The same people the user marked in the show's other photos (face fingerprints), once the user has
   // kept 5 such pre-marked guesses (face-learning-plan.md §2.1, Q3): a match follows the user's choice.

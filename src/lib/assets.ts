@@ -4,6 +4,7 @@
  * state, the undo history or the JSON.
  */
 import { moveHeads } from '../model/heads';
+import { moveInstruments } from '../model/instruments';
 import { detectFacesFull, FACE_WORKERS, mapLimit } from './faces';
 import { learnedFaceThreshold } from './faceLearning';
 import { create } from 'zustand';
@@ -195,7 +196,7 @@ export async function makeMirrorAsset(original: Asset, mapFaces: (f: NonNullable
         const blob = await takeImportedBytes(res.token, res.mime);
         const analysis = res.analysis;
         if (original.analysis?.faces?.length) analysis.faces = mapFaces(original.analysis.faces);
-        if (original.analysis?.heads) analysis.heads = moveHeads(original.analysis.heads, mapFaces);
+        if (original.analysis?.heads) analysis.heads = moveHeads(original.analysis.heads, mapFaces); if (original.analysis?.instruments) analysis.instruments = moveInstruments(original.analysis.instruments, mapFaces);
         const asset = makeAsset({ name: `${original.name}_mirrors`, width: res.width, height: res.height, mime: res.mime, analysis, mirrorOf: original.id });
         registerBlob(asset.id, blob);
         return asset;
@@ -209,7 +210,7 @@ export async function makeMirrorAsset(original: Asset, mapFaces: (f: NonNullable
   try {
     const analysis = analyze(made.bmp, made.bmp.width, made.bmp.height);
     if (original.analysis?.faces?.length) analysis.faces = mapFaces(original.analysis.faces);
-    if (original.analysis?.heads) analysis.heads = moveHeads(original.analysis.heads, mapFaces);
+    if (original.analysis?.heads) analysis.heads = moveHeads(original.analysis.heads, mapFaces); if (original.analysis?.instruments) analysis.instruments = moveInstruments(original.analysis.instruments, mapFaces);
     const asset = makeAsset({ name: `${original.name}_mirrors`, width: made.bmp.width, height: made.bmp.height, mime: made.blob.type, analysis, mirrorOf: original.id });
     registerBlob(asset.id, made.blob);
     return asset;
@@ -259,7 +260,7 @@ export async function makeMirrorHAsset(original: Asset, mapFaces: (f: NonNullabl
   try {
     const analysis = analyze(made.bmp, made.bmp.width, made.bmp.height);
     if (original.analysis?.faces?.length) analysis.faces = mapFaces(original.analysis.faces);
-    if (original.analysis?.heads) analysis.heads = moveHeads(original.analysis.heads, mapFaces);
+    if (original.analysis?.heads) analysis.heads = moveHeads(original.analysis.heads, mapFaces); if (original.analysis?.instruments) analysis.instruments = moveInstruments(original.analysis.instruments, mapFaces);
     const asset = makeAsset({ name: `${original.name}_mirrors_h`, width: made.bmp.width, height: made.bmp.height, mime: made.blob.type, analysis, mirrorOf: original.id, mirrorAxis: 'h' });
     registerBlob(asset.id, made.blob);
     return asset;

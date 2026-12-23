@@ -21,8 +21,9 @@ import { blobToDataUrl, clearAssets, dataUrlToBlob, getBlob, hasPixels, importIm
 import { mirroredFaces, mirroredFacesH } from '../model/mirror';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { maskFor, subjectFor } from './subject';
-import { headsFor } from './pose';
-import { moveHeads } from '../model/heads';
+import { headsFor, instrumentsFor } from './pose';
+import { mayBeCrowd, moveHeads } from '../model/heads';
+import { moveInstruments } from '../model/instruments';
 import { qrSvg } from '../model/qr';
 import { printPdf } from '../model/pdf';
 import { saveBrandKit } from './brandKits';
@@ -395,6 +396,41 @@ async function ensureHeads() {
 }
 
 /**
+ * Instruments (lib/pose.ts `instrumentsFor`; model/instruments.ts) for photos that lack them, with "Find the
+ * band", after the heads, and only on photos with enough people for the crowd rule (`mayBeCrowd`): the model
+ * takes about 2 s a photo in a web worker. Awaited before flyers are built. With the heads'
+ * hands they say who plays (crowd photos). The `_mirrors` copies get them moved like their faces.
+ */
+async function ensureInstruments() {
+  const { show, assets } = useProject.getState();
+  if (show.findSubject === false) return;
+  const todo = show.photoIds.filter((id) => assets[id] && !assets[id].analysis?.instruments && !assets[id].mirrorOf && mayBeCrowd(assets[id]) && hasPixels(id) && assets[id].mime !== 'image/svg+xml');
+  if (!todo.length) return;
+  let done = 0;
+  busy(`Looking for instruments (0 of ${todo.length})…`);
+  const results = await Promise.all(
+    todo.map((id) =>
+      instrumentsFor(id).then((list) => {
+        done++;
+        busy(`Looking for instruments (${done} of ${todo.length})…`);
+        return [id, list] as const;
+      }),
+    ),
+  );
+  const next = { ...useProject.getState().assets };
+  for (const [id, instruments] of results) {
+    const a = next[id];
+    if (!instruments || !a?.analysis) continue;
+    next[id] = { ...a, analysis: { ...a.analysis, instruments } };
+    const m = a.mirrorId ? next[a.mirrorId] : undefined;
+    if (m?.analysis) next[m.id] = { ...m, analysis: { ...m.analysis, instruments: moveInstruments(instruments, mirroredFaces) } };
+    const mh = a.mirrorHId ? next[a.mirrorHId] : undefined;
+    if (mh?.analysis) next[mh.id] = { ...mh, analysis: { ...mh.analysis, instruments: moveInstruments(instruments, mirroredFacesH) } };
+  }
+  useProject.setState({ assets: next });
+}
+
+/**
  * Cut-out masks (background removal) as small grey PNG assets linked from each photo (`cutoutId`), so
  * the cut-out layout works offline and after reopening. Uses this session's masks; photos from older
  * projects run the model once more (WebGPU ≈ 0.2–0.3 s a photo).
@@ -500,6 +536,7 @@ export const actions = {
       useProject.setState({ show, assets, dirty: true });
       await ensureSubjects();
       await ensureHeads();
+      await ensureInstruments();
       await ensureCutouts();
       const tm = performance.now();
       await ensureMirrors();

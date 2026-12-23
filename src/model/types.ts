@@ -252,10 +252,24 @@ export interface PhotoAnalysis {
    * members whose face isn't visible.
    */
   heads?: Head[];
+  /**
+   * Instruments found at import (D-FINE small Objects365, 8-bit; model/instruments.ts), surest first. With the
+   * heads' hands they say who plays: on crowd photos, people much smaller than the players aren't members.
+   */
+  instruments?: Instrument[];
 }
 
 /** One person found by the pose model: a head box (fractions of the image) and how sure it is. */
 export interface Head {
+  box: Crop;
+  score: number;
+  /** Visible wrists (x, y fractions of the image); saved since 2026-12-23. Says who holds an instrument. */
+  hands?: [number, number][];
+}
+
+/** An instrument found in a photo: kind ('guitar' covers bass, 'mic', 'drum', 'cymbal'…), box, score. */
+export interface Instrument {
+  kind: string;
   box: Crop;
   score: number;
 }

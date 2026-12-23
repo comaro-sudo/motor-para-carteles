@@ -375,7 +375,16 @@ export async function aiRtmo(rgba: Uint8ClampedArray, nw: number, nh: number): P
   return new Float32Array(buf);
 }
 
-/** Lets go of the native pose model (about 80 MB) when no photo is waiting. */
+/**
+ * Runs the instrument model (D-FINE small Objects365, 8-bit) natively on the 640×640 stretched RGBA picture;
+ * returns `[q, c, logits (q×c), boxes (q×4)]` as float32.
+ */
+export async function aiDfine(rgba: Uint8ClampedArray): Promise<Float32Array> {
+  const buf = await invoke<ArrayBuffer>('ai_dfine', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength));
+  return new Float32Array(buf);
+}
+
+/** Lets go of the native pose and instrument models (about 80 + 90 MB) when no photo is waiting. */
 export async function aiReleasePose(): Promise<void> {
   await invoke('ai_release_pose');
 }

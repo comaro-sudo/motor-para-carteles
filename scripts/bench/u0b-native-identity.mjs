@@ -3,7 +3,7 @@
  * 2026-12-15), inside the release exe on BRAILLE:
  *   1. RGB PDF: TS printPdf vs Rust export_rgb_pdf — the bytes.
  *   2. Faces (UltraFace) at import: web worker vs native — every photo's face boxes and candidates.
- *   3. Subject masks (u2netp): web vs native — every grid value. Member heads (RTMO-s pose model): every head box.
+ *   3. Subject masks (u2netp): web vs native — every grid value. Member heads (RTMO-s pose model): every head box. Instruments (D-FINE small): every box.
  *   4. Find text (PP-OCR det): web vs native — the boxes, on every BRAILLE photo.
  *   5. AI inpaint (MI-GAN): web vs native — the filled pixels, on 4 real photo crops.
  * Each with one timing per side. Writes bench/results/<date>-<arch>-u0b.json.
@@ -63,7 +63,8 @@ try {
       ab.clearAssets();
       ab.clearSubjectCache();
       ab.clearHeadsCache();
-      ab.setFlags({ nativeAi: native, nativeFaces: native, nativeMasks: native, nativeHeads: native, nativeText: native, nativeInpaint: native, nativeImport: false });
+      ab.clearInstrumentsCache();
+      ab.setFlags({ nativeAi: native, nativeFaces: native, nativeMasks: native, nativeHeads: native, nativeInstruments: native, nativeText: native, nativeInpaint: native, nativeImport: false });
       let t0 = performance.now();
       const assets = await ab.importFolderImages(folder.images);
       const importMs = performance.now() - t0;
@@ -73,17 +74,21 @@ try {
       t0 = performance.now();
       const heads = await Promise.all(assets.map((a) => ab.headsFor(a.id)));
       const headsMs = performance.now() - t0;
+      t0 = performance.now();
+      const instruments = await Promise.all(assets.map((a) => ab.instrumentsFor(a.id)));
+      const instrumentsMs = performance.now() - t0;
       return {
+        instrumentsMs: Math.round(instrumentsMs),
         importMs: Math.round(importMs),
         subjMs: Math.round(subjMs),
         headsMs: Math.round(headsMs),
-        rows: assets.map((a, i) => ({ name: a.name, faces: JSON.stringify(a.analysis?.faces ?? []), cand: JSON.stringify(a.analysis?.faceCandidates ?? []), grid: grids[i] ? Array.from(grids[i]) : null, heads: heads[i] ? JSON.stringify(heads[i]) : null })),
+        rows: assets.map((a, i) => ({ name: a.name, faces: JSON.stringify(a.analysis?.faces ?? []), cand: JSON.stringify(a.analysis?.faceCandidates ?? []), grid: grids[i] ? Array.from(grids[i]) : null, heads: heads[i] ? JSON.stringify(heads[i]) : null, instruments: instruments[i] ? JSON.stringify(instruments[i]) : null })),
       };
     };
     const web = await run(false);
     const nat = await run(true);
-    let facesSame = 0, candSame = 0, gridSame = 0, gridMax = 0, headsSame = 0, n = 0;
-    const facesDiffer = [], headsDiffer = [];
+    let facesSame = 0, candSame = 0, gridSame = 0, gridMax = 0, headsSame = 0, instrumentsSame = 0, n = 0;
+    const facesDiffer = [], headsDiffer = [], instrumentsDiffer = [];
     for (const w of web.rows) {
       const v = nat.rows.find((r) => r.name === w.name);
       if (!v) continue;
@@ -93,6 +98,8 @@ try {
       if (w.cand === v.cand) candSame++;
       if (w.heads !== null && w.heads === v.heads) headsSame++;
       else headsDiffer.push({ name: w.name.slice(0, 30), web: String(w.heads).slice(0, 160), native: String(v.heads).slice(0, 160) });
+      if (w.instruments !== null && w.instruments === v.instruments) instrumentsSame++;
+      else instrumentsDiffer.push({ name: w.name.slice(0, 30), web: String(w.instruments).slice(0, 160), native: String(v.instruments).slice(0, 160) });
       if (w.grid && v.grid) {
         let m = 0;
         for (let k = 0; k < w.grid.length; k++) m = Math.max(m, Math.abs(w.grid[k] - v.grid[k]));
@@ -100,7 +107,7 @@ try {
         if (m === 0) gridSame++;
       }
     }
-    return { photos: n, facesIdentical: facesSame, candidatesIdentical: candSame, masksIdentical: gridSame, maskMaxDiff: gridMax, headsIdentical: headsSame, facesDiffer: facesDiffer.slice(0, 6), headsDiffer: headsDiffer.slice(0, 6), ms: { importWeb: web.importMs, importNative: nat.importMs, masksWeb: web.subjMs, masksNative: nat.subjMs, headsWeb: web.headsMs, headsNative: nat.headsMs } };
+    return { photos: n, facesIdentical: facesSame, candidatesIdentical: candSame, masksIdentical: gridSame, maskMaxDiff: gridMax, headsIdentical: headsSame, instrumentsIdentical: instrumentsSame, facesDiffer: facesDiffer.slice(0, 6), headsDiffer: headsDiffer.slice(0, 6), instrumentsDiffer: instrumentsDiffer.slice(0, 6), ms: { instrumentsWeb: web.instrumentsMs, instrumentsNative: nat.instrumentsMs, importWeb: web.importMs, importNative: nat.importMs, masksWeb: web.subjMs, masksNative: nat.subjMs, headsWeb: web.headsMs, headsNative: nat.headsMs } };
   });
   console.log('faces/masks', JSON.stringify(out.import));
 

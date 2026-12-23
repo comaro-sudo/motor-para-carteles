@@ -22,6 +22,7 @@ const YUNET_SIZE: usize = 640;
 const SFACE_SIZE: usize = 112;
 const POSE_SIZE: usize = 640;
 const POSE_PAD: f32 = 114.0;
+const INSTR_SIZE: usize = 640;
 const IMAGENET_MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const IMAGENET_STD: [f32; 3] = [0.229, 0.224, 0.225];
 
@@ -35,6 +36,7 @@ pub struct AiState {
     yunet: Arc<Mutex<Option<Session>>>,
     sface: Arc<Mutex<Option<Session>>>,
     rtmo: Arc<Mutex<Option<Session>>>,
+    dfine: Arc<Mutex<Option<Session>>>,
 }
 
 impl AiState {
@@ -462,11 +464,69 @@ pub async fn ai_rtmo(app: AppHandle, state: tauri::State<'_, AiState>, request: 
     Ok(tauri::ipc::Response::new(f32_slice_to_le_bytes(&out)))
 }
 
-/// Lets go of the pose model after a batch of photos (memory-plan.md M5; about 80 MB).
+/// Lets go of the pose and instrument models after a batch of photos (memory-plan.md M5; about 80 + 90 MB).
 #[tauri::command]
 pub async fn ai_release_pose(state: tauri::State<'_, AiState>) -> Result<(), String> {
-    let slot = Arc::clone(&state.rtmo);
-    tauri::async_runtime::spawn_blocking(move || *slot.lock().unwrap() = None).await.map_err(|e| e.to_string())
+    let slots = [Arc::clone(&state.rtmo), Arc::clone(&state.dfine)];
+    tauri::async_runtime::spawn_blocking(move || {
+        for s in slots {
+            *s.lock().unwrap() = None;
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// The instrument model's input from the 640×640 stretched RGBA picture: RGB planes, 0–1.
+/// Same numbers as `instrumentTensor` in model/instruments.ts.
+pub fn instrument_tensor(rgba: &[u8]) -> Vec<f32> {
+    const N: usize = INSTR_SIZE * INSTR_SIZE;
+    let mut x = vec![0f32; 3 * N];
+    for i in 0..N {
+        x[i] = rgba[i * 4] as f32 / 255.0;
+        x[N + i] = rgba[i * 4 + 1] as f32 / 255.0;
+        x[2 * N + i] = rgba[i * 4 + 2] as f32 / 255.0;
+    }
+    x
+}
+
+/// D-FINE small Objects365 (8-bit) on a 640×640 RGBA picture → `[q, c, logits (q×c), boxes (q×4)]`.
+/// The instruments are picked from these in TypeScript (`instrumentsFromDetector`), as on the web path.
+pub fn run_dfine_rgba(session: &mut Session, rgba: &[u8]) -> Result<Vec<f32>, String> {
+    if rgba.len() != INSTR_SIZE * INSTR_SIZE * 4 {
+        return Err(format!("expected {} RGBA bytes for dfine, got {}", INSTR_SIZE * INSTR_SIZE * 4, rgba.len()));
+    }
+    let input = Tensor::from_array(([1usize, 3, INSTR_SIZE, INSTR_SIZE], instrument_tensor(rgba))).map_err(|e| e.to_string())?;
+    let outputs = session.run(ort::inputs!["pixel_values" => input]).map_err(|e| e.to_string())?;
+    let (shape, logits) = outputs["logits"].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+    let (q, c) = if shape.len() >= 3 { (shape[1] as usize, shape[2] as usize) } else { (0, 0) };
+    let (_, boxes) = outputs["pred_boxes"].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+    let mut out = Vec::with_capacity(2 + logits.len() + boxes.len());
+    out.push(q as f32);
+    out.push(c as f32);
+    out.extend_from_slice(&logits[..(q * c).min(logits.len())]);
+    out.extend_from_slice(&boxes[..(q * 4).min(boxes.len())]);
+    Ok(out)
+}
+
+/// Runs the instrument model natively on the 640×640 stretched RGBA picture; returns `run_dfine_rgba`'s
+/// numbers as float32 LE bytes.
+#[tauri::command]
+pub async fn ai_dfine(app: AppHandle, state: tauri::State<'_, AiState>, request: tauri::ipc::Request<'_>) -> Result<tauri::ipc::Response, String> {
+    let rgba = crate::files::raw_body(&request)?.to_vec();
+    let env = state.env()?.clone();
+    let slot = Arc::clone(&state.dfine);
+    let out = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<f32>, String> {
+        let mut guard = slot.lock().unwrap();
+        if guard.is_none() {
+            let bytes = load_model_bytes(&app, "dfine-s-obj365-int8.onnx")?;
+            *guard = Some(build_cpu_session(&env, &bytes)?);
+        }
+        run_dfine_rgba(guard.as_mut().unwrap(), &rgba)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(f32_slice_to_le_bytes(&out)))
 }
 
 /// Runs YuNet natively on 640×640 RGBA; returns `[score, 5 points]` rows (see `run_yunet_rgba`).
@@ -559,6 +619,27 @@ mod tests {
         let out = run_rtmo_rgba(&mut sess, &vec![128u8; POSE_SIZE * POSE_SIZE * 4], 640, 480).unwrap();
         let n = out[0] as usize;
         assert_eq!(out.len(), 1 + n * 5 + n * 51);
+        assert!(out.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn instrument_tensor_scales_rgb() {
+        let mut rgba = vec![0u8; INSTR_SIZE * INSTR_SIZE * 4];
+        rgba[0..4].copy_from_slice(&[255, 51, 0, 255]);
+        let x = instrument_tensor(&rgba);
+        let n = INSTR_SIZE * INSTR_SIZE;
+        assert_eq!((x[0], x[n], x[2 * n]), (1.0, 0.2, 0.0));
+    }
+
+    #[test]
+    fn dfine_runs_natively() {
+        let Some(p) = find_model("dfine-s-obj365-int8.onnx") else { return };
+        let env = ort::init().with_name("flyer-ai-test-dfine").build().unwrap();
+        let mut sess = build_cpu_session(&env, &std::fs::read(p).unwrap()).unwrap();
+        let out = run_dfine_rgba(&mut sess, &vec![128u8; INSTR_SIZE * INSTR_SIZE * 4]).unwrap();
+        let (q, c) = (out[0] as usize, out[1] as usize);
+        assert_eq!((q, c), (300, 366));
+        assert_eq!(out.len(), 2 + q * c + q * 4);
         assert!(out.iter().all(|v| v.is_finite()));
     }
 

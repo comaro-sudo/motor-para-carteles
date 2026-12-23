@@ -8,10 +8,9 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 
 ### 2. Next, in this order (user, 2026-12-19; face-search lineup size done 2026-12-19, its last weak spot moved into the pose model)
 Everything visible gets before/after pictures first; the app changes only after the user's yes.
-1. [ ] **Pose model for heads, native A/B:** on by default since 2026-12-22. Left: run `check.mjs` in the release exe for `nativeHeads` (identical heads + ≥ 5% faster → switch on; it should cut the wait before the first cards).
-2. [ ] **Crowd photos (IMPERIO):** detect instruments and who is holding them (user's idea, `plans/faces/face-detection-plan.md` Q4). Must not drop members who hold nothing. Marked by hand until then.
-3. [ ] **Running-order image for the bands:** compare the Itinerario image the app makes with `plans/flyers/band-schedule-plan.md`, build only what is missing.
-4. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
+1. [ ] **Pose model and instrument finder, native A/B:** heads on by default since 2026-12-22, the crowd rule (instruments) since 2026-12-23. Left: run `check.mjs` in the release exe for `nativeHeads` and `nativeInstruments` (identical output + ≥ 5% faster → switch on; it should cut the wait before the first cards).
+2. [ ] **Running-order image for the bands:** compare the Itinerario image the app makes with `plans/flyers/band-schedule-plan.md`, build only what is missing.
+3. [ ] **Rust UI stages** (`plans/performance/rust-ui-port-plan.md`): U2 (editor interaction), U4 (native UI prototype), then U3 (with the model port; ask the user before starting it).
 
 ### 3. Later
 - [ ] Native import re-test: low value, its analysis isn't identical (36/38).

@@ -8,6 +8,7 @@
  * Heads only fill gaps: a head with a detected face over it adds nothing. Pure, unit-tested.
  */
 import type { Asset, Crop, Head } from './types';
+import { CROWD_PEOPLE, crowdLimits } from './instruments';
 
 /** RTMO input: a 640 × 640 BGR picture, the photo scaled into its top-left corner, grey (114) around it. */
 export const POSE_SIZE = 640;
@@ -106,7 +107,10 @@ export function headsFromPose(dets: ArrayLike<number>, points: ArrayLike<number>
     if (x1 - x0 < 0.005 || y1 - y0 < 0.005) continue;
     const box = { x: r3(x0), y: r3(y0), w: r3(x1 - x0), h: r3(y1 - y0) };
     if (heads.some((h) => overlapOfSmaller(h.box, box) >= SAME_HEAD)) continue;
-    heads.push({ box, score: Math.round(p.score * 100) / 100 });
+    const hands = [p.kp[9], p.kp[10]]
+      .filter((q) => q[2] >= POINT_SCORE)
+      .map((q): [number, number] => [r3(Math.min(1, Math.max(0, q[0] / nw))), r3(Math.min(1, Math.max(0, q[1] / nh)))]);
+    heads.push({ box, score: Math.round(p.score * 100) / 100, hands });
     if (heads.length >= MAX_HEADS) break;
   }
   return heads;
@@ -115,7 +119,9 @@ export function headsFromPose(dets: ArrayLike<number>, points: ArrayLike<number>
 /** The same heads with their boxes moved (e.g. into a `_mirrors` copy, like its faces). */
 export function moveHeads(heads: Head[], move: (boxes: Crop[]) => Crop[]): Head[] {
   const boxes = move(heads.map((h) => h.box));
-  return heads.map((h, i) => ({ box: boxes[i], score: h.score }));
+  // Hands move as zero-size boxes.
+  const hands = heads.map((h) => (h.hands ? move(h.hands.map(([x, y]) => ({ x, y, w: 0, h: 0 }))).map((b): [number, number] => [b.x, b.y]) : undefined));
+  return heads.map((h, i) => (hands[i] ? { box: boxes[i], score: h.score, hands: hands[i] } : { box: boxes[i], score: h.score }));
 }
 
 /**
@@ -144,14 +150,34 @@ const centreIn = (f: Crop, b: Crop, grow: number) => {
  * small people behind the band (punkis bench) and the crowd. None for photos whose faces the user picked: those
  * are exactly the members.
  */
-export function extraHeads(a: Asset | undefined): Crop[] {
+const over = (f: Crop, h: Crop) => centreIn(f, h, 0.15) || centreIn(h, f, 0.5);
+
+/** Sure heads with no known face (members, crowd, the user's other faces, edge faces) over them. */
+function freeHeads(a: Asset | undefined): Head[] {
   const an = a?.analysis;
   if (!headsOn || !an?.heads?.length || an.facesManual) return [];
+  const known = [...(an.faces ?? []), ...(an.otherFaces ?? []), ...(an.edgeFaces ?? [])];
+  return an.heads.filter((h) => h.score >= MEMBER_SCORE && !known.some((f) => over(f, h.box)));
+}
+
+/** How many sure heads have no face over them (the crowd rule counts them as people). */
+export function freeHeadCount(a: Asset | undefined): number {
+  return freeHeads(a).length;
+}
+
+/**
+ * Enough people for the crowd rule (faces + faceless member heads ≥ `CROWD_PEOPLE`): only these photos get the
+ * instrument model (about 2 s a photo in a web worker), so most imports don't wait for it.
+ */
+export function mayBeCrowd(a: Asset | undefined): boolean {
+  return (a?.analysis?.faces?.length ?? 0) + freeHeadCount(a) >= CROWD_PEOPLE;
+}
+
+export function extraHeads(a: Asset | undefined): Crop[] {
+  const an = a?.analysis;
+  const free = freeHeads(a);
+  if (!an?.heads || !free.length) return [];
   const faces = an.faces ?? [];
-  const known = [...faces, ...(an.otherFaces ?? []), ...(an.edgeFaces ?? [])];
-  const over = (f: Crop, h: Crop) => centreIn(f, h, 0.15) || centreIn(h, f, 0.5);
-  const free = an.heads.filter((h) => h.score >= MEMBER_SCORE && !known.some((f) => over(f, h.box)));
-  if (!free.length) return [];
   const median = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
   let minW: number;
   if (faces.length) {
@@ -162,6 +188,9 @@ export function extraHeads(a: Asset | undefined): Crop[] {
   } else {
     minW = 0.5 * Math.max(...an.heads.map((h) => h.box.w));
   }
+  // Crowd photos: nobody much smaller than the players (model/instruments.ts).
+  const crowd = crowdLimits(a, free.length);
+  if (crowd) minW = Math.max(minW, crowd.head);
   return free.filter((h) => h.box.w >= minW).map((h) => h.box);
 }
 

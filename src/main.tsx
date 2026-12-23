@@ -33,9 +33,10 @@ import { cutoutAlpha } from "./model/effects/cutout";
 import { folds, grain, paper } from "./model/effects/grit";
 import { patchFill } from "./model/imaging/repair";
 import { printPdf } from "./model/pdf";
-import { mirroredFaces, setSoftFaces } from "./model/mirror";
-import { extraHeads, setHeads } from "./model/heads";
-import { clearHeadsCache, headsFor, poseStats, setHeadSearch } from "./lib/pose";
+import { memberFaces, mirroredFaces, setSoftFaces } from "./model/mirror";
+import { extraHeads, mayBeCrowd, setHeads } from "./model/heads";
+import { clearHeadsCache, clearInstrumentsCache, headsFor, instrumentsFor, instrumentStats, poseStats, setHeadSearch, setInstrumentSearch } from "./lib/pose";
+import { crowdLimits, setCrowdRule } from "./model/instruments";
 
 void initImagingWasm();
 // The member guess learned from this PC's Faces-dialog labels (used only once it beats the fixed rules).
@@ -52,12 +53,13 @@ refreshMemberModel();
   importImage: importImageFile, importTimings, batchTimings, prepTimings, openFromJson,
   isImagingWasmReady, backfillFaceIds, setSoftFaces, setTileSearch, setEdgeSearch,
   setHeads, extraHeads, headsFor, poseStats, clearHeadsCache, setHeadSearch,
+  instrumentsFor, instrumentStats, clearInstrumentsCache, setInstrumentSearch, setCrowdRule, crowdLimits, memberFaces, mayBeCrowd,
   ab: {
     flags: rustAb, setFlags: setRustAb, initImagingWasm,
     ts: { grain, paper, folds, cutoutAlpha, patchFill, printPdf },
     wasm: { grain: runWasmGrain, paper: runWasmPaper, folds: runWasmFolds, cutoutAlpha: runWasmCutoutAlpha, patchFill: runWasmPatchFill },
     pickSourceFolder, importFolderImages, makeMirrorAsset, mirroredFaces, clearAssets, exportRgbPdf,
-    subjectFor, clearSubjectCache, headsFor, clearHeadsCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
+    subjectFor, clearSubjectCache, headsFor, clearHeadsCache, instrumentsFor, clearInstrumentsCache, thumbsIdle, getBlob, thumbCacheAsset, renderThumbsBatchNative,
     exportCacheAsset, exportClearCache, exportBatchPngsNative, writeExport, assetMemoryStats, mirrorCacheStats, searchEdges, renderInWorker, closeRenderPool, fingerprintFaces, computeFaceIds, webFaceIdModels, aiYunet, aiSface,
   },
   coversFace: (doc: Parameters<typeof faceOverlaps>[0]) => faceOverlaps(doc, measureText).length > 0,
