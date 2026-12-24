@@ -1,6 +1,7 @@
 /**
  * N1 stability tests (docs/plans/platform/native-ui-plan.md §7). Reads the traces n1-replay.mjs left in
- * bench/tmp/n1/replay (flyer-XX.json, bm-*.png, flyer-XX.web.rgba).
+ * bench/tmp/n1/replay-<width> (flyer-XX.json, bm-*.png, flyer-XX.web.rgba); s1/s2 use TRACES=<folder name>, default
+ * replay-1080.
  *
  *   node scripts/bench/n1-stability.mjs s2     # Skia repeats itself: each trace 5x in a row, then all at once on 12 threads
  *   node scripts/bench/n1-stability.mjs s1     # the browser repeats itself: each flyer 5x on the page + once in a render
@@ -26,7 +27,7 @@ import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 
 const run = promisify(execFile);
 const REPLAY = path.join(ROOT, 'crates/flyer-skia-probe/target/skia-src/release/flyer-skia-replay.exe');
-const DIR = path.join(ROOT, 'bench/tmp/n1/replay');
+const DIR = path.join(ROOT, 'bench/tmp/n1', process.env.TRACES ?? 'replay-1080');
 const FONTS = path.join(ROOT, 'public/fonts');
 const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16);
 const traces = fs.readdirSync(DIR).filter((f) => /^flyer-\d+\.json$/.test(f)).sort();
@@ -202,8 +203,7 @@ async function s7() {
 
 async function s8() {
   const passes = +(process.env.PASSES ?? 3);
-  const dirs = ['replay', 'replay-cover', 'replay-cover-print'].map((d) => path.join(ROOT, 'bench/tmp/n1', d)).filter((d) => fs.existsSync(d));
-  const items = dirs.flatMap((d) => fs.readdirSync(d).filter((f) => /^flyer-\d+\.json$/.test(f)).sort().map((f) => `${path.join(d, f)}\t${d}`));
+  const items = recordedSets().flatMap((s) => s.files.map((f) => `${path.join(s.dir, f)}\t${s.dir}`));
   const list = path.join(tmp, 's8.txt');
   fs.writeFileSync(list, items.join('\n'));
   const child = spawn(REPLAY, ['--batch', list, FONTS, String(passes)], { stdio: ['ignore', 'pipe', 'inherit'] });

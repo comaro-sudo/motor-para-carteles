@@ -1,0 +1,630 @@
+{
+  "note": "N1 golden hashes (native-ui-plan.md §7 S10): sha256/16 of the browser's final RGBA pixels per recorded flyer",
+  "saved": "2026-12-24",
+  "flyers": {
+    "replay-1080/flyer-00": {
+      "pixels": "93ae8a7491a59779",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-01": {
+      "pixels": "b2843d0142665aa4",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-02": {
+      "pixels": "0052f888ed419889",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-03": {
+      "pixels": "19e2ce731e85fa2b",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-04": {
+      "pixels": "d871b506f02f5e3d",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-05": {
+      "pixels": "a30da603c13062ca",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-06": {
+      "pixels": "b79481a936779419",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-07": {
+      "pixels": "5ef04d9c2276449f",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-08": {
+      "pixels": "cf8a031ad7e0276b",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-09": {
+      "pixels": "cb88369881522495",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-10": {
+      "pixels": "4743c0b3291cc3ac",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-11": {
+      "pixels": "6b5ae92913717dba",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-12": {
+      "pixels": "ceb8b3a152d7e916",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-13": {
+      "pixels": "aec1e1bd846fcab4",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-14": {
+      "pixels": "0e87d68babcf2ad9",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-15": {
+      "pixels": "90072e0327a05791",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-16": {
+      "pixels": "60bb7164ebcb5652",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-17": {
+      "pixels": "1e061550590864f0",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-18": {
+      "pixels": "338fb6dec41efd73",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-19": {
+      "pixels": "32eddb0db6932e8a",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-20": {
+      "pixels": "854e24674518c383",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-21": {
+      "pixels": "94c3539a9f01f6ba",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-22": {
+      "pixels": "b435578f3edc4ae9",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-23": {
+      "pixels": "8fc37fe283a2644c",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-24": {
+      "pixels": "8f6aa04623864e86",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-25": {
+      "pixels": "bf444bb2554fa475",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-26": {
+      "pixels": "07898a07f5f6cb55",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-27": {
+      "pixels": "34e8cc111b2d1c36",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-28": {
+      "pixels": "e48308584c90436b",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-29": {
+      "pixels": "31a014c3f1ead3f4",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-30": {
+      "pixels": "7569918db65013c3",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-31": {
+      "pixels": "75ec5914bbbac84a",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-32": {
+      "pixels": "888a0464d56895d2",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-33": {
+      "pixels": "53f9805ec804a2cd",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-34": {
+      "pixels": "8ffb1a5568bd53fe",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-35": {
+      "pixels": "df192148e6badc9f",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-36": {
+      "pixels": "6c665d465cfca217",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-37": {
+      "pixels": "bbf9967e735863cf",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-38": {
+      "pixels": "f33ee4dbdb55463c",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-39": {
+      "pixels": "f7e7d1886dabe521",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-40": {
+      "pixels": "d4d335d6d211018e",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-41": {
+      "pixels": "bbed7acb8728b653",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-42": {
+      "pixels": "58fa2dc84014468f",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-43": {
+      "pixels": "c56401107aff3ad9",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-44": {
+      "pixels": "8fb8500ff37f8d67",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-45": {
+      "pixels": "4dd47084ff7e889c",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-46": {
+      "pixels": "5d8179c73623ce44",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-47": {
+      "pixels": "02c1ed1f3e2584dd",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-48": {
+      "pixels": "bbe85b2931f98385",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-49": {
+      "pixels": "23a7e53252d83fb1",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-50": {
+      "pixels": "adf734e571989804",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-51": {
+      "pixels": "2b0f98992c4cd2eb",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-52": {
+      "pixels": "1dd3787aecf04022",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-53": {
+      "pixels": "2ec6f45393e75840",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-54": {
+      "pixels": "142b926a884cfa4b",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-55": {
+      "pixels": "3a3e121cfd32373f",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-56": {
+      "pixels": "f3988b541bdf2166",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-57": {
+      "pixels": "99bd3b2a7a21c3c7",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-58": {
+      "pixels": "7b8684472c158974",
+      "bytes": 6220800
+    },
+    "replay-1080/flyer-59": {
+      "pixels": "493d3b7e4b0e782b",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-00": {
+      "pixels": "5d95002b14fcf48d",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-01": {
+      "pixels": "b52f59ec96ba30d0",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-02": {
+      "pixels": "94a2386aaf1b255c",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-03": {
+      "pixels": "33fb390f8e8bf568",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-04": {
+      "pixels": "a53dbbd90deee016",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-05": {
+      "pixels": "babd1f0dff655b39",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-06": {
+      "pixels": "c31c9298a40c4fd1",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-07": {
+      "pixels": "1a27bc4d8ce13bc0",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-08": {
+      "pixels": "b8d6ade53dfffa9d",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-09": {
+      "pixels": "b55986a872e2fa43",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-10": {
+      "pixels": "2710f19f3a3f7284",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-11": {
+      "pixels": "cb6a84c04c9a967c",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-12": {
+      "pixels": "fc4eb5ba28b1e8c2",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-13": {
+      "pixels": "ca63f691279d9897",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-14": {
+      "pixels": "f17f20394ffa08a5",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-15": {
+      "pixels": "cf6ebcfba1e7139e",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-16": {
+      "pixels": "82a5f11c6a406d5a",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-17": {
+      "pixels": "6545ec6541079471",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-18": {
+      "pixels": "357101c9adf3f6f1",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-19": {
+      "pixels": "0d792d8fbe71d74d",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-20": {
+      "pixels": "4a7842fd62cc3481",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-21": {
+      "pixels": "713447b5a16b0267",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-22": {
+      "pixels": "8845e1c9917b3ffb",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-23": {
+      "pixels": "855b1944add45cc4",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-24": {
+      "pixels": "8dcfac6529b25c28",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-25": {
+      "pixels": "a7f4e7c5d86415d8",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-26": {
+      "pixels": "20ab9699f9c865f3",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-27": {
+      "pixels": "9f4403773eb09c5d",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-28": {
+      "pixels": "ca6c2d5e7f996d22",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-29": {
+      "pixels": "005b82d3877070e5",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-30": {
+      "pixels": "d12dfdc08980530d",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-31": {
+      "pixels": "3efece909284d202",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-32": {
+      "pixels": "d9d6c6762ead4fbe",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-33": {
+      "pixels": "5236678cbee6513e",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-34": {
+      "pixels": "d4745f586ce0fbb1",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-35": {
+      "pixels": "0e0d0b4da900ba0b",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-36": {
+      "pixels": "8ce72e61c63752ea",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-37": {
+      "pixels": "56c719b903dbe5b2",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-38": {
+      "pixels": "8083c45878498f5c",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-39": {
+      "pixels": "30c26f3e971f328d",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-40": {
+      "pixels": "ff1023bfaec80552",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-41": {
+      "pixels": "6771fc772f05b83b",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-42": {
+      "pixels": "cce3bc98d4789907",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-43": {
+      "pixels": "666f0a1c17a10204",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-44": {
+      "pixels": "1571c84cf62781b6",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-45": {
+      "pixels": "d2c7f6579e78bcd4",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-46": {
+      "pixels": "6eef817073c3caa1",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-47": {
+      "pixels": "bc12c52c23f86513",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-48": {
+      "pixels": "e2f89fe79028d22d",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-49": {
+      "pixels": "994ac73d8e102b81",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-50": {
+      "pixels": "53736ded1c603cf0",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-51": {
+      "pixels": "2a229b471fa23377",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-52": {
+      "pixels": "af3a05f1e3013cae",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-53": {
+      "pixels": "5588c9290190a921",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-54": {
+      "pixels": "cec89c553b665f56",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-55": {
+      "pixels": "2ee9e00c01ba90b1",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-56": {
+      "pixels": "cb240ee1f897de7a",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-57": {
+      "pixels": "38b112652a855639",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-58": {
+      "pixels": "5d95002b14fcf48d",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-59": {
+      "pixels": "f7de63075e527528",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-60": {
+      "pixels": "857b59921528b208",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-61": {
+      "pixels": "4192e81cbffef324",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-62": {
+      "pixels": "cf4d0d14a71f2bae",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-63": {
+      "pixels": "10440ed8e552f999",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-64": {
+      "pixels": "86116b6b2cc1dcb4",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-65": {
+      "pixels": "6314a6ea3359b53c",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-66": {
+      "pixels": "cde894014823391c",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-67": {
+      "pixels": "c15b10af55c06760",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-68": {
+      "pixels": "8e404512fa60efa8",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-69": {
+      "pixels": "51b24ea706bb66c3",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-70": {
+      "pixels": "88dd2b71da8631c2",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-71": {
+      "pixels": "583efc50690fc70c",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-72": {
+      "pixels": "c697f590831d6b89",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-73": {
+      "pixels": "a01073b81e32ed4e",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-74": {
+      "pixels": "c1e427185b7b5ea7",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-75": {
+      "pixels": "b27be2daf2b637bd",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-76": {
+      "pixels": "2f10d155d9367378",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-77": {
+      "pixels": "8283223b4c8c5f51",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-78": {
+      "pixels": "3ae22f9e84e2470f",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-79": {
+      "pixels": "69910fb72608d8ef",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-80": {
+      "pixels": "f531a32a0f6817c3",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-81": {
+      "pixels": "06e5b1847cd8c8f6",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-82": {
+      "pixels": "b2672e735130c5e8",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-83": {
+      "pixels": "e43b3436c3036daf",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-84": {
+      "pixels": "2041aad0b0db6372",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-85": {
+      "pixels": "050417cf9d74b7f0",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-86": {
+      "pixels": "991112c153bdc67e",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-87": {
+      "pixels": "4e083fa8e4bc6b5a",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-88": {
+      "pixels": "cbdc807b14a93f79",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-89": {
+      "pixels": "5eeea44451e8a98a",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-90": {
+      "pixels": "3e3f58e1e41d7599",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-91": {
+      "pixels": "087587c443ef052b",
+      "bytes": 6220800
+    },
+    "replay-cover-print/flyer-00": {
+      "pixels": "05abb2e81a46f83e",
+      "bytes": 69849000
+    },
+    "replay-cover-print/flyer-01": {
+      "pixels": "33d1d38eaf1878fd",
+      "bytes": 69849000
+    },
+    "replay-cover-print/flyer-02": {
+      "pixels": "73acdf7dfd7a8cfa",
+      "bytes": 69849000
+    },
+    "replay-cover-print/flyer-03": {
+      "pixels": "d1308d06ac351035",
+      "bytes": 69849000
+    }
+  }
+}

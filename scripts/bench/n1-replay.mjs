@@ -21,7 +21,9 @@ const WIDTH = +(process.env.WIDTH ?? 320);
 const BIN = (dir) => path.join(ROOT, 'crates/flyer-skia-probe', dir, 'release/flyer-skia-replay.exe');
 const REPLAY = !process.env.N1_PREBUILT && fs.existsSync(BIN('target/skia-src')) ? BIN('target/skia-src') : BIN('target');
 // Cover sets go to their own folder, so the batch traces (used by n1-stability.mjs) stay.
-const dir = path.join(ROOT, 'bench/tmp/n1', process.env.SET ? `replay-${process.env.SET}${process.env.PRINT ? '-print' : ''}` : 'replay');
+// One folder per set and size, so recording one size never overwrites another: replay-320, replay-cover-1080,
+// replay-cover-print (print flyers carry their own size).
+const dir = path.join(ROOT, 'bench/tmp/n1', `replay${process.env.SET ? `-${process.env.SET}` : ''}${process.env.PRINT ? '-print' : `-${WIDTH}`}`);
 fs.mkdirSync(dir, { recursive: true });
 const outDir = path.join(ROOT, 'reference/test-shows/braille/output');
 const project = [path.join(outDir, 'braille.flyer'), ...fs.readdirSync(outDir).map((d) => path.join(outDir, d, 'braille.flyer'))]
@@ -117,7 +119,7 @@ function installRecorder() {
           {
             const d = orig.getImageData.value.call(this, 0, 0, this.canvas.width, this.canvas.height).data;
             const chk = [id, 'check', fnv(d)];
-            // DUMP=<canvas id>: also keep that canvas's pixels at each check (bench/tmp/n1/replay/dump-<op>.rgba).
+            // DUMP=<canvas id>: also keep that canvas's pixels at each check (bench/tmp/n1/replay-<width>/dump-<op>.rgba).
             if (window.__n1dump === id) {
               blobs.push(b64(new Uint8Array(d.buffer)));
               chk.push({ dump: blobs.length - 1, w: this.canvas.width, h: this.canvas.height });

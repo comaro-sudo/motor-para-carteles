@@ -1,6 +1,6 @@
 # TODO
 
-## What's left (updated 2026-12-23, after the N1 identity results)
+## What's left (updated 2026-12-24, after the N1 stability tests)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
@@ -9,14 +9,14 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 ### 2. Next: the full native Rust UI (user, 2026-12-23: "start now"; plan `plans/platform/native-ui-plan.md`)
 Outputs must stay identical to today's. Toolkit: try both egui and Slint with real tests, then pick. The Tauri app stays the shipped app until N5 is accepted. Everything visible gets before/after pictures first.
 
-**N1, the deciding experiment: can Skia set up like Chromium draw exactly what WebView2 draws?** So far, yes, on everything checked. Skia m159 is built from source (`C:\proyectos\skia-m159`; patches in `crates/flyer-skia-probe/skia-patches/`). Committed `8e04a01`.
+**N1, the deciding experiment: can Skia set up like Chromium draw exactly what WebView2 draws?** So far, yes, on everything checked: every stability test passes except S9, which needs an x64 PC. Skia m159 is built from source (`C:\proyectos\skia-m159`; patches in `crates/flyer-skia-probe/skia-patches/`). Committed `8e04a01`.
 - Done: 60/60 BRAILLE flyers pixel-identical at 320 px and 1080 px, with 0 failed per-call checks; measureText 12,742/12,742 bit-equal; filter reads 49/49; photo decoding 74/74 (Skia's codecs); stability tests S1–S4 pass (plan §7 "Results").
 - [x] **S5 coverage** (2026-12-24): 92 flyers built to cover every layout (3:4 and 9:16), treatment, finish, font pair, style option and odd text (accents, Cyrillic, Japanese, Greek, ★ ♥): identical at 320 and 1080 px with per-call checks, after three replayer fixes (variable system fonts, Blink-style font fallback, fallback faces without simulated bold).
 - [x] **S6 print size** (2026-12-24): 11×17″ tabloid with bleed (3375 × 5175 px), 4 layouts: identical.
-- [ ] **S7 a full batch:** every measureText the generator makes for the 343-flyer batch, browser vs Skia (`n1-stability.mjs s7`, written, not run).
-- [ ] **S8 long runs:** all recorded traces 3× in one replayer process; same hashes, no memory or handle growth (`n1-stability.mjs s8` + `--batch`, written, not run).
+- [x] **S7 a full batch** (2026-12-24): the generator rebuilt all 343 BRAILLE flyers; its 240 distinct text widths are all bit-equal in Skia.
+- [x] **S8 long runs** (2026-12-24): all 156 recorded flyers 3× in one replayer process: the same pixels every pass, memory flat (116 MB, 94 handles), peak 805 MB with the print flyers.
 - [ ] **S9 machine drift:** S1–S4 on an x64 PC (needs one); record the WebView2 version with each result; rerun when WebView2 moves to a new Skia milestone.
-- [ ] **S10 regression guard:** golden hashes in `bench/results/n1-golden.json` and the check (`n1-stability.mjs s10`, written, not run). First put the size in the trace folder names, so 320 and 1080 px recordings don't overwrite each other.
+- [x] **S10 regression guard** (2026-12-24): golden hashes for 156 flyers in `bench/results/n1-golden.json`; `n1-stability.mjs s10` passes 156/156 (browser and Skia) and exits 1 on any change. Trace folders are named by size now (`replay-1080`, …).
 - [ ] Find out why `CHECKS=1` recording runs sometimes lose the WebView2 page (twice at flyer 14 at 320 px; a third run passed, peak 2.5 GB in one WebView2 process). Probably the test harness, not the renderer.
 - [ ] Decide how the native renderer gets the Skia build: a vendored patched source tree with a scripted build (LLVM + Ninja, about 1 h from cold), or prebuilt libraries kept in the repo/a release. The prebuilt skia-safe binaries can't be used (0/60: legacy blitter, rounding).
 

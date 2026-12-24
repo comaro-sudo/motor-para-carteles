@@ -2,7 +2,7 @@
  * N1 helper (docs/plans/platform/native-ui-plan.md): runs canvas call traces (the format n1-replay.mjs records)
  * both in WebView2, calling the real 2D canvas, and in Skia (flyer-skia-replay), and compares the final pixels.
  * For cutting a flyer's trace down to the call that differs, and for stability test S4 (§7): on n1-replay.mjs's own
- * traces (bench/tmp/n1/replay/flyer-XX.json) it also says whether the browser replay equals the real render (`realRender`).
+ * traces (bench/tmp/n1/replay-<width>/flyer-XX.json) it also says whether the browser replay equals the real render (`realRender`).
  *
  *   node scripts/bench/n1-trace-run.mjs <trace.json>...     # bitmaps are read from the trace's folder (bm-<key>.png)
  */
