@@ -1,0 +1,136 @@
+diff --git a/gn/skia/BUILD.gn b/gn/skia/BUILD.gn
+index 6fa28f2..65a0822 100644
+--- a/gn/skia/BUILD.gn
++++ b/gn/skia/BUILD.gn
+@@ -49,6 +49,14 @@ if (is_mac && host_os == "mac" && xcode_sysroot == "") {
+ config("default") {
+   asmflags = []
+   cflags = []
++  # Flyer Engine N1: no fused multiply-add, like Chromium.
++  if (is_clang) {
++    if (is_win) {
++      cflags += [ "/clang:-ffp-contract=off", "-fno-math-errno" ]
++    } else {
++      cflags += [ "-ffp-contract=off", "-fno-math-errno" ]
++    }
++  }
+   cflags_c = []
+   cflags_cc = []
+   cflags_objcc = []
+@@ -71,7 +79,11 @@ config("default") {
+   if (is_clang && !is_win) {
+     # In Clang 14, this default was changed. We turn this off to (hopefully) make our
+     # GMs more consistent in the transition.
+-    cflags += [ "-ffp-contract=off" ]
++    if (is_win) {
++      cflags += [ "/clang:-ffp-contract=off", "-fno-math-errno" ]
++    } else {
++      cflags += [ "-ffp-contract=off", "-fno-math-errno" ]
++    }
+   }
+ 
+   if (is_win) {
+diff --git a/include/config/SkUserConfig.h b/include/config/SkUserConfig.h
+index b046f64..4d896fb 100644
+--- a/include/config/SkUserConfig.h
++++ b/include/config/SkUserConfig.h
+@@ -156,4 +156,23 @@
+  */
+ // #define SK_GRAPHITE_USE_CALLBACK_EXECUTOR
+ 
++// Flyer Engine N1 (docs/plans/platform/native-ui-plan.md): Chromium's Skia settings on Windows, from
++// chromium/src skia/BUILD.gn (skia_config, skia_library_config) and skia/config/SkUserConfig.h.
++#define SK_ENABLE_LEGACY_SHADERCONTEXT
++#define SK_GAMMA_SRGB
++#define SK_GAMMA_CONTRAST 1.0
++#define SK_WIN_FONTMGR_NO_SIMULATIONS
++#define SK_DEFAULT_FONT_CACHE_LIMIT 20971520
++#define SK_DEFAULT_FONT_CACHE_COUNT_LIMIT 256
++#define SK_SUPPORT_LEGACY_ANISOTROPIC_MIPMAP_SCALE
++#define SK_SUPPORT_LEGACY_CONIC_CHOP
++#define SK_USE_PADDED_BLUR_UPSCALE
++#define SK_LEGACY_INITWITHPREV_LAYER_SIZING
++#define SK_AVOID_SLOW_RASTER_PIPELINE_BLURS
++#define SK_SUPPORT_LEGACY_RRECT_TRANSFORM
++#define SK_USE_SAFE_INSET_FOR_TEXTURE_SAMPLING
++#define SK_LEGACY_SPECIAL_IMAGE_SAMPLING
++#define SK_USE_GAMMA_24_FOR_REC2020
++#define SK_CANVAS_SAVE_RESTORE_PREALLOC_COUNT 16
++
+ #endif
+diff --git a/modules/skshaper/src/SkShaper_harfbuzz.cpp b/modules/skshaper/src/SkShaper_harfbuzz.cpp
+index b20ca8e..3d7b155 100644
+--- a/modules/skshaper/src/SkShaper_harfbuzz.cpp
++++ b/modules/skshaper/src/SkShaper_harfbuzz.cpp
+@@ -72,7 +72,8 @@ using SkUnicodeBreak = std::unique_ptr<SkBreakIterator>;
+ hb_position_t skhb_position(SkScalar value) {
+     // Treat HarfBuzz hb_position_t as 16.16 fixed-point.
+     constexpr int kHbPosition1 = 1 << 16;
+-    return SkScalarRoundToInt(value * kHbPosition1);
++    // Flyer Engine N1: truncate like Blink's SkiaScalarToHarfBuzzPosition (ClampTo<int>), not round.
++    return static_cast<int>(SkTPin<float>(value * kHbPosition1, -2147483520.f, 2147483520.f));
+ }
+ 
+ // TODO: SkFont::unicharToGlyph to take variation selectors
+@@ -585,21 +586,26 @@ void append(SkShaper::RunHandler* handler, const SkShaper::RunHandler::RunInfo&
+     SkASSERT(glyphLen == 0 || buffer.positions);
+ 
+     SkVector advance = {0,0};
++    // Flyer Engine N1: like Blink's ShapeResult::ForEachGlyph, x = run origin + exact advance sum, rounded to
++    // float once (InlineLayoutUnit), instead of a float sum glyph by glyph.
++    double advanceX = 0;
+     for (size_t i = 0; i < glyphLen; i++) {
+         // Glyphs are in logical order, but output ltr since PDF readers seem to expect that.
+         const ShapedGlyph& glyph = run.fGlyphs[is_LTR(run.fLevel) ? startGlyphIndex + i
+                                                                   : endGlyphIndex - 1 - i];
+         buffer.glyphs[i] = glyph.fID;
++        const SkPoint at = {static_cast<float>(buffer.point.fX + advanceX), advance.fY + buffer.point.fY};
+         if (buffer.offsets) {
+-            buffer.positions[i] = advance + buffer.point;
++            buffer.positions[i] = at;
+             buffer.offsets[i] = glyph.fOffset;
+         } else {
+-            buffer.positions[i] = advance + buffer.point + glyph.fOffset;
++            buffer.positions[i] = at + glyph.fOffset;
+         }
+         if (buffer.clusters) {
+             buffer.clusters[i] = glyph.fCluster;
+         }
+         advance += glyph.fAdvance;
++        advanceX += glyph.fAdvance.fX;
+     }
+     handler->commitRunBuffer(runInfo);
+ }
+@@ -1301,9 +1307,12 @@ void ShapeThenWrap::wrap(char const * const utf8, size_t utf8Bytes,
+                              : sub.run.fUtf8Range.end();
+ 
+             SkVector advance = SkVector::Make(0, 0);
++            double advanceX = 0;  // Flyer Engine N1: exact sum, rounded once, like Blink
+             for (size_t i = sub.startGlyphIndex; i < sub.endGlyphIndex; ++i) {
+                 advance += sub.run.fGlyphs[i].fAdvance;
++                advanceX += sub.run.fGlyphs[i].fAdvance.fX;
+             }
++            advance.fX = static_cast<float>(advanceX);
+ 
+             return RunHandler::RunInfo{
+                 sub.run.fFont,
+@@ -1549,6 +1558,9 @@ ShapedRun ShaperHarfBuzz::shape(char const * const utf8,
+     const auto trackingAdvance = textTracking * run.fFont.getSize() * run.fFont.getScaleX();
+ 
+     SkVector runAdvance = { 0, 0 };
++    // Flyer Engine N1: Blink sums glyph advances exactly (InlineLayoutUnit, 1/65536) and rounds the run width
++    // to float once; summing floats glyph by glyph drifts by an ulp on wide runs.
++    double runAdvanceX = 0;
+     for (unsigned i = 0; i < len; i++) {
+         ShapedGlyph& glyph = run.fGlyphs[i];
+         glyph.fID = info[i].codepoint;
+@@ -1567,7 +1579,9 @@ ShapedRun ShaperHarfBuzz::shape(char const * const utf8,
+         glyph.fMustLineBreakBefore = false;
+ 
+         runAdvance += glyph.fAdvance;
++        runAdvanceX += glyph.fAdvance.fX;
+     }
++    runAdvance.fX = static_cast<float>(runAdvanceX);
+     run.fAdvance = runAdvance;
+ 
+     return run;

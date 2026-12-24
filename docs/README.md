@@ -17,7 +17,7 @@
 | `plans/mirror/` | The 3×3 mirror, its guards, hiding mirrored faces, horizontal mirrors |
 | `plans/flyers/` | What gets generated: batches, photo pool, lineups, logos, set times, running order, 9:16, grit, clean-up, fonts |
 | `plans/performance/` | Rust ports and A/B tests (identical outputs, keep the fastest), photo-analysis parity, memory |
-| `plans/platform/` | Android, macOS/Linux, installer, CI/release, CMYK print profile |
+| `plans/platform/` | Android, macOS/Linux, installer, CI/release, CMYK print profile, full native UI (`native-ui-plan.md`) |
 | `plans/on-hold-plan.md` | Ideas parked with their triggers |
 | `reviews/` | Dated reviews of real show batches (e.g. BRAILLE 2026-12-13) |
 | `handoffs/` | Finished handoffs between agents/sessions (history) |
@@ -29,5 +29,6 @@ Outside `docs/`:
 - `crates/flyer-sheets/`: contact and before/after sheets (Rust, `npm run sheet`).
 - `crates/flyer-model/`: the model in Rust (Rust UI U3, phase 1), native and WebAssembly (`rust-ui-port-plan.md` §4g).
 - `crates/flyer-gallery-native/`: Rust UI U4 prototype, the gallery in egui without a webview (`rust-ui-port-plan.md` §4f).
+- `crates/flyer-skia-probe/`: native UI stage N1, Skia set up like the browser's canvas: scene probe and canvas-trace replayer (`plans/platform/native-ui-plan.md` §6).
 
 The root `CLAUDE.md` lists which doc to read for what.

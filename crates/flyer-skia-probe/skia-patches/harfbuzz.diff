@@ -1,0 +1,13 @@
+diff --git a/src/hb-ot-layout-common.hh b/src/hb-ot-layout-common.hh
+index 7b4754a..3c2819e 100644
+--- a/src/hb-ot-layout-common.hh
++++ b/src/hb-ot-layout-common.hh
+@@ -2638,7 +2638,7 @@ struct hb_scalar_cache_t
+ {
+   private:
+   static constexpr unsigned STATIC_LENGTH = 128;
+-  static constexpr float INVALID = NAN;
++  static constexpr float INVALID = __builtin_nanf (""); // Flyer Engine N1: clang 23 rejects the UCRT NAN macro in constexpr
+ 
+   public:
+   hb_scalar_cache_t () {}

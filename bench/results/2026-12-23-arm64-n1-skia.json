@@ -1,0 +1,144 @@
+[
+  {
+    "scene": "rects",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "configsTried": 1
+  },
+  {
+    "scene": "star path",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "configsTried": 1
+  },
+  {
+    "scene": "text arial bold 32",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "bestTextSettings": {
+      "edging": "subpixel",
+      "subpixel": true,
+      "hinting": "slight",
+      "shaper": "words",
+      "baselineSnap": true,
+      "contrast": 1,
+      "gamma": 0,
+      "blinkSize": true
+    },
+    "configsTried": 1
+  },
+  {
+    "scene": "text arial 13",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "bestTextSettings": {
+      "edging": "subpixel",
+      "subpixel": true,
+      "hinting": "slight",
+      "shaper": "words",
+      "baselineSnap": true,
+      "contrast": 1,
+      "gamma": 0,
+      "blinkSize": true
+    },
+    "configsTried": 1
+  },
+  {
+    "scene": "text arial bold 32.6 at x 10.3",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "bestTextSettings": {
+      "edging": "subpixel",
+      "subpixel": true,
+      "hinting": "slight",
+      "shaper": "words",
+      "baselineSnap": true,
+      "contrast": 1,
+      "gamma": 0,
+      "blinkSize": true
+    },
+    "configsTried": 1
+  },
+  {
+    "scene": "kerning Ay 32 at 10",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "bestTextSettings": {
+      "edging": "subpixel",
+      "subpixel": true,
+      "hinting": "slight",
+      "shaper": "words",
+      "baselineSnap": true,
+      "contrast": 1,
+      "gamma": 0,
+      "blinkSize": true
+    },
+    "configsTried": 1
+  },
+  {
+    "scene": "BRAILLE 32.6 at 10",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "bestTextSettings": {
+      "edging": "subpixel",
+      "subpixel": true,
+      "hinting": "slight",
+      "shaper": "words",
+      "baselineSnap": true,
+      "contrast": 1,
+      "gamma": 0,
+      "blinkSize": true
+    },
+    "configsTried": 1
+  },
+  {
+    "scene": "BRAILLE 32 at 10.3",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "bestTextSettings": {
+      "edging": "subpixel",
+      "subpixel": true,
+      "hinting": "slight",
+      "shaper": "words",
+      "baselineSnap": true,
+      "contrast": 1,
+      "gamma": 0,
+      "blinkSize": true
+    },
+    "configsTried": 1
+  },
+  {
+    "scene": "BRAILLE 32 at y 60.7",
+    "pixels": 38400,
+    "differing": 0,
+    "maxLevels": 0,
+    "identical": true,
+    "bestTextSettings": {
+      "edging": "subpixel",
+      "subpixel": true,
+      "hinting": "slight",
+      "shaper": "words",
+      "baselineSnap": true,
+      "contrast": 1,
+      "gamma": 0,
+      "blinkSize": true
+    },
+    "configsTried": 1
+  }
+]

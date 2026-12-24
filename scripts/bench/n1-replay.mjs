@@ -1,0 +1,284 @@
+/**
+ * N1 of docs/plans/platform/native-ui-plan.md, step 2: record every 2D canvas call Konva makes while it draws real
+ * BRAILLE flyers (software path, what the render workers draw), replay the calls with Skia
+ * (crates/flyer-skia-probe, `flyer-skia-replay`), and compare: the final pixels, every measureText width and every
+ * getImageData read. Photos go over as decoded pixels (PNG, lossless), so this tests drawing, not JPEG decoding.
+ *
+ *   npx tauri build --no-bundle
+ *   cd crates/flyer-skia-probe; cargo build --release; cd ../..
+ *   node scripts/bench/n1-replay.mjs            # N=<flyers> (default 60), WIDTH=<px> (default 320), ONLY=<index>
+ */
+import { execFileSync, execSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
+
+const N = +(process.env.N ?? 60);
+const WIDTH = +(process.env.WIDTH ?? 320);
+// Skia built from source like Chromium (native-ui-plan.md §6) when there; N1_PREBUILT=1 uses the skia-safe prebuilt.
+const BIN = (dir) => path.join(ROOT, 'crates/flyer-skia-probe', dir, 'release/flyer-skia-replay.exe');
+const REPLAY = !process.env.N1_PREBUILT && fs.existsSync(BIN('target/skia-src')) ? BIN('target/skia-src') : BIN('target');
+const dir = path.join(ROOT, 'bench/tmp/n1/replay');
+fs.mkdirSync(dir, { recursive: true });
+const outDir = path.join(ROOT, 'reference/test-shows/braille/output');
+const project = [path.join(outDir, 'braille.flyer'), ...fs.readdirSync(outDir).map((d) => path.join(outDir, d, 'braille.flyer'))]
+  .filter((f) => fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('"src":"data:'))
+  .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+if (!project) throw new Error('no BRAILLE project with embedded photos in output/ (run npm run test:e2e:braille)');
+
+/** Runs in the page: hooks the 2D context and canvas sizes, and records calls until stop(). */
+function installRecorder() {
+  const P = CanvasRenderingContext2D.prototype;
+  const C = HTMLCanvasElement.prototype;
+  const G = CanvasGradient.prototype;
+  const orig = {};
+  let ops = null;
+  const ids = new WeakMap();
+  let nextCanvas = 0;
+  const gradIds = new WeakMap();
+  let nextGrad = 0;
+  const bmKeys = new WeakMap();
+  const sentBitmaps = new Set();
+  let newBitmaps = {};
+  let blobs = [];
+  let finalCanvas = null;
+  const fnv = (d) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 0x01000193);
+    return h >>> 0;
+  };
+  const b64 = (u8) => {
+    let s = '';
+    for (let k = 0; k < u8.length; k += 0x8000) s += String.fromCharCode(...u8.subarray(k, k + 0x8000));
+    return btoa(s);
+  };
+  let declared = new Set();
+  let getContextRaw = null;
+  const cid = (c) => {
+    if (!ids.has(c)) ids.set(c, nextCanvas++);
+    const id = ids.get(c);
+    if (ops && !declared.has(id)) {
+      declared.add(id);
+      // A canvas made before this recording (Konva's measuring canvas, cached crops): send what it holds.
+      let pixels = null;
+      if (c.width * c.height > 0 && c.__n1had2d) {
+        const g = getContextRaw.call(c, '2d');
+        blobs.push(b64(new Uint8Array(orig.getImageData.value.call(g, 0, 0, c.width, c.height).data.buffer)));
+        pixels = blobs.length - 1;
+      }
+      ops.push(['canvas', id, c.width, c.height, pixels]);
+    }
+    return id;
+  };
+  const bitmapKey = (bmp) => {
+    if (bmKeys.has(bmp)) return bmKeys.get(bmp);
+    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, bmp.width, bmp.height).data;
+    const key = `${bmp.width}x${bmp.height}-${fnv(d).toString(16)}`;
+    bmKeys.set(bmp, key);
+    if (!sentBitmaps.has(key)) {
+      sentBitmaps.add(key);
+      newBitmaps[key] = { w: bmp.width, h: bmp.height, data: d };
+    }
+    return key;
+  };
+  const enc = (a) => {
+    if (a === undefined || a === null) return null;
+    if (typeof a !== 'object') return a;
+    if (a instanceof HTMLCanvasElement) return { canvas: cid(a) };
+    if (a instanceof ImageBitmap) return { bitmap: bitmapKey(a) };
+    if (a instanceof ImageData) {
+      blobs.push(b64(new Uint8Array(a.data.buffer, a.data.byteOffset, a.data.byteLength)));
+      return { imagedata: blobs.length - 1, w: a.width, h: a.height };
+    }
+    if (a instanceof CanvasGradient) return { grad: gradIds.get(a) };
+    return { unknown: a.constructor?.name ?? 'object' };
+  };
+  for (const name of Object.getOwnPropertyNames(P)) {
+    const d = Object.getOwnPropertyDescriptor(P, name);
+    if (typeof d.value === 'function' && name !== 'constructor') {
+      orig[name] = d;
+      const fn = d.value;
+      Object.defineProperty(P, name, {
+        ...d,
+        value: function (...args) {
+          if (!ops) return fn.apply(this, args);
+          const id = cid(this.canvas);
+          if (name === 'getTransform' || name === 'isPointInPath') return fn.apply(this, args);
+          const rec = [id, name, ...args.map(enc)];
+          ops.push(rec);
+          const r = fn.apply(this, args);
+          if (window.__n1checks && /^(drawImage|fill|stroke|fillRect|strokeRect|clearRect|fillText|strokeText|putImageData)$/.test(name) && this.canvas.width * this.canvas.height > 0)
+          {
+            const d = orig.getImageData.value.call(this, 0, 0, this.canvas.width, this.canvas.height).data;
+            const chk = [id, 'check', fnv(d)];
+            // DUMP=<canvas id>: also keep that canvas's pixels at each check (bench/tmp/n1/replay/dump-<op>.rgba).
+            if (window.__n1dump === id) {
+              blobs.push(b64(new Uint8Array(d.buffer)));
+              chk.push({ dump: blobs.length - 1, w: this.canvas.width, h: this.canvas.height });
+            }
+            ops.push(chk);
+          }
+          if (name === 'measureText') rec.push({ width: r.width });
+          else if (name === 'getImageData') rec.push({ hash: fnv(r.data) });
+          else if (name === 'createLinearGradient' || name === 'createRadialGradient') {
+            gradIds.set(r, nextGrad);
+            rec.push({ gradId: nextGrad++ });
+          }
+          return r;
+        },
+      });
+    } else if (d.set) {
+      orig[name] = d;
+      const set = d.set;
+      Object.defineProperty(P, name, {
+        ...d,
+        set: function (v) {
+          if (ops) ops.push([cid(this.canvas), 'set', name, enc(v)]);
+          return set.call(this, v);
+        },
+      });
+    }
+  }
+  const addStop = G.addColorStop;
+  G.addColorStop = function (o, c) {
+    if (ops) ops.push([-1, 'addColorStop', gradIds.get(this), o, c]);
+    return addStop.call(this, o, c);
+  };
+  for (const prop of ['width', 'height']) {
+    const d = Object.getOwnPropertyDescriptor(C, prop);
+    Object.defineProperty(C, prop, {
+      ...d,
+      set: function (v) {
+        if (ops) ops.push([cid(this), 'size', prop, v]);
+        return d.set.call(this, v);
+      },
+    });
+  }
+  const getContext = C.getContext;
+  getContextRaw = getContext;
+  C.getContext = function (...args) {
+    // The real call first: the context must be made with the caller's options (willReadFrequently), not by our
+    // pixel read in cid().
+    const r = getContext.apply(this, args);
+    if (args[0] === '2d') this.__n1had2d = true;
+    if (ops) {
+      const id = cid(this);
+      ops.push([id, 'getContext', this.width, this.height, JSON.stringify(args[1] ?? null)]);
+    }
+    return r;
+  };
+  // The flyer's last canvas: renderThumbnail turns it into a JPEG data URL right after drawing.
+  const toDataURL = C.toDataURL;
+  C.toDataURL = function (...args) {
+    if (ops) {
+      const g = getContext.call(this, '2d');
+      ops.push([cid(this), 'final']);
+      finalCanvas = { id: cid(this), w: this.width, h: this.height, data: b64(new Uint8Array(orig.getImageData.value.call(g, 0, 0, this.width, this.height).data.buffer)) };
+    }
+    return toDataURL.apply(this, args);
+  };
+  window.__n1rec = {
+    start() {
+      ops = [];
+      declared = new Set();
+      blobs = [];
+      newBitmaps = {};
+      finalCanvas = null;
+    },
+    stop() {
+      const r = { ops, blobs, final: finalCanvas, bitmapKeys: Object.keys(newBitmaps) };
+      ops = null;
+      return r;
+    },
+    /** One new bitmap as a lossless PNG (base64), then forgotten here. */
+    async bitmapPng(key) {
+      const { w, h, data } = newBitmaps[key];
+      const c = new OffscreenCanvas(w, h);
+      c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0);
+      const blob = await c.convertToBlob({ type: 'image/png' });
+      delete newBitmaps[key];
+      return b64(new Uint8Array(await blob.arrayBuffer()));
+    },
+  };
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-n1r-'));
+const app = spawn(path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe'), [], {
+  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222', FLYER_E2E_SAVE_DIR: tmp },
+  stdio: 'ignore',
+});
+const rows = [];
+try {
+  await new Promise((r) => setTimeout(r, 3000));
+  const { browser, page } = await attachDesktop();
+  await page.waitForFunction(() => !!window.__flyer?.ab, { timeout: 30000 });
+  const n = await page.evaluate(async (json, N) => {
+    const f = window.__flyer;
+    await f.openFromJson('braille.flyer', json);
+    const vs = f.useProject.getState().variants.filter((v) => v.recipe);
+    const step = Math.max(1, Math.floor(vs.length / N));
+    window.__n1 = vs.filter((_, i) => i % step === 0).slice(0, N);
+    return window.__n1.length;
+  }, fs.readFileSync(project, 'utf8'), N);
+  await page.evaluate(installRecorder);
+  // CHECKS=1: a hash of the canvas after every drawing call, so the replayer names the first one that differs.
+  if (process.env.CHECKS) await page.evaluate(() => (window.__n1checks = true));
+  if (process.env.DUMP) await page.evaluate((d) => (window.__n1dump = d), +process.env.DUMP);
+  for (let i = 0; i < n; i++) {
+    if (process.env.ONLY && +process.env.ONLY !== i) continue;
+    const rec = await page.evaluate(async (i, WIDTH) => {
+      const f = window.__flyer;
+      const v = window.__n1[i];
+      // Fonts and photos load before recording starts, so the trace is drawing only.
+      await f.renderThumbnail(v.doc, WIDTH, true);
+      window.__n1rec.start();
+      await f.renderThumbnail(v.doc, WIDTH, true);
+      const r = window.__n1rec.stop();
+      return JSON.stringify({ layout: v.recipe.templateId, ...r });
+    }, i, WIDTH);
+    const r = JSON.parse(rec);
+    for (const key of r.bitmapKeys) {
+      const file = path.join(dir, `bm-${key}.png`);
+      if (!fs.existsSync(file)) fs.writeFileSync(file, Buffer.from(await page.evaluate((k) => window.__n1rec.bitmapPng(k), key), 'base64'));
+    }
+    const name = `flyer-${String(i).padStart(2, '0')}`;
+    fs.writeFileSync(path.join(dir, `${name}.web.rgba`), Buffer.from(r.final.data, 'base64'));
+    fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ ops: r.ops, blobs: r.blobs, final: { id: r.final.id, w: r.final.w, h: r.final.h } }));
+    let report;
+    try {
+      report = JSON.parse(execFileSync(REPLAY, [path.join(dir, `${name}.json`), dir, path.join(ROOT, 'public/fonts'), path.join(dir, `${name}.skia.rgba`)], { maxBuffer: 1 << 26 }).toString());
+    } catch (e) {
+      report = { error: String(e.stderr ?? e).slice(0, 400) };
+    }
+    let diff = -1;
+    let max = 0;
+    if (!report.error) {
+      const a = fs.readFileSync(path.join(dir, `${name}.web.rgba`));
+      const b = fs.readFileSync(path.join(dir, `${name}.skia.rgba`));
+      diff = 0;
+      for (let p = 0; p < a.length; p += 4) {
+        const d = Math.max(Math.abs(a[p] - b[p]), Math.abs(a[p + 1] - b[p + 1]), Math.abs(a[p + 2] - b[p + 2]), Math.abs(a[p + 3] - b[p + 3]));
+        if (d) diff++;
+        max = Math.max(max, d);
+      }
+    }
+    const row = { i, layout: r.layout, ops: r.ops.length, identical: diff === 0, differing: diff, maxLevels: max, ...report };
+    rows.push(row);
+    console.log(JSON.stringify(row));
+  }
+  await browser.disconnect();
+} finally {
+  try {
+    execSync(`taskkill /pid ${app.pid} /T /F`, { stdio: 'ignore' });
+  } catch {
+    /* gone */
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+const summary = { project: path.relative(ROOT, project), width: WIDTH, flyers: rows.length, identical: rows.filter((r) => r.identical).length, errors: rows.filter((r) => r.error).length };
+console.log(JSON.stringify(summary));
+if (!process.env.ONLY) fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toLocaleDateString('sv')}-${os.arch()}-n1-replay${WIDTH === 320 ? "" : `-${WIDTH}`}.json`), JSON.stringify({ summary, rows }, null, 2) + '\n');

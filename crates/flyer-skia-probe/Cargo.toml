@@ -1,0 +1,25 @@
+[package]
+name = "flyer-skia-probe"
+version = "0.1.0"
+edition = "2021"
+description = "Native UI stage N1 experiment (docs/plans/platform/native-ui-plan.md): can Skia, set up like the browser's canvas, draw the same pixels as Konva in WebView2?"
+publish = false
+
+# Standalone, like the other crates.
+[workspace]
+
+[dependencies]
+skia-safe = { version = "0.159", features = ["textlayout"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+png = "0.17"
+
+[[bin]]
+name = "flyer-skia-replay"
+path = "src/bin/replay.rs"
+
+[profile.release]
+opt-level = 3
+
+[[bin]]
+name = "flyer-skia-decode"
+path = "src/bin/decode.rs"
