@@ -7,6 +7,7 @@
  *   npx tauri build --no-bundle
  *   cd crates/flyer-skia-probe; cargo build --release; cd ../..
  *   node scripts/bench/n1-replay.mjs            # N=<flyers> (default 60), WIDTH=<px> (default 320), ONLY=<index>
+ *   SET=cover node scripts/bench/n1-replay.mjs  # S5: flyers built to cover layouts, styles, fonts, odd text; PRINT=1: print size
  */
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,7 +20,8 @@ const WIDTH = +(process.env.WIDTH ?? 320);
 // Skia built from source like Chromium (native-ui-plan.md §6) when there; N1_PREBUILT=1 uses the skia-safe prebuilt.
 const BIN = (dir) => path.join(ROOT, 'crates/flyer-skia-probe', dir, 'release/flyer-skia-replay.exe');
 const REPLAY = !process.env.N1_PREBUILT && fs.existsSync(BIN('target/skia-src')) ? BIN('target/skia-src') : BIN('target');
-const dir = path.join(ROOT, 'bench/tmp/n1/replay');
+// Cover sets go to their own folder, so the batch traces (used by n1-stability.mjs) stay.
+const dir = path.join(ROOT, 'bench/tmp/n1', process.env.SET ? `replay-${process.env.SET}${process.env.PRINT ? '-print' : ''}` : 'replay');
 fs.mkdirSync(dir, { recursive: true });
 const outDir = path.join(ROOT, 'reference/test-shows/braille/output');
 const project = [path.join(outDir, 'braille.flyer'), ...fs.readdirSync(outDir).map((d) => path.join(outDir, d, 'braille.flyer'))]
@@ -206,6 +208,65 @@ function installRecorder() {
   };
 }
 
+/** In the page: the S5 coverage flyers (see SET=cover), kept in window.__n1 like the batch; returns how many. */
+async function buildCoverSet(print) {
+  const f = window.__flyer;
+  const st = f.useProject.getState();
+  const env = await f.buildEnv();
+  const base = st.variants.filter((v) => v.recipe);
+  const photos = [...new Set(base.map((v) => v.recipe.photoId))];
+  const pick = (k) => base.find((v) => v.recipe.photoId === photos[k % photos.length]).recipe;
+  const out = [];
+  const add = (label, recipe, show = st.show, extra = {}) => {
+    try {
+      const e = { ...env, ...(extra.presetId ? { presetId: extra.presetId } : {}) };
+      const doc = f.buildFlyer(recipe, show, st.assets, e);
+      out.push({ label, recipe, doc, ...(extra.width ? { width: extra.width } : {}) });
+    } catch (err) {
+      out.push({ label: `${label} (build failed: ${err.message})`, skip: true });
+    }
+  };
+  if (print) {
+    for (const [k, t] of ['poster', 'house', 'night', 'lineup'].entries()) {
+      const r = { ...pick(k), templateId: t };
+      delete r.format;
+      add(`print ${t}`, r, st.show, { presetId: 'tabloid', width: 3375 });
+    }
+    window.__n1 = out.filter((v) => !v.skip);
+    return window.__n1.length;
+  }
+  const templates = ['poster', 'house', 'editorial', 'lineup', 'night', 'admat', 'grid', 'collage', 'promo', 'centerpiece', 'cutout', 'logowall', 'settimes', 'runsheet'];
+  templates.forEach((t, k) => {
+    add(t, { ...pick(k), templateId: t });
+    add(`${t} 9:16`, { ...pick(k + 3), templateId: t, format: 'portrait-9x16' });
+  });
+  const styles = [
+    ['bw', { treatment: 'bw' }], ['duotone', { treatment: 'duotone' }], ['neon', { treatment: 'neon' }],
+    ['folds', { finish: 'folds' }], ['paper_folds', { finish: 'paper_folds' }], ['clean', { finish: 'clean' }],
+    ['no logo', { useLogo: false }], ['minimal', { density: 'minimal' }], ['left', { align: 'left' }],
+    ['no band name', { hideBandName: true }], ['inset', { placement: 'inset' }], ['zoomed in', { zoomIn: true }],
+    ['vhs-medium', { mirrorFaces: 'vhs-medium' }], ['blur-soft', { mirrorFaces: 'blur-soft' }], ['main colour 2', { mainColor: 2 }],
+  ];
+  styles.forEach(([name, patch], k) => {
+    for (const t of ['poster', 'house', 'night']) add(`${t} ${name}`, { ...pick(k * 3 + t.length), templateId: t, style: { ...pick(k * 3 + t.length).style, ...patch } });
+  });
+  env.fontPairs.forEach((fp, k) => {
+    for (const t of ['poster', 'house']) add(`${t} font ${fp.id}`, { ...pick(k + 1), templateId: t, style: { ...pick(k + 1).style, fontPairId: fp.id } });
+  });
+  // Text the batch never has: long names that wrap, accents, ñ, ·, $, and characters the fonts lack (fallback fonts).
+  const odd = {
+    ...st.show,
+    headliner: 'Los Ñandúes Ácidos de la Sierra',
+    eventName: 'Señal · Ruido · Ölé $ ¿Qué?',
+    venue: 'Café Tacuba «El Güero»',
+    support: [{ name: 'Mötley Crüe Tributo', origin: 'Saltillo' }, { name: 'Кино', origin: '' }, { name: '東京事変', origin: '' }, { name: 'Ελληνικά ★ ♥', origin: '' }],
+  };
+  ['poster', 'house', 'night', 'lineup', 'editorial'].forEach((t, k) => add(`${t} odd text`, { ...pick(k + 5), templateId: t, style: { ...pick(k + 5).style, useLogo: false } }, odd));
+  window.__n1 = out.filter((v) => !v.skip);
+  window.__n1skipped = out.filter((v) => v.skip).map((v) => v.label);
+  return window.__n1.length;
+}
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-n1r-'));
 const app = spawn(path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe'), [], {
   env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222', FLYER_E2E_SAVE_DIR: tmp },
@@ -216,7 +277,7 @@ try {
   await new Promise((r) => setTimeout(r, 3000));
   const { browser, page } = await attachDesktop();
   await page.waitForFunction(() => !!window.__flyer?.ab, { timeout: 30000 });
-  const n = await page.evaluate(async (json, N) => {
+  let n = await page.evaluate(async (json, N) => {
     const f = window.__flyer;
     await f.openFromJson('braille.flyer', json);
     const vs = f.useProject.getState().variants.filter((v) => v.recipe);
@@ -224,6 +285,11 @@ try {
     window.__n1 = vs.filter((_, i) => i % step === 0).slice(0, N);
     return window.__n1.length;
   }, fs.readFileSync(project, 'utf8'), N);
+  // SET=cover (stability test S5, native-ui-plan.md §7): instead of the project's batch, flyers built to cover what
+  // the batch doesn't: every layout, treatment, finish and font pair, logo/no logo, minimal, left-aligned, the
+  // mirror-face styles, zoomed in, 9:16, accents/ñ/·/$, glyphs the fonts lack, and print size (PRINT=1, at 1:1).
+  if (process.env.SET === 'cover') n = await page.evaluate(buildCoverSet, !!process.env.PRINT);
+  if (process.env.SET === 'cover') console.error(JSON.stringify({ cover: n, skipped: await page.evaluate(() => window.__n1skipped ?? []) }));
   await page.evaluate(installRecorder);
   // CHECKS=1: a hash of the canvas after every drawing call, so the replayer names the first one that differs.
   if (process.env.CHECKS) await page.evaluate(() => (window.__n1checks = true));
@@ -234,11 +300,12 @@ try {
       const f = window.__flyer;
       const v = window.__n1[i];
       // Fonts and photos load before recording starts, so the trace is drawing only.
-      await f.renderThumbnail(v.doc, WIDTH, true);
+      const width = v.width ?? WIDTH;
+      await f.renderThumbnail(v.doc, width, true);
       window.__n1rec.start();
-      await f.renderThumbnail(v.doc, WIDTH, true);
+      await f.renderThumbnail(v.doc, width, true);
       const r = window.__n1rec.stop();
-      return JSON.stringify({ layout: v.recipe.templateId, ...r });
+      return JSON.stringify({ layout: v.label ?? v.recipe.templateId, ...r });
     }, i, WIDTH);
     const r = JSON.parse(rec);
     for (const key of r.bitmapKeys) {
@@ -281,4 +348,4 @@ try {
 }
 const summary = { project: path.relative(ROOT, project), width: WIDTH, flyers: rows.length, identical: rows.filter((r) => r.identical).length, errors: rows.filter((r) => r.error).length };
 console.log(JSON.stringify(summary));
-if (!process.env.ONLY) fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toLocaleDateString('sv')}-${os.arch()}-n1-replay${WIDTH === 320 ? "" : `-${WIDTH}`}.json`), JSON.stringify({ summary, rows }, null, 2) + '\n');
+if (!process.env.ONLY) fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toLocaleDateString('sv')}-${os.arch()}-n1-replay${process.env.SET ? `-${process.env.SET}${process.env.PRINT ? '-print' : ''}` : ''}${WIDTH === 320 ? "" : `-${WIDTH}`}.json`), JSON.stringify({ summary, rows }, null, 2) + '\n');

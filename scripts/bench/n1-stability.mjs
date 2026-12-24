@@ -6,6 +6,15 @@
  *   node scripts/bench/n1-stability.mjs s1     # the browser repeats itself: each flyer 5x on the page + once in a render
  *                                              # worker (full size, software path); run it twice for the restart check.
  *                                              # Also compares with the pixels the recorder saw (S3, hooks on vs off).
+ *   node scripts/bench/n1-stability.mjs s7     # text measuring: every measureText the generator makes while it rebuilds
+ *                                              # the whole BRAILLE batch, replayed in Skia (bit-equal widths)
+ *   node scripts/bench/n1-stability.mjs s8     # long runs: every recorded trace (batch + cover sets) PASSES=3 times in
+ *                                              # ONE replayer process; same hashes each pass, memory/handles per pass
+ *   node scripts/bench/n1-stability.mjs s10    # regression guard: the recorded sets' browser pixels and Skia replays
+ *                                              # against the golden hashes (bench/results/n1-golden.json); exit 1 on any
+ *                                              # change. `s10 save` writes the golden file from the current recordings.
+ *                                              # Record again first (n1-replay.mjs, each set and size) to catch a
+ *                                              # WebView2 update; replay only to catch a Skia/replayer change.
  */
 import { execFile, execSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -23,9 +32,9 @@ const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).diges
 const traces = fs.readdirSync(DIR).filter((f) => /^flyer-\d+\.json$/.test(f)).sort();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-n1s-'));
 
-async function replay(trace, tag) {
+async function replay(trace, tag, dir = DIR) {
   const out = path.join(tmp, `${trace}.${tag}.rgba`);
-  await run(REPLAY, [path.join(DIR, trace), DIR, FONTS, out], { maxBuffer: 1 << 26 });
+  await run(REPLAY, [path.join(dir, trace), dir, FONTS, out], { maxBuffer: 1 << 26 });
   const h = hash(out);
   fs.rmSync(out);
   return h;
@@ -137,8 +146,151 @@ async function s1() {
   return { summary, rows, ok: (r) => r.pageStable && r.workerMatches && r.lastRunMatches !== false && r.recordedMatches !== false };
 }
 
+async function s7() {
+  const app = spawn(path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe'), [], {
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222', FLYER_E2E_SAVE_DIR: tmp },
+    stdio: 'ignore',
+  });
+  let calls;
+  try {
+    await new Promise((r) => setTimeout(r, 3000));
+    const { browser, page } = await attachDesktop();
+    await page.waitForFunction(() => !!window.__flyer?.ab, { timeout: 30000 });
+    calls = await page.evaluate(async (json) => {
+      const f = window.__flyer;
+      await f.openFromJson('braille.flyer', json);
+      const env = await f.buildEnv();
+      const st = f.useProject.getState();
+      const seen = new Map();
+      const orig = CanvasRenderingContext2D.prototype.measureText;
+      CanvasRenderingContext2D.prototype.measureText = function (text) {
+        const r = orig.call(this, text);
+        const key = `${this.font}|${this.fontKerning}|${text}`;
+        if (!seen.has(key)) seen.set(key, [this.font, this.fontKerning, text, r.width]);
+        return r;
+      };
+      let built = 0;
+      try {
+        for (const v of st.variants.filter((x) => x.recipe)) {
+          f.buildFlyer(v.recipe, st.show, st.assets, env);
+          built++;
+        }
+      } finally {
+        CanvasRenderingContext2D.prototype.measureText = orig;
+      }
+      return { built, calls: [...seen.values()] };
+    }, fs.readFileSync(project(), 'utf8'));
+    await browser.disconnect();
+  } finally {
+    try {
+      execSync(`taskkill /pid ${app.pid} /T /F`, { stdio: 'ignore' });
+    } catch {
+      /* gone */
+    }
+  }
+  const ops = [['canvas', 1, 300, 150, null]];
+  for (const [font, kerning, text, width] of calls.calls) ops.push([1, 'set', 'font', font], [1, 'set', 'fontKerning', kerning], [1, 'measureText', text, { width }]);
+  ops.push([1, 'final']);
+  const trace = path.join(tmp, 's7.json');
+  fs.writeFileSync(trace, JSON.stringify({ ops, blobs: [] }));
+  const { stdout } = await run(REPLAY, [trace, tmp, FONTS, path.join(tmp, 's7.rgba')], { maxBuffer: 1 << 26, env: { ...process.env, N1_MEASURE_ALL: '1' } });
+  const report = JSON.parse(stdout);
+  const rows = report.measureFirst.filter((m) => !m.same);
+  const summary = { test: 'S7', flyersBuilt: calls.built, distinctMeasures: report.measureText, mismatches: report.measureMismatch, missingGlyphs: report.missingGlyphs, unsupported: report.unsupported };
+  return { summary, rows, ok: () => false };
+}
+
+async function s8() {
+  const passes = +(process.env.PASSES ?? 3);
+  const dirs = ['replay', 'replay-cover', 'replay-cover-print'].map((d) => path.join(ROOT, 'bench/tmp/n1', d)).filter((d) => fs.existsSync(d));
+  const items = dirs.flatMap((d) => fs.readdirSync(d).filter((f) => /^flyer-\d+\.json$/.test(f)).sort().map((f) => `${path.join(d, f)}\t${d}`));
+  const list = path.join(tmp, 's8.txt');
+  fs.writeFileSync(list, items.join('\n'));
+  const child = spawn(REPLAY, ['--batch', list, FONTS, String(passes)], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const sample = () => {
+    try {
+      const out = execSync(`powershell -NoProfile -Command "$p = Get-Process -Id ${child.pid}; '{0} {1} {2}' -f $p.WorkingSet64, $p.PrivateMemorySize64, $p.HandleCount"`).toString().trim().split(' ').map(Number);
+      return { workingSetMB: Math.round(out[0] / 1048576), privateMB: Math.round(out[1] / 1048576), handles: out[2] };
+    } catch {
+      return null;
+    }
+  };
+  const hashes = new Map();
+  const perPass = [];
+  let peak = 0;
+  const timer = setInterval(() => {
+    const m = sample();
+    if (m) peak = Math.max(peak, m.privateMB);
+  }, 2000);
+  let buf = '';
+  child.stdout.on('data', (d) => {
+    buf += d;
+    let k;
+    while ((k = buf.indexOf('\n')) >= 0) {
+      const line = JSON.parse(buf.slice(0, k));
+      buf = buf.slice(k + 1);
+      if (line.done) perPass.push({ pass: line.pass, ms: line.ms, ...sample() });
+      else {
+        if (!hashes.has(line.trace)) hashes.set(line.trace, []);
+        hashes.get(line.trace).push(line.hash);
+      }
+    }
+  });
+  const code = await new Promise((r) => child.on('close', r));
+  clearInterval(timer);
+  const rows = [...hashes].map(([trace, h]) => ({ trace: path.relative(ROOT, trace), hashes: h, stable: h.length === passes && h.every((x) => x === h[0]) }));
+  const summary = { test: 'S8', exitCode: code, flyers: rows.length, passes, stable: rows.filter((r) => r.stable).length, perPass, peakPrivateMB: peak };
+  return { summary, rows, ok: (r) => r.stable };
+}
+
+/** The recorded sets: folder → what n1-replay.mjs records into it (set, size). */
+function recordedSets() {
+  const base = path.join(ROOT, 'bench/tmp/n1');
+  return fs
+    .readdirSync(base)
+    .filter((d) => /^replay(-|$)/.test(d) && fs.statSync(path.join(base, d)).isDirectory())
+    .map((d) => {
+      const files = fs.readdirSync(path.join(base, d)).filter((f) => /^flyer-\d+\.json$/.test(f)).sort();
+      return { name: d, dir: path.join(base, d), files };
+    })
+    .filter((s) => s.files.length);
+}
+
+async function s10() {
+  const goldenFile = path.join(ROOT, 'bench/results/n1-golden.json');
+  const sets = recordedSets();
+  const current = {};
+  for (const set of sets) {
+    for (const f of set.files) {
+      const web = path.join(set.dir, f.replace('.json', '.web.rgba'));
+      if (!fs.existsSync(web)) continue;
+      const len = fs.statSync(web).size;
+      current[`${set.name}/${f.replace('.json', '')}`] = { web: hash(web), bytes: len, trace: path.join(set.dir, f), dir: set.dir };
+    }
+  }
+  if (process.argv[3] === 'save') {
+    const golden = Object.fromEntries(Object.entries(current).map(([k, v]) => [k, { pixels: v.web, bytes: v.bytes }]));
+    fs.writeFileSync(goldenFile, JSON.stringify({ note: 'N1 golden hashes (native-ui-plan.md §7 S10): sha256/16 of the browser\'s final RGBA pixels per recorded flyer', saved: new Date().toLocaleDateString('sv'), flyers: golden }, null, 2) + '\n');
+    return { summary: { test: 'S10', saved: Object.keys(golden).length, file: path.relative(ROOT, goldenFile) }, rows: [] };
+  }
+  const golden = JSON.parse(fs.readFileSync(goldenFile, 'utf8')).flyers;
+  const rows = [];
+  for (const [key, g] of Object.entries(golden)) {
+    const c = current[key];
+    if (!c) {
+      rows.push({ flyer: key, missing: true });
+      continue;
+    }
+    rows.push({ flyer: key, browser: c.web === g.pixels, skia: (await replay(path.basename(c.trace), 'g', c.dir)) === g.pixels });
+  }
+  const summary = { test: 'S10', golden: rows.length, browserSame: rows.filter((r) => r.browser).length, skiaSame: rows.filter((r) => r.skia).length, missing: rows.filter((r) => r.missing).length };
+  const failed = rows.some((r) => !r.browser || !r.skia);
+  process.exitCode = failed ? 1 : 0;
+  return { summary, rows, ok: (r) => r.browser && r.skia };
+}
+
 const which = process.argv[2] ?? 's2';
-const result = await { s1, s2 }[which]();
+const result = await { s1, s2, s7, s8, s10 }[which]();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify(result.summary));
 const ok = result.ok ?? ((r) => r.stable && r.matchesWeb);

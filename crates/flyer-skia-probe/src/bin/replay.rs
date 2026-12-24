@@ -35,6 +35,9 @@ enum Style {
 #[derive(Clone)]
 struct FontSpec {
     family: String,
+    /// The other families in the CSS list, generics mapped to Chromium's Windows defaults; ends with the standard
+    /// font (Times New Roman) when the list names no generic, like Blink's font fallback list.
+    rest: Vec<String>,
     weight: i32,
     italic: bool,
     size: f32,
@@ -78,7 +81,7 @@ impl Default for State {
             shadow_y: 0.0,
             shadow_blur: 0.0,
             shadow_color: Color4f::new(0.0, 0.0, 0.0, 0.0),
-            font: FontSpec { family: "sans-serif".into(), weight: 400, italic: false, size: 10.0 },
+            font: FontSpec { family: "Arial".into(), rest: vec![], weight: 400, italic: false, size: 10.0 },
             align: "start".into(),
             baseline: "alphabetic".into(),
             kerning: true,
@@ -169,13 +172,31 @@ fn parse_color(s: &str) -> Option<Color4f> {
 }
 
 /// Konva's font string: "<style> <variant> <weight> <size>px <family>" (some parts optional).
+/// Chromium's default generic families on Windows (standard = serif = Times New Roman).
+fn generic(name: &str) -> Option<&'static str> {
+    match name.to_ascii_lowercase().as_str() {
+        "sans-serif" | "system-ui" => Some("Arial"),
+        "serif" => Some("Times New Roman"),
+        "monospace" => Some("Consolas"),
+        "cursive" => Some("Comic Sans MS"),
+        "fantasy" => Some("Impact"),
+        _ => None,
+    }
+}
+
 fn parse_font(s: &str) -> Option<FontSpec> {
     let px = s.find("px ")?;
     let head = &s[..px];
-    let family = s[px + 3..].split(',').next()?.trim().trim_matches('"').trim_matches('\'').to_string();
+    let names: Vec<String> = s[px + 3..].split(',').map(|f| f.trim().trim_matches('"').trim_matches('\'').to_string()).filter(|f| !f.is_empty()).collect();
+    let has_generic = names.iter().any(|n| generic(n).is_some());
+    let mut fams: Vec<String> = names.iter().map(|n| generic(n).unwrap_or(n).to_string()).collect();
+    if !has_generic {
+        fams.push("Times New Roman".into());
+    }
+    let family = fams.remove(0);
     let mut toks: Vec<&str> = head.split_whitespace().collect();
     let size: f32 = toks.pop()?.parse().ok()?;
-    let mut spec = FontSpec { family, weight: 400, italic: false, size };
+    let mut spec = FontSpec { family, rest: fams, weight: 400, italic: false, size };
     for t in toks {
         match t {
             "italic" | "oblique" => spec.italic = true,
@@ -200,10 +221,10 @@ struct Fonts {
 
 impl Fonts {
     /// The typeface for a spec, and whether Blink would embolden it (bold asked, only a light face there).
-    fn get(&mut self, f: &FontSpec) -> (Typeface, bool) {
+    fn get(&mut self, f: &FontSpec) -> Option<(Typeface, bool)> {
         let key = (f.family.to_ascii_lowercase(), f.weight, f.italic);
         if let Some(t) = self.cache.get(&key) {
-            return t.clone();
+            return Some(t.clone());
         }
         let faces: Vec<_> = self.bundled.iter().filter(|b| b.0.eq_ignore_ascii_case(&f.family) && b.2 == f.italic).collect();
         let r = if !faces.is_empty() {
@@ -224,17 +245,43 @@ impl Fonts {
                 skia_safe::font_style::Width::NORMAL,
                 if f.italic { skia_safe::font_style::Slant::Italic } else { skia_safe::font_style::Slant::Upright },
             );
-            let tf = self.mgr.match_family_style(&f.family, style).expect("system font");
+            let mut tf = match self.mgr.match_family_style(&f.family, style) {
+                Some(t) => t,
+                None => return None,
+            };
+            // A variable system font (Bahnschrift): WebView2 doesn't use its named instances (Bold, SemiBold...).
+            // It draws the default face, with the fake bold for 600 and up, like any family without a bold face.
+            // Found in S5 (native-ui-plan.md §7): identical that way, 3,350 pixels off with the Bold instance.
+            // Checked for 700 only; lighter weights are assumed to get the default face too.
+            let wght = skia_safe::FourByteTag::from_chars('w', 'g', 'h', 't');
+            if tf.variation_design_parameters().map_or(false, |a| a.iter().any(|x| x.tag == wght)) && !env_flag("N1_DWRITE_INSTANCES") {
+                tf = self
+                    .mgr
+                    .match_family_style(&f.family, FontStyle::new(skia_safe::font_style::Weight::NORMAL, style.width(), style.slant()))
+                    .unwrap_or(tf);
+            }
+            if std::env::var_os("N1_FONT_DEBUG").is_some() {
+                eprintln!("font {} {}: style weight {} position {:?}", f.family, f.weight, *tf.font_style().weight(), tf.variation_design_position());
+            }
             let bold = f.weight >= 600 && *tf.font_style().weight() < 600;
             (tf, bold)
         };
         self.cache.insert(key, r.clone());
-        r
+        Some(r)
     }
 }
 
-/// Glyphs and positions of a run, shaped with HarfBuzz word by word like Blink's CachingWordShaper.
-fn shape(text: &str, font: &Font, kerning: bool) -> (Vec<GlyphId>, Vec<Point>, f32) {
+/// One font's glyphs in a shaped string (a fallback font gets its own run).
+struct Run {
+    font: Font,
+    glyphs: Vec<GlyphId>,
+    pos: Vec<Point>,
+}
+
+/// Shaped with HarfBuzz word by word like Blink's CachingWordShaper. Each character takes the first font that has
+/// it: `font`, then `fallbacks` (the CSS list), then DirectWrite's system fallback (`mgr`), like Blink's font
+/// fallback list. Returns the runs and the width.
+fn shape(text: &str, font: &Font, fallbacks: &[Font], kerning: bool, mgr: &FontMgr, bold: bool) -> (Vec<Run>, f32) {
     let mut segs: Vec<&str> = Vec::new();
     let mut start = 0;
     for (i, c) in text.char_indices() {
@@ -249,38 +296,86 @@ fn shape(text: &str, font: &Font, kerning: bool) -> (Vec<GlyphId>, Vec<Point>, f
     if start < text.len() {
         segs.push(&text[start..]);
     }
-    let mut glyphs = Vec::new();
-    let mut pos = Vec::new();
+    // The font for one character.
+    let mut system: Vec<Font> = Vec::new();
+    let mut pick = |c: char| -> Font {
+        if font.unichar_to_glyph(c as i32) != 0 || c == ' ' {
+            return font.clone();
+        }
+        if let Some(f) = fallbacks.iter().chain(system.iter()).find(|f| f.unichar_to_glyph(c as i32) != 0) {
+            return f.clone();
+        }
+        let tf = font.typeface();
+        let name = tf.family_name();
+        // Blink's Windows fallback picks Han characters' font by script (Microsoft YaHei for a non-CJK page; found in
+        // S5, native-ui-plan.md §7: DirectWrite alone gives Yu Gothic UI). Everything else: DirectWrite's fallback.
+        let han = matches!(c as u32, 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x3134f);
+        let by_script = if han { mgr.match_family_style("Microsoft YaHei", tf.font_style()).filter(|t| t.unichar_to_glyph(c as i32) != 0) } else { None };
+        // DirectWrite's character fallback can hand back a simulated bold face (wider advances); Blink uses the
+        // family's real face and its own fake bold, so look the family up again (no simulations, SkUserConfig.h).
+        let found = by_script.or_else(|| {
+            mgr.match_family_style_character(&name, tf.font_style(), &[], c as i32)
+                .map(|t| mgr.match_family_style(&t.family_name(), tf.font_style()).filter(|r| r.unichar_to_glyph(c as i32) != 0).unwrap_or(t))
+        });
+        if std::env::var_os("N1_FONT_DEBUG").is_some() {
+            eprintln!("fallback {:?} -> {:?}", c, found.as_ref().map(|t| t.family_name()));
+        }
+        match found {
+            Some(t) => {
+                let mut f = font.clone();
+                // Blink's fake bold for a fallback face that isn't bold.
+                f.set_embolden(bold && *t.font_style().weight() < 600);
+                f.set_typeface(t);
+                system.push(f.clone());
+                f
+            }
+            None => font.clone(),
+        }
+    };
+    let mut runs = Vec::new();
     let mut x = 0.0f32;
     // Width like Blink: each word's advances are summed exactly and rounded to float once (patched SkShaper,
     // native-ui-plan.md §6), then the words are added up in float.
     let shaper = skia_safe::Shaper::new(None);
+    // fontKerning "none": Blink turns HarfBuzz's kern feature off.
+    let kern_off = [skia_safe::shaper::Feature { tag: u32::from_be_bytes(*b"kern"), value: 0, start: 0, end: usize::MAX }];
+    let features: &[skia_safe::shaper::Feature] = if kerning { &[] } else { &kern_off };
     for seg in segs {
+        // Split the word where the font changes.
+        let mut parts: Vec<(Font, &str)> = Vec::new();
+        let mut from = 0;
+        let mut cur: Option<Font> = None;
+        for (i, c) in seg.char_indices() {
+            let f = pick(c);
+            if let Some(p) = &cur {
+                if p.typeface().unique_id() != f.typeface().unique_id() || p.is_embolden() != f.is_embolden() {
+                    parts.push((p.clone(), &seg[from..i]));
+                    from = i;
+                }
+            }
+            cur = Some(f);
+        }
+        if let Some(p) = cur {
+            parts.push((p, &seg[from..]));
+        }
         // The word starts at `x`: SkShaper adds the exact in-word advance to it and rounds once, like Blink.
         let mut c = Collect { start: x, ..Default::default() };
-        if kerning {
-            shaper.shape(seg, font, true, 1e6, &mut c);
-        } else {
-            // fontKerning "none": Blink turns HarfBuzz's kern feature off.
-            let tag = u32::from_be_bytes(*b"kern");
-            let features = [skia_safe::shaper::Feature { tag, value: 0, start: 0, end: usize::MAX }];
-            let mut fi = skia_safe::Shaper::new_trivial_font_run_iterator(font, seg.len());
-            let mut bi = skia_safe::Shaper::new_bidi_run_iterator(seg, 0).expect("bidi");
-            let mut si = skia_safe::Shaper::new_hb_icu_script_run_iterator(seg);
-            let mut li = skia_safe::Shaper::new_std_language_run_iterator(seg).expect("language");
-            shaper.shape_with_iterators_and_features(seg, &mut fi, &mut bi, &mut si, &mut li, &features, 1e6, &mut c);
+        for (f, part) in parts {
+            let mut fi = skia_safe::Shaper::new_trivial_font_run_iterator(&f, part.len());
+            let mut bi = skia_safe::Shaper::new_bidi_run_iterator(part, 0).expect("bidi");
+            let mut si = skia_safe::Shaper::new_hb_icu_script_run_iterator(part);
+            let mut li = skia_safe::Shaper::new_std_language_run_iterator(part).expect("language");
+            shaper.shape_with_iterators_and_features(part, &mut fi, &mut bi, &mut si, &mut li, features, 1e6, &mut c);
         }
-        glyphs.extend(c.glyphs);
-        pos.extend(c.positions);
+        runs.extend(c.runs);
         x += c.x;
     }
-    (glyphs, pos, x)
+    (runs, x)
 }
 
 #[derive(Default)]
 struct Collect {
-    glyphs: Vec<GlyphId>,
-    positions: Vec<Point>,
+    runs: Vec<Run>,
     run_g: Vec<GlyphId>,
     run_p: Vec<Point>,
     x: f32,
@@ -297,8 +392,7 @@ impl skia_safe::shaper::RunHandler for Collect {
         skia_safe::shaper::run_handler::Buffer::new(&mut self.run_g, &mut self.run_p, Point::new(self.start + self.x, 0.0))
     }
     fn commit_run_buffer(&mut self, info: &skia_safe::shaper::run_handler::RunInfo) {
-        self.glyphs.extend_from_slice(&self.run_g);
-        self.positions.extend_from_slice(&self.run_p);
+        self.runs.push(Run { font: info.font.clone(), glyphs: std::mem::take(&mut self.run_g), pos: std::mem::take(&mut self.run_p) });
         self.x += info.advance.x;
     }
     fn commit_line(&mut self) {}
@@ -487,16 +581,28 @@ impl Ctx {
         None
     }
 
-    fn font_for(&mut self, st: &State) -> Font {
-        let (tf, embolden) = self.fonts.get(&st.font);
+    /// The font, then the fallback list's fonts (see `FontSpec::rest`).
+    fn font_for(&mut self, st: &State) -> (Font, Vec<Font>) {
         let size = if env_flag("N1_EXACT_SIZE") { st.font.size } else { ((st.font.size * 100.0) as u32) as f32 / 100.0 };
-        let mut font = Font::from_typeface(tf, size);
-        font.set_edging(Edging::SubpixelAntiAlias);
-        font.set_subpixel(true);
-        font.set_hinting(FontHinting::Slight);
-        font.set_baseline_snap(true);
-        font.set_embolden(embolden);
-        font
+        let make = |tf: Typeface, embolden: bool| {
+            let mut font = Font::from_typeface(tf, size);
+            font.set_edging(Edging::SubpixelAntiAlias);
+            font.set_subpixel(true);
+            font.set_hinting(FontHinting::Slight);
+            font.set_baseline_snap(true);
+            font.set_embolden(embolden);
+            font
+        };
+        let mut list: Vec<Font> = std::iter::once(st.font.family.clone())
+            .chain(st.font.rest.iter().cloned())
+            .filter_map(|family| self.fonts.get(&FontSpec { family, rest: vec![], ..st.font.clone() }).map(|(tf, b)| make(tf, b)))
+            .collect();
+        if list.is_empty() {
+            self.note(format!("font {} missing", st.font.family));
+            list.push(make(self.fonts.mgr.legacy_make_typeface(None, FontStyle::normal()).expect("default typeface"), false));
+        }
+        let first = list.remove(0);
+        (first, list)
     }
 
     fn run(&mut self, op: &[Value], index: usize) {
@@ -676,9 +782,9 @@ impl Ctx {
                 if st.baseline != "alphabetic" {
                     self.note(format!("textBaseline {}", st.baseline));
                 }
-                let font = self.font_for(&st);
-                let (glyphs, pos, width) = shape(&text, &font, st.kerning);
-                self.missing_glyphs += glyphs.iter().filter(|g| **g == 0).count() as u32;
+                let (font, fallbacks) = self.font_for(&st);
+                let (runs, width) = shape(&text, &font, &fallbacks, st.kerning, &self.fonts.mgr, st.font.weight >= 600);
+                self.missing_glyphs += runs.iter().flat_map(|r| r.glyphs.iter()).filter(|g| **g == 0).count() as u32;
                 let dx = match st.align.as_str() {
                     "center" => -width / 2.0,
                     "right" | "end" => -width,
@@ -689,25 +795,17 @@ impl Ctx {
                     self.stroke_paint(&mut paint, &st);
                 }
                 let origin = Point::new(x + dx, y);
-                if name == "strokeText" && env_flag("N1_STROKE_PATH") {
-                    // Experiment: stroke the glyph outlines as one path instead of drawing a stroked text blob.
-                    let mut pb = skia_safe::PathBuilder::new();
-                    for (g, q) in glyphs.iter().zip(pos.iter()) {
-                        if let Some(gp) = font.get_path(*g) {
-                            pb.add_path_with_offset(&gp, (origin.x + q.x, origin.y + q.y), None);
-                        }
+                self.draw_with_shadow(id, false, &mut |c, p| {
+                    for r in &runs {
+                        c.draw_glyphs_at(&r.glyphs[..], &r.pos[..], origin, &r.font, p);
                     }
-                    let path = pb.detach();
-                    self.draw_with_shadow(id, false, &mut |c, p| { c.draw_path(&path, p); }, &paint);
-                } else {
-                    self.draw_with_shadow(id, false, &mut |c, p| { c.draw_glyphs_at(&glyphs[..], &pos[..], origin, &font, p); }, &paint);
-                }
+                }, &paint);
             }
             "measureText" => {
                 let text = a[0].as_str().unwrap_or("").to_string();
                 let st = self.canvases[&id].state.clone();
-                let font = self.font_for(&st);
-                let (_, _, width) = shape(&text, &font, st.kerning);
+                let (font, fallbacks) = self.font_for(&st);
+                let (_, width) = shape(&text, &font, &fallbacks, st.kerning, &self.fonts.mgr, st.font.weight >= 600);
                 let web = a.last().and_then(|v| v.get("width")).map(num).unwrap_or(f64::NAN);
                 self.measure_count += 1;
                 // N1_MEASURE_ALL=1: list every measureText (for width probes), not just the first 8 mismatches.
@@ -949,10 +1047,10 @@ impl Ctx {
     }
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    let trace: Value = serde_json::from_str(&std::fs::read_to_string(&args[1]).unwrap()).unwrap();
-    let fonts_json: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/fonts.json", args[3])).unwrap()).unwrap();
+/// Replays one trace: the final pixels and the report.
+fn replay(trace_file: &str, bitmap_dir: &str, fonts_dir: &str) -> (Vec<u8>, Value) {
+    let trace: Value = serde_json::from_str(&std::fs::read_to_string(trace_file).unwrap()).unwrap();
+    let fonts_json: Value = serde_json::from_str(&std::fs::read_to_string(format!("{fonts_dir}/fonts.json")).unwrap()).unwrap();
     let bundled = fonts_json["faces"]
         .as_array()
         .unwrap()
@@ -965,8 +1063,8 @@ fn main() {
         canvases: HashMap::new(),
         grads: HashMap::new(),
         bitmaps: HashMap::new(),
-        bitmap_dir: args[2].clone(),
-        fonts: Fonts { mgr: FontMgr::new(), bundled, dir: args[3].clone(), cache: HashMap::new() },
+        bitmap_dir: bitmap_dir.to_string(),
+        fonts: Fonts { mgr: FontMgr::new(), bundled, dir: fonts_dir.to_string(), cache: HashMap::new() },
         blobs,
         unsupported: BTreeMap::new(),
         measure_mismatch: 0,
@@ -984,15 +1082,45 @@ fn main() {
         ctx.run(op.as_array().unwrap(), i);
     }
     let px = ctx.final_px.take().expect("no final op in the trace");
+    let report = json!({
+        "measureText": ctx.measure_count, "measureMismatch": ctx.measure_mismatch, "measureFirst": ctx.measure_first,
+        "getImageData": ctx.get_count, "getMismatch": ctx.get_mismatch, "getFirstOp": ctx.get_first,
+        "missingGlyphs": ctx.missing_glyphs, "checkFail": ctx.check_fail, "checkFirst": ctx.check_first, "unsupported": ctx.unsupported,
+    });
+    (px, report)
+}
+
+/// FNV-1a, 64-bit, of the final pixels (the batch mode's per-flyer hash).
+fn fnv64(d: &[u8]) -> u64 {
+    let mut h = 0xcbf29ce484222325u64;
+    for &b in d {
+        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    // flyer-skia-replay --batch <list file> <fonts dir> <passes>: stability test S8 (native-ui-plan.md §7). Replays
+    // every trace in the list (one "trace<TAB>bitmap dir" per line) `passes` times in this one process, printing a
+    // JSON line per flyer and pass, so a long-running renderer's pixels, memory and handles can be watched.
+    if args.get(1).map(String::as_str) == Some("--batch") {
+        let list = std::fs::read_to_string(&args[2]).unwrap();
+        let passes: usize = args[4].parse().unwrap();
+        let items: Vec<(&str, &str)> = list.lines().filter(|l| !l.trim().is_empty()).map(|l| l.split_once('\t').unwrap()).collect();
+        for pass in 0..passes {
+            let t0 = std::time::Instant::now();
+            for (trace, dir) in &items {
+                let (px, _) = replay(trace, dir, &args[3]);
+                println!("{}", json!({ "pass": pass, "trace": trace, "hash": format!("{:016x}", fnv64(&px)) }));
+            }
+            println!("{}", json!({ "pass": pass, "done": true, "ms": t0.elapsed().as_millis() as u64 }));
+        }
+        return;
+    }
+    let (px, report) = replay(&args[1], &args[2], &args[3]);
     std::fs::write(&args[4], px).unwrap();
-    println!(
-        "{}",
-        json!({
-            "measureText": ctx.measure_count, "measureMismatch": ctx.measure_mismatch, "measureFirst": ctx.measure_first,
-            "getImageData": ctx.get_count, "getMismatch": ctx.get_mismatch, "getFirstOp": ctx.get_first,
-            "missingGlyphs": ctx.missing_glyphs, "checkFail": ctx.check_fail, "checkFirst": ctx.check_first, "unsupported": ctx.unsupported,
-        })
-    );
+    println!("{report}");
 }
 
 fn base64_decode(s: &str) -> Vec<u8> {
