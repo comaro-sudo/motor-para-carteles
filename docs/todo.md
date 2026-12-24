@@ -1,19 +1,36 @@
 # TODO
 
-## What's left (updated 2026-12-23, after U3 phase 1)
+## What's left (updated 2026-12-23, after the N1 identity results)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
 - Nothing right now.
 
-### 2. Next (user, 2026-12-19; the whole list done 2026-12-22/23, ending with Rust UI U2, the U4 prototype and U3 phase 1)
-Everything visible gets before/after pictures first; the app changes only after the user's yes.
-- Nothing queued. Everything below waits for a trigger or for someone else; new work comes from the user (or from reviewing a new show's flyers).
+### 2. Next: the full native Rust UI (user, 2026-12-23: "start now"; plan `plans/platform/native-ui-plan.md`)
+Outputs must stay identical to today's. Toolkit: try both egui and Slint with real tests, then pick. The Tauri app stays the shipped app until N5 is accepted. Everything visible gets before/after pictures first.
+
+**N1, the deciding experiment: can Skia set up like Chromium draw exactly what WebView2 draws?** So far, yes, on everything checked. Skia m159 is built from source (`C:\proyectos\skia-m159`; patches in `crates/flyer-skia-probe/skia-patches/`). Committed `8e04a01`.
+- Done: 60/60 BRAILLE flyers pixel-identical at 320 px and 1080 px, with 0 failed per-call checks; measureText 12,742/12,742 bit-equal; filter reads 49/49; photo decoding 74/74 (Skia's codecs); stability tests S1–S4 pass (plan §7 "Results").
+- [ ] **S5 coverage:** every layout (the 60 cover only house 28, poster 14, night 11 and lineup 7; not yet the `extra.ts` layouts such as cut-out, tour admat and logo walls, nor editorial, the set-times and running-order images), mirrored, grain, paper + folds, dark, all 8 font families, long names that wrap, accents/ñ/·/$, missing glyphs (fallback fonts), SVG logos, cut-out masks, every filter, shadows on text and photos, arc text, tape, labels, QR codes, 9:16. Needs a second show or made-up test flyers.
+- [ ] **S6 print size:** the largest print export, with bleed.
+- [ ] **S7 a full batch:** every measureText of a ~345-flyer batch, browser vs Skia.
+- [ ] **S8 long runs:** a full batch 3× in a row in the replayer; same hashes, no memory or handle growth.
+- [ ] **S9 machine drift:** S1–S4 on an x64 PC (needs one); record the WebView2 version with each result; rerun when WebView2 moves to a new Skia milestone.
+- [ ] **S10 regression guard:** per-flyer golden hashes of today's BRAILLE outputs in `bench/results/`, plus an automated replay-and-compare check.
+- [ ] Find out why `CHECKS=1` recording runs sometimes lose the WebView2 page (twice at flyer 14 at 320 px; a third run passed, peak 2.5 GB in one WebView2 process). Probably the test harness, not the renderer.
+- [ ] Decide how the native renderer gets the Skia build: a vendored patched source tree with a scripted build (LLVM + Ninja, about 1 h from cold), or prebuilt libraries kept in the repo/a release. The prebuilt skia-safe binaries can't be used (0/60: legacy blitter, rounding).
+
+**After N1 (plan §3), each with checks and sheets:**
+- [ ] **N1 proper, the renderer:** grow the replayer into one crate `flyer-render` that draws a `FlyerDoc` directly (everything Konva draws today), not a recorded trace. Compare it with today's outputs.
+- [ ] **N2:** the model and generator in Rust (U3 phases 2–5), byte for byte against the TypeScript, first with the browser's measurer, then with the native one.
+- [ ] **N3:** the native shell (egui vs Slint test first): open/save, Show details, photo import, gallery, export.
+- [ ] **N4:** the native editor (selection, move/resize/rotate, snapping, text editing, layers, inspector, undo).
+- [ ] **N5:** parity with every dialog, e2e tests for the native app, installer, the start/RAM/scroll A/B, and the user's yes.
 
 ### 3. Later (each waits for its trigger)
 - [ ] Rust UI U3 phases 2–5 (the rest of the model and the generator in Rust, about 2–3 weeks): **stopped after phase 1** (user, 2026-12-23; phase 1 kept, `wasmModel` off). Look again if the batch build (1.3–2.1 s for ~345 flyers) becomes a felt wait (`plans/performance/rust-ui-port-plan.md` §4g).
 - [ ] Rust round 2 leftovers (`plans/performance/rust-ab-round-2-plan.md`): **R2** batched edge-strip/tile face runs in Rust (if import gets slow on big folders); **R5** generator hot spots (if the batch build, now 1.3–2.1 s for ~345 flyers, grows); **R7** `mirrorFaces` in WASM for the editor (if redraws feel slow). R6 is moot (native thumbnails are off).
-- [ ] Full native Rust UI: **started 2026-12-23** (user: "start now"; outputs must stay identical), plan `plans/platform/native-ui-plan.md`. Stage N1 (deciding experiment): with Skia m159 built from source with Chromium's settings (`C:\proyectos\skia-m159`, patched), **60/60 BRAILLE thumbnails pixel-identical** to WebView2 (2026-12-23). measureText widths bit-equal too (12,742 of 12,742). 1080 px exports 60/60, photo decoding 74/74 (Skia's codecs), stability tests S1–S4 pass. Left in N1: S5 coverage (every template, font, filter, fallback glyphs, SVG logos), print size, S7 on a full ~345-flyer batch, S8 long runs, S9 an x64 PC, S10 golden-hash guard; the occasional WebView2 page loss in `CHECKS=1` runs (plan §7). Prototype `crates/flyer-gallery-native` kept.
+- [ ] Native UI U4 prototype `crates/flyer-gallery-native`: kept for reference (the native UI work is in §2 now).
 - [ ] Native import re-test (R4): low value, its analysis isn't identical (36/38).
 - [ ] The instrument model is slow in the web workers (2–4.6 s a photo with WASM; native is about 8× faster but not identical, check 2026-12-23). Only photos with ≥ 6 people run it, so it rarely matters. Ideas if it does: the full-precision model in the web path (42 MB), or ask the user for an exception like `nativeMasks` (native heads/instruments are about 4× / 8× faster, with slightly different boxes).
 - [ ] Zoomed-in poster of `braille-live-full-stage-purple` cuts the guitarist at the right edge (seen 2026-12-22; the user didn't object).
