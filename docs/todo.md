@@ -11,12 +11,12 @@ Outputs must stay identical to today's. Toolkit: try both egui and Slint with re
 
 **N1, the deciding experiment: can Skia set up like Chromium draw exactly what WebView2 draws?** So far, yes, on everything checked. Skia m159 is built from source (`C:\proyectos\skia-m159`; patches in `crates/flyer-skia-probe/skia-patches/`). Committed `8e04a01`.
 - Done: 60/60 BRAILLE flyers pixel-identical at 320 px and 1080 px, with 0 failed per-call checks; measureText 12,742/12,742 bit-equal; filter reads 49/49; photo decoding 74/74 (Skia's codecs); stability tests S1–S4 pass (plan §7 "Results").
-- [ ] **S5 coverage:** every layout (the 60 cover only house 28, poster 14, night 11 and lineup 7; not yet the `extra.ts` layouts such as cut-out, tour admat and logo walls, nor editorial, the set-times and running-order images), mirrored, grain, paper + folds, dark, all 8 font families, long names that wrap, accents/ñ/·/$, missing glyphs (fallback fonts), SVG logos, cut-out masks, every filter, shadows on text and photos, arc text, tape, labels, QR codes, 9:16. Needs a second show or made-up test flyers.
-- [ ] **S6 print size:** the largest print export, with bleed.
-- [ ] **S7 a full batch:** every measureText of a ~345-flyer batch, browser vs Skia.
-- [ ] **S8 long runs:** a full batch 3× in a row in the replayer; same hashes, no memory or handle growth.
+- [x] **S5 coverage** (2026-12-24): 92 flyers built to cover every layout (3:4 and 9:16), treatment, finish, font pair, style option and odd text (accents, Cyrillic, Japanese, Greek, ★ ♥): identical at 320 and 1080 px with per-call checks, after three replayer fixes (variable system fonts, Blink-style font fallback, fallback faces without simulated bold).
+- [x] **S6 print size** (2026-12-24): 11×17″ tabloid with bleed (3375 × 5175 px), 4 layouts: identical.
+- [ ] **S7 a full batch:** every measureText the generator makes for the 343-flyer batch, browser vs Skia (`n1-stability.mjs s7`, written, not run).
+- [ ] **S8 long runs:** all recorded traces 3× in one replayer process; same hashes, no memory or handle growth (`n1-stability.mjs s8` + `--batch`, written, not run).
 - [ ] **S9 machine drift:** S1–S4 on an x64 PC (needs one); record the WebView2 version with each result; rerun when WebView2 moves to a new Skia milestone.
-- [ ] **S10 regression guard:** per-flyer golden hashes of today's BRAILLE outputs in `bench/results/`, plus an automated replay-and-compare check.
+- [ ] **S10 regression guard:** golden hashes in `bench/results/n1-golden.json` and the check (`n1-stability.mjs s10`, written, not run). First put the size in the trace folder names, so 320 and 1080 px recordings don't overwrite each other.
 - [ ] Find out why `CHECKS=1` recording runs sometimes lose the WebView2 page (twice at flyer 14 at 320 px; a third run passed, peak 2.5 GB in one WebView2 process). Probably the test harness, not the renderer.
 - [ ] Decide how the native renderer gets the Skia build: a vendored patched source tree with a scripted build (LLVM + Ninja, about 1 h from cold), or prebuilt libraries kept in the repo/a release. The prebuilt skia-safe binaries can't be used (0/60: legacy blitter, rounding).
 
