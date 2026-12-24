@@ -1,0 +1,83 @@
+{
+  "summary": {
+    "project": "reference\\test-shows\\braille\\output\\questions-after-2026-12-23\\braille.flyer",
+    "width": 320,
+    "flyers": 4,
+    "identical": 4,
+    "errors": 0
+  },
+  "rows": [
+    {
+      "i": 0,
+      "layout": "print poster",
+      "ops": 2664,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": null,
+      "getImageData": 2,
+      "getMismatch": 0,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 241,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    },
+    {
+      "i": 1,
+      "layout": "print house",
+      "ops": 2237,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": null,
+      "getImageData": 2,
+      "getMismatch": 0,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 250,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    },
+    {
+      "i": 2,
+      "layout": "print night",
+      "ops": 2250,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": null,
+      "getImageData": 2,
+      "getMismatch": 0,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 283,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    },
+    {
+      "i": 3,
+      "layout": "print lineup",
+      "ops": 816,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": null,
+      "getImageData": 3,
+      "getMismatch": 0,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 68,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    }
+  ]
+}
