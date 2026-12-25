@@ -9,7 +9,7 @@
 //!   4. libraries: when a build already exists, ninja rebuilds every Skia library in it, because cargo doesn't see
 //!      changes inside the Skia tree; if anything was rebuilt, the binaries are relinked
 //!   5. `cargo build --release` of each crate in `CRATES` against that tree, into one target folder (Skia is
-//!      compiled once for all of them)
+//!      compiled once for all of them); `--test` then runs flyer-render's unit tests against the same build
 
 use std::{
     env, fs, io,
@@ -35,6 +35,7 @@ struct Options {
     target: PathBuf,
     reset: bool,
     check_only: bool,
+    test: bool,
 }
 
 fn options(root: &Path, args: &[String]) -> io::Result<Options> {
@@ -44,6 +45,7 @@ fn options(root: &Path, args: &[String]) -> io::Result<Options> {
         target: root.join("target").join("skia-src"),
         reset: false,
         check_only: false,
+        test: false,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -52,6 +54,7 @@ fn options(root: &Path, args: &[String]) -> io::Result<Options> {
             "--target-dir" => o.target = PathBuf::from(it.next().ok_or_else(|| io::Error::other("--target-dir needs a folder"))?),
             "--reset" => o.reset = true,
             "--check" => o.check_only = true,
+            "--test" => o.test = true,
             _ => return Err(io::Error::other(format!("unknown option {a}\n{}", crate::SKIA_USAGE))),
         }
     }
@@ -257,6 +260,21 @@ pub fn build(root: &Path, args: &[String]) -> io::Result<String> {
                 .env("SKIA_NINJA_COMMAND", &tools.ninja)
                 .env("SKIA_GN_COMMAND", &gn),
             "cargo build",
+        )?;
+    }
+    if o.test {
+        // The same environment as the build, so cargo reuses the Skia libraries instead of fetching prebuilt ones.
+        println!("cargo    testing {}", crates[0].display());
+        run(
+            Command::new("cargo")
+                .args(["test", "--release", "--lib", "--target-dir"])
+                .arg(&o.target)
+                .current_dir(&crates[0])
+                .env("PATH", &path_env)
+                .env("SKIA_SOURCE_DIR", &o.skia)
+                .env("SKIA_NINJA_COMMAND", &tools.ninja)
+                .env("SKIA_GN_COMMAND", &gn),
+            "cargo test",
         )?;
     }
     Ok(format!("Built {}", o.target.join("release").display()))

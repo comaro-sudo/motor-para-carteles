@@ -1,0 +1,19 @@
+{
+ "date": "2026-12-25",
+ "machine": "arm64",
+ "what": "flyer-render --check (R1): saved inputs complete for every recorded flyer; renderer not ported yet",
+ "summary": {
+  "callsIdentical": 0,
+  "firstDifferenceCalls": {
+   "canvas": 166
+  },
+  "flyers": 166,
+  "inputsOk": 166,
+  "ms": 1070680,
+  "pixelsIdentical": 0,
+  "summary": true
+ },
+ "assets": 290,
+ "assetReplayIdentical": 166,
+ "undrawnAssets": []
+}

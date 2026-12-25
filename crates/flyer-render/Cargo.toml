@@ -14,6 +14,10 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 png = "0.17"
 
 [[bin]]
+name = "flyer-render"
+path = "src/bin/render.rs"
+
+[[bin]]
 name = "flyer-render-replay"
 path = "src/bin/replay.rs"
 

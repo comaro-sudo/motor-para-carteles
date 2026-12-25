@@ -36,7 +36,7 @@ Inputs: `n1-replay.mjs` also writes each flyer's document (`flyer-XX.doc.json`) 
 | Stage | What | Done when |
 |---|---|---|
 | **R0** | Crate made; the N1 canvas engine moved into it as a library (`flyer_render::canvas`), the replayer is `flyer-render-replay`; `npm run skia` builds it into `target/skia-src` | S10 still 156/156 with the moved replayer |
-| **R1** | Inputs and checks: documents and assets written next to the traces; `flyer-render` program (document → pixels, and `--against <trace>`: the first differing call) | runs on every recorded flyer and names the first difference |
+| **R1** ✅ | Inputs and checks: documents and assets written next to the traces; `flyer-render` program (document → pixels, and `--against <trace>`: the first differing call) | runs on every recorded flyer and names the first difference |
 | **R2** | Konva core: stage, layer, scene canvases, transforms, opacity, background rect, plain photos (crop, no filters), shapes | first flyers with only these call-identical |
 | **R3** | Text: Konva text layout, stroke/fill order, shadows, labels (box, pill, starburst), text on an arc | all text calls identical |
 | **R4** | Photos: mirrored 3×3 crops, soft fill, tape, the filter cache and all filters | all image calls identical |
@@ -51,4 +51,14 @@ Inputs: `n1-replay.mjs` also writes each flyer's document (`flyer-XX.doc.json`) 
 ## 6. Status
 - **2026-12-24, R0:** crate made. `crates/flyer-skia-probe/src/bin/replay.rs` → `crates/flyer-render/src/bin/replay.rs` (the canvas engine split out into `src/canvas.rs`); `crates/flyer-skia-probe/skia-patches/` → `crates/flyer-render/skia-patches/`. Both crates build into `target/skia-src` (`npm run skia`). **Check: S10 156/156** (browser and Skia) with the moved replayer.
 - **2026-12-24, R1 started:** `n1-replay.mjs` writes each flyer's document and assets (`DOCS=1` for only those); all 156 recorded flyers have them now (60 + 92 + 4 documents; 32 + 33 + 5 assets, about 29 MB, git-ignored). Next: the `flyer-render` program and the call-stream check.
+- **2026-12-25, R1 done.** New in the crate:
+  - `calls.rs`: the call-stream check. It skips `check` calls, matches canvases and gradients by order of first use, compares numbers bit for bit (-0 = 0, since JSON can't hold -0) and measureText widths too. 3 unit tests.
+  - `inputs.rs`: reads `flyer-XX.doc.json` and decodes the assets like `createImageBitmap`, naming each like the recorder (`<w>x<h>-<fnv32>`).
+  - `render.rs`: the `Renderer` the port draws through. It logs each call in the trace format and runs it on the canvas engine; `measure_text` returns the engine's width.
+  - `scene.rs`: where the port of `draw.ts` and Konva goes. Empty for now.
+  - `flyer-render` program: one flyer (`<doc.json> <fonts> <out.rgba> [--against <trace>]`), or `--check <fonts> <dirs>…` for every recorded flyer.
+  - `canvas.rs`: `Ctx::add_bitmap_rgba` (the replayer's PNG path uses it too), `measure`, `size`.
+  - `npm run skia -- --test` runs the crate's unit tests on the same Skia build.
+
+  **Check (`bench/results/2026-12-25-arm64-render-r1-check.json`):** all 166 recorded flyers have complete inputs. 290 assets decode; every bitmap a trace draws is one of its decoded assets, and no asset goes undrawn. Each trace replayed with **only** the decoded assets (no recorded bitmap files) gives the browser's pixels: 166/166. So a document plus its assets is all a render needs. The renderer itself makes no calls yet, so all 166 differ at call 0 (the browser's first `canvas`), as expected before R2. The full check takes about 18 min (6.4 s per flyer, mostly the second replay). S10 still 166/166 (browser and Skia) with the replayer's new bitmap path.
 - **2026-12-25, comunicados in the coverage set:** 10 added at the end of `buildCoverSet` (flyers 92–101), so the old numbers and hashes stay. First recording 101/102: a group with a shadow **and** an opacity below 1 (a comunicado's slide number: opacity 0.7 + text shadow) was 181 bytes off by 1 level; Blink applies the global alpha to the image inside the DropShadow layer, Skia's filter-on-paint applies it after. The replayer now draws it that way (`canvas.rs` `draw_with_shadow`; the old way stays as `N1_SHADOW_MODE=filter-paint`). After the fix every recorded flyer is identical (60 + 102 + 4) and S10 passes on the 156 old hashes; golden file now 166. Also: `.gitattributes` keeps `*.diff` LF (a CRLF checkout of `skia-patches/` made `npm run skia` refuse to build).

@@ -17,7 +17,7 @@ Outputs must stay identical to today's. Toolkit: try both egui and Slint with re
 - [ ] Small: S8 takes its last memory sample after the replayer has exited (the replayer could wait for the script before exiting); keep the PC awake during long runs (it went to standby in pass 3 on 2026-12-24).
 
 **After N1 (plan §3), each with checks and sheets:**
-- [ ] **N1 proper, the renderer** (`plans/platform/flyer-render-plan.md`, started 2026-12-24): `crates/flyer-render` draws a `FlyerDoc` itself by porting `draw.ts`/`attrs.ts`/Konva call for call. R0 done (crate, canvas engine moved, replayer `flyer-render-replay`; S10 now 166/166). R1 started: documents and assets saved next to all 166 traces (the comunicados too). Next: R1 the `flyer-render` program and the call-stream check, then R2–R6.
+- [ ] **N1 proper, the renderer** (`plans/platform/flyer-render-plan.md`, started 2026-12-24): `crates/flyer-render` draws a `FlyerDoc` itself by porting `draw.ts`/`attrs.ts`/Konva call for call. R0 done (crate, canvas engine moved, replayer `flyer-render-replay`; S10 now 166/166). R1 done 2026-12-25: the `flyer-render` program and the call-stream check; all 166 recorded flyers have complete inputs (each trace replays pixel-identical from its decoded assets alone). Next: R2 (Konva's stage, layer and scene canvases, background rect, plain photos), then R3–R6.
 - [ ] **N2:** the model and generator in Rust (U3 phases 2–5), byte for byte against the TypeScript, first with the browser's measurer, then with the native one.
 - [ ] **N3:** the native shell (egui vs Slint test first): open/save, Show details, photo import, gallery, export.
 - [ ] **N4:** the native editor (selection, move/resize/rotate, snapping, text editing, layers, inspector, undo).

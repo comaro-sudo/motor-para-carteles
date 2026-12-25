@@ -9,7 +9,8 @@ const USAGE: &str = "flyer-tools [--root <project>] <command>
                        --skia-dir <dir>  the Skia tree (default: skia-m159 next to the project, or FLYER_SKIA_DIR)
                        --target-dir <dir> cargo's target folder (default target/skia-src)
                        --reset           put the patched files back and patch again (after a diff changes)
-                       --check           only check the tools, tree and patches";
+                       --check           only check the tools, tree and patches
+                       --test            then run crates/flyer-render's unit tests";
 
 fn main() {
     let mut args: Vec<String> = env::args().skip(1).collect();

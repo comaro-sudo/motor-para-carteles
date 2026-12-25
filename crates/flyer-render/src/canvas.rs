@@ -10,7 +10,7 @@
 
 use serde_json::{json, Value};
 use skia_safe::{
-    canvas::SrcRectConstraint, color_filters, font::Edging, gradient_shader, image_filters, images, surfaces, AlphaType,
+    canvas::SrcRectConstraint, color_filters, font::Edging, gradient_shader, image_filters, surfaces, AlphaType,
     BlendMode, BlurStyle, Color4f, ColorType, CubicResampler, Data, FilterMode, Font, FontHinting, FontMgr, FontStyle,
     GlyphId, Image, ImageInfo, MaskFilter, Matrix, MipmapMode, Paint, PaintStyle, PathBuilder, Point, Rect,
     SamplingOptions, Surface, SurfaceProps, SurfacePropsFlags, PixelGeometry, Typeface,
@@ -467,6 +467,29 @@ impl Ctx {
         self.bitmaps.insert(key.to_string(), img);
     }
 
+    /// A bitmap from its unpremultiplied RGBA pixels (as getImageData gives them), made the way the replayer makes
+    /// the recorded `bm-<key>.png` files into images, so both paths draw the same.
+    pub fn add_bitmap_rgba(&mut self, key: &str, w: i32, h: i32, rgba: &[u8]) -> Option<()> {
+        let ii = ImageInfo::new((w, h), ColorType::RGBA8888, AlphaType::Unpremul, None);
+        // ImageBitmaps are premultiplied N32 in the browser.
+        let mut s = make_surface(w, h)?;
+        let _ = s.canvas().write_pixels(&ii, rgba, w as usize * 4, (0, 0));
+        self.bitmaps.insert(key.to_string(), s.image_snapshot());
+        Some(())
+    }
+
+    /// The width measureText gives on canvas `id` with its current font (what Konva's text layout asks for).
+    pub fn measure(&mut self, id: i64, text: &str) -> f32 {
+        let st = self.canvases[&id].state.clone();
+        let (font, fallbacks) = self.font_for(&st);
+        shape(text, &font, &fallbacks, st.kerning, &self.fonts.mgr, st.font.weight >= 600).1
+    }
+
+    /// Canvas `id`'s size, 0×0 if there is no such canvas.
+    pub fn size(&self, id: i64) -> (i32, i32) {
+        self.canvases.get(&id).map(|c| (c.w, c.h)).unwrap_or((0, 0))
+    }
+
     /// The pixels of the `final` call, unpremultiplied RGBA.
     pub fn take_final(&mut self) -> Option<Vec<u8>> {
         self.final_px.take()
@@ -626,13 +649,8 @@ impl Ctx {
                 let mut buf = vec![0; r.output_buffer_size()];
                 let info = r.next_frame(&mut buf).ok()?;
                 assert_eq!(info.color_type, png::ColorType::Rgba, "bitmap PNG must be RGBA");
-                let ii = ImageInfo::new((info.width as i32, info.height as i32), ColorType::RGBA8888, AlphaType::Unpremul, None);
-                let img = images::raster_from_data(&ii, Data::new_copy(&buf[..info.buffer_size()]), info.width as usize * 4)?;
-                // ImageBitmaps are premultiplied N32 in the browser.
-                let mut s = make_surface(info.width as i32, info.height as i32)?;
-                let _ = s.canvas().write_pixels(&ii, &buf[..info.buffer_size()], info.width as usize * 4, (0, 0));
-                let _ = img;
-                self.bitmaps.insert(k.to_string(), s.image_snapshot());
+                buf.truncate(info.buffer_size());
+                self.add_bitmap_rgba(k, info.width as i32, info.height as i32, &buf)?;
             }
             return self.bitmaps.get(k).cloned();
         }
