@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { fitComunicado, parseComunicado, type FitOptions } from '../comunicado';
-import { measure } from './helpers';
+import { buildFlyer, comunicadoRecipes, type BuildEnv } from '../generator';
+import { getTemplate, TEMPLATES } from '../templates';
+import { blockOverlaps, faceOverlaps, textBox } from '../faceLayout';
+import type { Asset, FlyerDoc, Recipe, TextElement } from '../types';
+import { fixture, measure, pairs } from './helpers';
 
 /** BRAILLE's statement (reference/test-shows/braille/comunicado.md, 2026-12-22), as the band wrote it. */
 const BRAILLE = `# Comunicado
@@ -120,5 +124,121 @@ describe('fitComunicado', () => {
     expect(f.overflow).toBe(true);
     expect(f.px).toBe(30);
     expect(f.slides.flat()).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('comunicado template', () => {
+  const env: BuildEnv = { presetId: 'ig-3x4', fontPairs: pairs, measure, locale: 'es-MX' };
+  const setup = (text = BRAILLE) => {
+    const base = fixture({ headliner: 'BRAILLE', comunicado: text }, 2);
+    const logo = { ...base.l1, analysis: { content: { x: 0, y: 0, w: 1, h: 1 }, background: 'transparent' as const } } as Asset;
+    return { show: { ...base.info, bandLogoId: logo.id }, assets: { ...base.assets, [logo.id]: logo }, photo: base.photos[0] };
+  };
+  const recipe = (photoId: string, backdrop: 'plain' | 'photo' | 'split', slide = 0, format: 'ig-3x4' | 'portrait-9x16' = 'ig-3x4'): Recipe => ({
+    templateId: 'comunicado',
+    photoId,
+    seed: 1,
+    format,
+    style: { treatment: 'color', placement: 'full', bg: '#1d2b44', fg: '#ffffff', accent: '#ffcc33', duotone: ['#000000', '#ffffff'], fontPairId: pairs[0].id, align: 'center', density: 'full', useLogo: true, backdrop, slide },
+  });
+  const inSafe = (doc: FlyerDoc, label: string) => {
+    const { width: W, height: H, safe } = doc.artboard;
+    for (const el of doc.elements) {
+      if (el.bind === 'mainPhoto') continue;
+      const box = el.type === 'text' ? textBox(el, W, H, measure) : { x: el.x * W, y: el.y * H, w: el.w * W, h: el.w * W * el.aspect };
+      expect(box.x, `${label} ${el.bind}`).toBeGreaterThanOrEqual(safe.left - 1);
+      expect(box.x + box.w, `${label} ${el.bind}`).toBeLessThanOrEqual(W - safe.right + 1);
+      expect(box.y, `${label} ${el.bind}`).toBeGreaterThanOrEqual(safe.top - 1);
+      expect(box.y + box.h, `${label} ${el.bind}`).toBeLessThanOrEqual(H - safe.bottom + 1);
+    }
+  };
+
+  it('is made on request only, and only when the show has a statement', () => {
+    expect(TEMPLATES.some((t) => t.id === 'comunicado')).toBe(false);
+    expect(getTemplate('comunicado')!.applies!(setup().show)).toBe(true);
+    expect(getTemplate('comunicado')!.applies!(setup('  ').show)).toBe(false);
+  });
+
+  for (const format of ['ig-3x4', 'portrait-9x16'] as const)
+    for (const backdrop of ['plain', 'photo', 'split'] as const)
+      it(`${format} ${backdrop}: logo, title, every paragraph word for word in order, sign-off; inside the safe area; no overlaps, no face covered`, () => {
+        const { show, assets, photo } = setup();
+        const first = buildFlyer(recipe(photo.id, backdrop, 0, format), show, assets, env);
+        const mark = first.elements.find((e) => e.bind === 'comSlide') as TextElement | undefined;
+        const n = mark ? +mark.text.split('/')[1] : 1;
+        // The plain letter holds BRAILLE's statement on one image (the photo backdrops may need a second slide with
+        // this test's wide stand-in font; comunicadoRecipes then leaves the photo version out).
+        if (backdrop === 'plain') expect(n).toBe(1);
+        const docs = Array.from({ length: n }, (_, k) => buildFlyer(recipe(photo.id, backdrop, k, format), show, assets, env));
+        const texts = (d: FlyerDoc) => d.elements.filter((e): e is TextElement => e.type === 'text');
+        expect(texts(docs[0]).find((e) => e.bind === 'comTitle')!.text).toBe('COMUNICADO');
+        const paras = docs.flatMap((d) => texts(d).filter((e) => e.bind?.startsWith('comPara:')));
+        expect(paras.map((e) => e.text)).toEqual(parseComunicado(BRAILLE).paragraphs);
+        expect(texts(docs[n - 1]).find((e) => e.bind === 'comSign')!.text).toBe('— BRAILLE');
+        for (const doc of docs) {
+          const ps = texts(doc).filter((e) => e.bind?.startsWith('comPara:'));
+          expect([...ps.map((e) => e.y)].sort((a, b) => a - b)).toEqual(ps.map((e) => e.y));
+          expect(texts(doc).some((e) => e.bind === 'date' || e.bind === 'venue')).toBe(false);
+          expect(doc.elements.some((e) => e.bind === 'headliner' && e.type === 'image')).toBe(backdrop === 'plain' && doc === docs[0]);
+          expect(doc.elements.every((e) => !!e.bind)).toBe(true);
+          expect(ps[0].fontSize * doc.artboard.width).toBeGreaterThanOrEqual(doc.artboard.width * 0.028 - 1e-9);
+          inSafe(doc, `${format} ${backdrop}`);
+          expect(blockOverlaps(doc, measure), backdrop).toEqual([]);
+          expect(faceOverlaps(doc, measure), backdrop).toEqual([]);
+          // Over the photo, the text leaves its top part showing.
+          if (backdrop === 'photo') expect(Math.min(...ps.map((e) => e.y))).toBeGreaterThanOrEqual(0.4 - 1e-9);
+        }
+      });
+
+  it('a long statement: slides share one size, logo and title on the first, sign-off on the last, numbered', () => {
+    const long = '# Comunicado\n\n' + Array.from({ length: 9 }, (_, i) => `Párrafo ${i + 1}. ` + 'Gracias a todas las personas que nos han acompañado. '.repeat(4).trim()).join('\n\n') + '\n\n— BRAILLE';
+    const { show, assets, photo } = setup(long);
+    const first = buildFlyer(recipe(photo.id, 'plain', 0), show, assets, env);
+    const mark = first.elements.find((e) => e.bind === 'comSlide') as TextElement;
+    const n = +mark.text.split('/')[1];
+    expect(n).toBeGreaterThan(1);
+    expect(n).toBeLessThanOrEqual(3);
+    const docs = Array.from({ length: n }, (_, k) => buildFlyer(recipe(photo.id, 'plain', k), show, assets, env));
+    const paras = docs.flatMap((d) => d.elements.filter((e): e is TextElement => e.type === 'text' && !!e.bind?.startsWith('comPara:')));
+    expect(paras.map((e) => e.text)).toEqual(parseComunicado(long).paragraphs);
+    expect(new Set(paras.map((e) => e.fontSize)).size).toBe(1);
+    docs.forEach((d, k) => {
+      expect(d.elements.some((e) => e.bind === 'comTitle')).toBe(k === 0);
+      expect(d.elements.some((e) => e.bind === 'comSign')).toBe(k === n - 1);
+      expect((d.elements.find((e) => e.bind === 'comSlide') as TextElement).text).toBe(`${k + 1}/${n}`);
+      inSafe(d, `slide ${k}`);
+      expect(blockOverlaps(d, measure)).toEqual([]);
+    });
+  });
+
+  it('English title when the text has none; without a logo nothing breaks', () => {
+    const { show, assets, photo } = setup('We are sorry, the show is cancelled.\n\nRefunds at the door.');
+    const doc = buildFlyer(recipe(photo.id, 'split'), { ...show, bandLogoId: null }, assets, { ...env, locale: 'en-US' });
+    expect((doc.elements.find((e) => e.bind === 'comTitle') as TextElement).text).toBe('STATEMENT');
+    expect(doc.elements.some((e) => e.bind === 'comSign')).toBe(false);
+  });
+});
+
+describe('comunicadoRecipes', () => {
+  const env: BuildEnv = { presetId: 'ig-3x4', fontPairs: pairs, measure, locale: 'es-MX' };
+  it('every backdrop for up to 3 photos, the logo on; none without a statement; 9:16 with the switch; a slide each', () => {
+    const base = fixture({ headliner: 'BRAILLE', comunicado: BRAILLE }, 4);
+    const r = comunicadoRecipes({ show: base.info, assets: base.assets, env, seed: 3 });
+    expect(r).toHaveLength(9);
+    expect(new Set(r.map((x) => x.style.backdrop))).toEqual(new Set(['plain', 'photo', 'split']));
+    expect(r.every((x) => x.templateId === 'comunicado' && !x.style.slide)).toBe(true);
+    expect(comunicadoRecipes({ show: { ...base.info, comunicado: '' }, assets: base.assets, env, seed: 3 })).toEqual([]);
+    const both = comunicadoRecipes({ show: { ...base.info, batch: { twins: true, dark: true, noBand: true, portrait916: true } }, assets: base.assets, env, seed: 3 });
+    expect(both.filter((x) => !x.format)).toEqual(r);
+    expect(both.filter((x) => x.format === 'portrait-9x16' && x.style.backdrop !== 'photo')).toHaveLength(6);
+    // A photo version only where it fits the text in as few slides as the plain letter.
+    for (const x of both.filter((y) => y.style.backdrop === 'photo')) {
+      const doc = buildFlyer(x, base.info, base.assets, env);
+      expect(doc.elements.some((e) => e.bind === 'comSlide')).toBe(false);
+    }
+    const long = '# Comunicado\n\n' + Array.from({ length: 9 }, () => 'Gracias a todas las personas que nos han acompañado. '.repeat(4).trim()).join('\n\n');
+    const slides = comunicadoRecipes({ show: { ...base.info, comunicado: long }, assets: base.assets, env, seed: 3 });
+    expect(slides.length).toBeGreaterThan(9);
+    expect(slides.some((x) => x.style.slide === 1)).toBe(true);
   });
 });

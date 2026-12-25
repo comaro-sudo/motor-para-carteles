@@ -61,7 +61,11 @@ export type Binding =
   | 'runHeadLen' // table header: DURACIÓN
   | `runTime:${number}` // running-order row N: time range
   | `runAct:${number}` // running-order row N: act or crew block
-  | `runLen:${number}`; // running-order row N: duration
+  | `runLen:${number}` // running-order row N: duration
+  | 'comTitle' // comunicado: its title ("COMUNICADO" when the text has none)
+  | `comPara:${number}` // comunicado: paragraph N of the band's text
+  | 'comSign' // comunicado: the sign-off ("— BRAILLE")
+  | 'comSlide'; // comunicado carousel: "1/2"
 
 interface BaseElement {
   id: string;
@@ -436,6 +440,8 @@ export interface ShowInfo {
   runningOrder?: RunningOrderItem[];
   /** Optional production notes for the bands (load-in, backline, soundcheck) on the ITINERARIO image/text. */
   bandNotes?: string;
+  /** The band's statement, word for word, for comunicado images (plain text or Markdown; model/comunicado.ts). */
+  comunicado?: string;
   releaseNote?: string;
   /** Asset id of the main band's logo; when set, flyers can show it instead of the typed name. */
   bandLogoId: string | null;
@@ -524,10 +530,12 @@ export interface Style {
   mirrorFaces?: MirrorFaceStyle;
   /** The "zoomed in" poster version: tight around the members (`zoomedInCrop`; user, 2026-12-13). */
   zoomIn?: boolean;
-  /** Set-times image only: what is behind the list (band photo darkened, plain colour, or photo on the top half). */
+  /** Set-times and comunicado images: what is behind the text (band photo darkened, plain colour, or photo on the top part). */
   backdrop?: 'photo' | 'plain' | 'split' | 'dark' | 'paper' | 'black' | 'color';
   /** Set-times image whose photo is narrower than its strip: blurred photo at the sides; missing = the background colour. A ◐ Variation. */
   photoSides?: 'blur';
+  /** Comunicado carousel: which slide this image is (0 = first); missing = 0. */
+  slide?: number;
 }
 
 export interface Recipe {

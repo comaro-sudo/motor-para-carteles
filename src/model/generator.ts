@@ -17,6 +17,7 @@ import { getTemplate, TEMPLATES } from './templates';
 import { runningOrderRows, setTimeRows } from './setTimes';
 import { paletteFor, topColoursTied } from './palette';
 import { bandInEventName } from './eventInfo';
+import { parseComunicado } from './comunicado';
 import type { Asset, BatchOptions, BrandKit, FlyerDoc, Recipe, ShowInfo, Style } from './types';
 
 /** Used when a photo has no saturated colours (e.g. black-and-white photos). */
@@ -67,7 +68,7 @@ export interface PlanInput {
 }
 
 const recipeKey = (r: Recipe) =>
-  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? '', r.style.mainColor ?? '', r.style.mirrorFaces ?? '', r.style.zoomIn ? 'zoomin' : '', r.style.photoSides ?? ''].join('|');
+  [r.format ?? 'ig-3x4', r.templateId, r.photoId, r.style.treatment, r.style.fontPairId, r.style.bg, r.style.duotone.join(''), r.style.density, r.style.useLogo ? 'logo' : '', r.style.hideBandName ? 'noband' : '', r.style.finish && r.style.finish !== 'clean' ? r.style.finish : '', r.style.backdrop ?? '', r.style.mainColor ?? '', r.style.mirrorFaces ?? '', r.style.zoomIn ? 'zoomin' : '', r.style.photoSides ?? '', r.style.slide ? `slide${r.style.slide}` : ''].join('|');
 
 /** No band name (logo or text) when the style hides it and the event name already carries it. */
 export function showForBandName(show: ShowInfo, style: Style): ShowInfo {
@@ -625,6 +626,68 @@ export function setTimesRecipes(input: { show: ShowInfo; assets: Record<string, 
         if (seen.has(key)) continue;
         seen.add(key);
         out.push(v);
+      }
+    }
+  }
+  return out;
+}
+
+// --- Comunicados (comunicado-plan.md) ------------------------------------------------------------
+
+export const COMUNICADO_BACKDROPS = ['plain', 'photo', 'split'] as const;
+/** How many photos a comunicado batch made from scratch uses (each in every backdrop). */
+export const COMUNICADO_PHOTOS = 3;
+
+/**
+ * Comunicado images: every backdrop (a letter on the show's colour, the photo darkened behind the text, the photo on
+ * top) for a few photos, or, `from` a flyer, that flyer's photo, fonts, colours and format. A statement too long for
+ * one image gives one recipe per carousel slide. The 9:16 versions follow the show's 9:16 switch (from scratch only).
+ * Empty when the show has no statement.
+ */
+export function comunicadoRecipes(input: { show: ShowInfo; assets: Record<string, Asset>; env: BuildEnv; seed: number; from?: Recipe; existing?: Recipe[] }): Recipe[] {
+  const { show, assets, env } = input;
+  if (!parseComunicado(show.comunicado ?? '').paragraphs.length) return [];
+  const rng = rngFrom(input.seed);
+  const hasLogo = !!(show.bandLogoId && assets[show.bandLogoId]);
+  const unused = new Set(show.unusedPhotoIds ?? []);
+  const pool = show.photoIds.filter((id) => assets[id] && !unused.has(id));
+  const house = getTemplate('house')!;
+  const photos = input.from
+    ? [input.from.photoId]
+    : [...pool].sort((a, b) => photoWeight(assets[b], pool.map((id) => assets[id]), 1.33, 'poster') - photoWeight(assets[a], pool.map((id) => assets[id]), 1.33, 'poster')).slice(0, COMUNICADO_PHOTOS);
+  const seen = new Set((input.existing ?? []).map(recipeKey));
+  const out: Recipe[] = [];
+  /** How many carousel slides a comunicado recipe takes. */
+  const slidesOf = (v: Recipe) => {
+    const mark = buildFlyer(v, show, assets, env).elements.find((e) => e.bind === 'comSlide');
+    return mark?.type === 'text' ? +mark.text.split('/')[1] : 1;
+  };
+  for (const photoId of photos) {
+    const photo = assets[photoId];
+    for (const backdrop of COMUNICADO_BACKDROPS) {
+      const seed = Math.floor(rng() * 2 ** 31);
+      const base = input.from?.style ?? pickStyle(house, photo, env.fontPairs, rngFrom(seed), hasLogo);
+      const bg = input.from && input.from.templateId === 'poster' ? '#0d0d0d' : base.bg;
+      const onPhoto = backdrop === 'photo';
+      const fg = onPhoto ? '#ffffff' : textOn(bg);
+      // The title and sign-off in a deeper (or lighter) shade of the colour, as on the set-times image.
+      const tonal = luminance(bg) > 0.35 ? shade(bg, 0.25, 0.75) : shade(bg, 0.78, 0.7);
+      const accent = onPhoto ? '#ffffff' : contrast(tonal, bg) >= 3.5 ? tonal : fg;
+      const style: Style = { ...base, bg, fg, accent, density: 'full', useLogo: hasLogo, hideBandName: false, darkTwin: undefined, backdrop, placement: 'full', align: 'center', slide: undefined };
+      const r: Recipe = { templateId: 'comunicado', photoId, seed, style, ...(input.from?.format ? { format: input.from.format } : {}) };
+      const formats = !input.from && show.batch?.portrait916 ? [r, { ...r, format: 'portrait-9x16' as const }] : [r];
+      for (const v of formats) {
+        const slides = slidesOf(v);
+        // Over the photo the text keeps below the faces; when that leaves too little room (more slides than the
+        // plain letter needs), this photo has no photo-behind version.
+        if (backdrop === 'photo' && slides > slidesOf({ ...v, style: { ...v.style, backdrop: 'plain' } })) continue;
+        for (let k = 0; k < slides; k++) {
+          const s: Recipe = k ? { ...v, style: { ...v.style, slide: k } } : v;
+          const key = recipeKey(s);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push(s);
+        }
       }
     }
   }

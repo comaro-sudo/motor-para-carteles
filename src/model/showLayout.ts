@@ -25,6 +25,8 @@ export interface Copy {
   freeWithRsvp: string;
   fansOf: string;
   setTimes: string;
+  /** Comunicado title when the band's text has none. */
+  comunicado: string;
 }
 
 const COPY_ES: Copy = {
@@ -39,6 +41,7 @@ const COPY_ES: Copy = {
   freeWithRsvp: 'ENTRADA LIBRE C/ RSVP',
   fansOf: 'PARA FANS DE',
   setTimes: 'HORARIOS',
+  comunicado: 'COMUNICADO',
 };
 const COPY_EN: Copy = {
   presents: 'PRESENTS',
@@ -52,6 +55,7 @@ const COPY_EN: Copy = {
   freeWithRsvp: 'FREE W/ RSVP',
   fansOf: 'FOR FANS OF',
   setTimes: 'SET TIMES',
+  comunicado: 'STATEMENT',
 };
 
 export const isSpanish = (locale?: string) => !!locale?.toLowerCase().startsWith('es');

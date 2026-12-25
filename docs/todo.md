@@ -26,7 +26,8 @@ Outputs must stay identical to today's. Toolkit: try both egui and Slint with re
 
 ### 2b. Comunicado images (user, 2026-12-24: "include a feature to render comunicados"; plan `plans/flyers/comunicado-plan.md`)
 - [x] Model (2026-12-24): `src/model/comunicado.ts`, `parseComunicado` + `fitComunicado`, 13 unit tests (BRAILLE text, one line, long → 2 slides, too long, no title, glued chat text, emphasis/quotes).
-- [ ] Template `comunicado` (letter / photo behind / split; 3:4 + 9:16) + sample sheets of the BRAILLE comunicado → user review before wiring.
+- [x] Template `comunicado` (letter / photo behind / split; 3:4 + 9:16), `comunicadoRecipes`, 23 unit tests, samples (`node tests/e2e/run.mjs comunicado-samples` → `output/comunicado-2026-12-24/`, 2026-12-24).
+- [ ] **User review of the samples** before wiring.
 - [ ] Wire in after the OK: Show details box, `comunicado.md` in a source folder, the button, gallery facet, e2e test; add to the N1 coverage set.
 - [x] Decisions (user, 2026-12-24): shrink then 2–3 slides; all three backdrops; no date/venue line; Show details box + `comunicado.md` in a source folder.
 
