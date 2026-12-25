@@ -559,8 +559,20 @@ impl Ctx {
         if Self::has_shadow(&st) {
             let sigma = st.shadow_blur * 0.5;
             let mode = std::env::var("N1_SHADOW_MODE").unwrap_or_default();
-            if image_like && mode != "two-pass" && mode != "looper" && mode != "paint" && mode != "layer" {
-                // Blink's ShadowAndForegroundImageFilter: one DropShadow filter that draws shadow and image together.
+            if image_like && (mode.is_empty() || mode == "alpha-in") {
+                // Blink's ShadowAndForegroundImageFilter on a layer: the image goes in with the global alpha already
+                // applied, then one DropShadow filter draws shadow and image together. Same as the filter on the
+                // draw's own paint when the alpha is 1; with alpha < 1 only this order matches WebView2 (found
+                // 2026-12-25 on a comunicado's slide number: opacity 0.7 + text shadow, 181 bytes off by 1 the other way).
+                let mut lp = Paint::default();
+                lp.set_image_filter(image_filters::drop_shadow((st.shadow_x, st.shadow_y), (sigma, sigma), st.shadow_color, None, None, None));
+                canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().paint(&lp));
+                draw(canvas, paint);
+                canvas.restore();
+                return;
+            }
+            if image_like && mode == "filter-paint" {
+                // The earlier way: the DropShadow filter on the draw's own paint (Skia applies the alpha after it).
                 let mut sp = paint.clone();
                 sp.set_image_filter(image_filters::drop_shadow((st.shadow_x, st.shadow_y), (sigma, sigma), st.shadow_color, None, None, None));
                 draw(canvas, &sp);

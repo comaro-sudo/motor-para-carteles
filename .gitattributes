@@ -1,0 +1,3 @@
+# Patches for external trees (Skia, HarfBuzz) must keep LF, or git apply fails on Windows checkouts.
+*.diff -text
+*.patch -text

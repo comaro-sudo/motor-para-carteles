@@ -27,7 +27,7 @@ The editor-only parts of Konva (events, hit canvases, drag, transformer, animati
 
 ## 3. How it is checked
 1. **Call streams.** For each recorded flyer (`bench/tmp/n1/replay-*`), the renderer's calls are compared with the browser's trace: the first call that differs (name, canvas, any argument, bit for bit) is the bug to fix. Canvas ids are matched by creation order; `check` calls (CHECKS=1 hashes) are skipped. Bitmaps are named like the recorder does (`<w>x<h>-<fnv32 of the pixels>`), so image arguments compare too.
-2. **Pixels.** The rendered pixels against the golden hashes (`bench/results/n1-golden.json`, `n1-stability.mjs s10`): 156 flyers (60 BRAILLE batch + 92 coverage at 1080 px, 4 print).
+2. **Pixels.** The rendered pixels against the golden hashes (`bench/results/n1-golden.json`, `n1-stability.mjs s10`): 166 flyers (60 BRAILLE batch + 102 coverage at 1080 px, comunicados included since 2026-12-25, 4 print).
 3. Unit tests for the ported helpers (labels, tape, Konva text wrapping) against values from the TypeScript.
 
 Inputs: `n1-replay.mjs` also writes each flyer's document (`flyer-XX.doc.json`) and the photos and logos it uses (`assets/<asset id>`), so every recorded flyer can be drawn from its document.
@@ -40,7 +40,7 @@ Inputs: `n1-replay.mjs` also writes each flyer's document (`flyer-XX.doc.json`) 
 | **R2** | Konva core: stage, layer, scene canvases, transforms, opacity, background rect, plain photos (crop, no filters), shapes | first flyers with only these call-identical |
 | **R3** | Text: Konva text layout, stroke/fill order, shadows, labels (box, pill, starburst), text on an arc | all text calls identical |
 | **R4** | Photos: mirrored 3×3 crops, soft fill, tape, the filter cache and all filters | all image calls identical |
-| **R5** | All 156 recorded flyers identical from their documents; time per flyer against WebView2 | 156/156; timings in `bench/results/` |
+| **R5** | All 166 recorded flyers identical from their documents; time per flyer against WebView2 | 166/166; timings in `bench/results/` |
 | **R6** | The API N3 uses: `render(doc, assets, width) → pixels`, without the call log; PNG/JPEG output | same pixels as R5 |
 
 ## 5. Open questions
@@ -51,3 +51,4 @@ Inputs: `n1-replay.mjs` also writes each flyer's document (`flyer-XX.doc.json`) 
 ## 6. Status
 - **2026-12-24, R0:** crate made. `crates/flyer-skia-probe/src/bin/replay.rs` → `crates/flyer-render/src/bin/replay.rs` (the canvas engine split out into `src/canvas.rs`); `crates/flyer-skia-probe/skia-patches/` → `crates/flyer-render/skia-patches/`. Both crates build into `target/skia-src` (`npm run skia`). **Check: S10 156/156** (browser and Skia) with the moved replayer.
 - **2026-12-24, R1 started:** `n1-replay.mjs` writes each flyer's document and assets (`DOCS=1` for only those); all 156 recorded flyers have them now (60 + 92 + 4 documents; 32 + 33 + 5 assets, about 29 MB, git-ignored). Next: the `flyer-render` program and the call-stream check.
+- **2026-12-25, comunicados in the coverage set:** 10 added at the end of `buildCoverSet` (flyers 92–101), so the old numbers and hashes stay. First recording 101/102: a group with a shadow **and** an opacity below 1 (a comunicado's slide number: opacity 0.7 + text shadow) was 181 bytes off by 1 level; Blink applies the global alpha to the image inside the DropShadow layer, Skia's filter-on-paint applies it after. The replayer now draws it that way (`canvas.rs` `draw_with_shadow`; the old way stays as `N1_SHADOW_MODE=filter-paint`). After the fix every recorded flyer is identical (60 + 102 + 4) and S10 passes on the 156 old hashes; golden file now 166. Also: `.gitattributes` keeps `*.diff` LF (a CRLF checkout of `skia-patches/` made `npm run skia` refuse to build).

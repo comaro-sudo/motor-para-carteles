@@ -266,6 +266,27 @@ async function buildCoverSet(print) {
     support: [{ name: 'Mötley Crüe Tributo', origin: 'Saltillo' }, { name: 'Кино', origin: '' }, { name: '東京事変', origin: '' }, { name: 'Ελληνικά ★ ♥', origin: '' }],
   };
   ['poster', 'house', 'night', 'lineup', 'editorial'].forEach((t, k) => add(`${t} odd text`, { ...pick(k + 5), templateId: t, style: { ...pick(k + 5).style, useLogo: false } }, odd));
+  // Comunicados (added 2026-12-25, after the first 92, so those keep their numbers and golden hashes): a short
+  // statement in every backdrop, 3:4 and 9:16, and a long one as a carousel, every slide it has.
+  const short = ['# Comunicado', '¿Qué tal, Monterrey? Queremos contarles que el 16 de enero será nuestro último show del año, en «Nodriza».', 'Gracias por cada canción compartida. Traigan a sus amigos.', '— BRAILLE'].join('\n\n');
+  const long = ['# Un año en la carretera', ...Array.from({ length: 7 }, (_, i) => `${i + 1}. Este año tocamos en ciudades que nunca imaginamos, conocimos bandas increíbles y aprendimos a parar cuando hace falta. Gracias a quien compró un disco, una playera o un boleto.`), '— BRAILLE'].join('\n\n');
+  const com = (k, backdrop, extra = {}) => {
+    const src = pick(k).style;
+    const onPhoto = backdrop === 'photo';
+    return { ...pick(k), templateId: 'comunicado', style: { ...src, backdrop, density: 'full', placement: 'full', align: 'center', ...(onPhoto ? { fg: '#ffffff', accent: '#ffffff' } : {}), ...extra } };
+  };
+  ['plain', 'photo', 'split'].forEach((b, k) => {
+    add(`comunicado ${b}`, com(k + 2, b), { ...st.show, comunicado: short });
+    add(`comunicado ${b} 9:16`, { ...com(k + 4, b), format: 'portrait-9x16' }, { ...st.show, comunicado: short });
+  });
+  for (const b of ['plain', 'split']) {
+    for (let slide = 0; slide < 3; slide++) {
+      const r = com(b.length, b, { slide: slide || undefined });
+      const show = { ...st.show, comunicado: long };
+      const mark = f.buildFlyer(r, show, st.assets, env).elements.find((e) => e.bind === 'comSlide')?.text;
+      if (mark && +mark.split('/')[0] === slide + 1) add(`comunicado ${b} long ${mark}`, r, show);
+    }
+  }
   window.__n1 = out.filter((v) => !v.skip);
   window.__n1skipped = out.filter((v) => v.skip).map((v) => v.label);
   return window.__n1.length;

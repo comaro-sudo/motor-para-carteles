@@ -1,6 +1,6 @@
 {
   "note": "N1 golden hashes (native-ui-plan.md §7 S10): sha256/16 of the browser's final RGBA pixels per recorded flyer",
-  "saved": "2026-12-24",
+  "saved": "2026-12-25",
   "flyers": {
     "replay-1080/flyer-00": {
       "pixels": "93ae8a7491a59779",
@@ -284,6 +284,14 @@
     },
     "replay-cover-1080/flyer-10": {
       "pixels": "2710f19f3a3f7284",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-100": {
+      "pixels": "cba76cbdeb9c2fec",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-101": {
+      "pixels": "0074f7d05e9d9ed8",
       "bytes": 6220800
     },
     "replay-cover-1080/flyer-11": {
@@ -608,6 +616,38 @@
     },
     "replay-cover-1080/flyer-91": {
       "pixels": "087587c443ef052b",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-92": {
+      "pixels": "50ef9bdf84205ca1",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-93": {
+      "pixels": "b00c0e8c13ab84f7",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-94": {
+      "pixels": "c9ae41bf6c67e6ee",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-95": {
+      "pixels": "50694bed2fbccfe3",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-96": {
+      "pixels": "2674adfee1be33a5",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-97": {
+      "pixels": "77711d480ee1762c",
+      "bytes": 8294400
+    },
+    "replay-cover-1080/flyer-98": {
+      "pixels": "bce0ac2bacfa662a",
+      "bytes": 6220800
+    },
+    "replay-cover-1080/flyer-99": {
+      "pixels": "c5e469f83377dc34",
       "bytes": 6220800
     },
     "replay-cover-print/flyer-00": {

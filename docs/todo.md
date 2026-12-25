@@ -25,8 +25,7 @@ Outputs must stay identical to today's. Toolkit: try both egui and Slint with re
 - [ ] **N5:** parity with every dialog, e2e tests for the native app, installer, the start/RAM/scroll A/B, and the user's yes.
 
 ### 2b. Comunicado images (user, 2026-12-24: "include a feature to render comunicados"; plan `plans/flyers/comunicado-plan.md`)
-Built and wired in (2026-12-24, details in `done.md`). Left:
-- [ ] Add comunicados to the N1 coverage set (`buildCoverSet` in `scripts/bench/n1-replay.mjs`), record, and rerun S10.
+Built, wired in and in the N1 coverage set (2026-12-24/25, details in `done.md`). Left:
 - [ ] Look again after real use: text over a busy photo (the red guitar sample), the split cutting a painted logo in half.
 
 ### 3. Later (each waits for its trigger)
