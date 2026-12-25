@@ -6,6 +6,7 @@ import { cleanLogo, cleanPhoto, describeEdits, dupes } from '../lib/clean';
 import { loadBrandKits } from '../lib/brandKits';
 import { prefetchSubjects } from '../lib/subject';
 import { prefetchHeads } from '../lib/pose';
+import { parseComunicado } from '../model/comunicado';
 import { bandInEventName, findVenue, isLogoFileName, isMirrorFileName, isScreenshotFileName, parseEventInfo, VENUES } from '../model/eventInfo';
 import { DEFAULT_BATCH, firstBatch } from '../model/generator';
 import { TEMPLATES } from '../model/templates';
@@ -210,6 +211,14 @@ function Field({ label, required, children, className = '' }: { label: string; r
   );
 }
 
+/** One line under the comunicado box: what the parser found (title, paragraphs, sign-off). */
+function comunicadoNote(text: string): string {
+  const c = parseComunicado(text);
+  if (!c.paragraphs.length) return 'Optional. Paste the statement here (or put comunicado.md in the source folder), then use 📣 Comunicado in the gallery. A first line "# Title" sets the title; "— NAME" at the end is the sign-off.';
+  const words = c.paragraphs.join(' ').split(/\s+/).filter(Boolean).length;
+  return [c.title ? `Title: ${c.title}` : 'Title: COMUNICADO', `${c.paragraphs.length} paragraph${c.paragraphs.length === 1 ? '' : 's'}, ${words} words`, c.signOff ? `signed ${c.signOff.replace(/^[—–-]\s*/, '')}` : 'no sign-off'].join(' · ');
+}
+
 export function ShowDialog() {
   const mode = useUi((s) => s.showDialog);
   const close = useUi((s) => s.closeShowDialog);
@@ -331,7 +340,10 @@ export function ShowDialog() {
       const keyed = rawLogo ? await cleanLogo(rawLogo).catch(() => null) : null;
       const bandLogo = keyed ?? rawLogo;
       setLogoGuess(!bandLogo ? (photos.find(looksLikeLogo) ?? null) : null);
-      const infoFile = src.texts.find((t) => /event|evento|info/i.test(t.name)) ?? src.texts[0];
+      const comFile = src.texts.find((t) => /^comunicado|^statement/i.test(t.name));
+      const infoTexts = src.texts.filter((t) => t !== comFile);
+      const infoFile = infoTexts.find((t) => /event|evento|info/i.test(t.name)) ?? infoTexts[0];
+      const comunicado = comFile ? (await comFile.read()).trim() : '';
       const parsed = infoFile ? parseEventInfo(await infoFile.read()) : {};
       const filled = Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined && v !== ''));
       setForm(
@@ -341,6 +353,7 @@ export function ShowDialog() {
             ...prev,
             ...filled,
             support: parsed.support?.length ? parsed.support : prev.support,
+            ...(comunicado ? { comunicado } : {}),
             photos: [...prev.photos, ...photos],
             bandLogo: bandLogo ?? prev.bandLogo,
             originals: [...prev.originals, ...cleaned.originals, ...(keyed && rawLogo ? [rawLogo] : [])],
@@ -351,6 +364,7 @@ export function ShowDialog() {
           `From “${src.folder}”: ${photos.length} photo${photos.length === 1 ? '' : 's'}`,
           bandLogo ? `band logo (${logoFile!.name})` : 'no logo.* file',
           infoFile ? `event info from ${infoFile.name}` : 'no event info .txt',
+          comFile ? `comunicado from ${comFile.name}` : '',
           screenshots.length ? `${screenshots.length} screenshot${screenshots.length === 1 ? '' : 's'} cleaned of app UI` : '',
           skippedShots ? `skipped ${skippedShots} screenshot${skippedShots === 1 ? '' : 's'} (app UI not recognised)` : '',
           cleaned.originals.length ? `${cleaned.originals.length} photo${cleaned.originals.length === 1 ? '' : 's'} cleaned automatically (↺ to revert)` : '',
@@ -521,7 +535,7 @@ export function ShowDialog() {
               Add new photos from the folder
             </button>
           )}
-          <span className="hint">One folder with the band photos, <code>logo.png</code> and an event info <code>.txt</code>: everything gets filled in.</span>
+          <span className="hint">One folder with the band photos, <code>logo.png</code> and an event info <code>.txt</code> (plus <code>comunicado.md</code> for a statement): everything gets filled in.</span>
         </div>
         {folderNote && <p className="folder-note" data-testid="folder-note">{folderNote}</p>}
         {logoGuess && (
@@ -740,6 +754,19 @@ export function ShowDialog() {
             </div>
           </>}
           <p className="hint" data-testid="date-preview">{formatShowDate(form.date, localeFor(form, navigator.language), 'dots', form.dateStyle)}</p>
+        </fieldset>
+
+        {/* ---- Comunicado ---- */}
+        <fieldset>
+          <legend>Comunicado (band statement)</legend>
+          <textarea
+            rows={6}
+            value={form.comunicado ?? ''}
+            onChange={(e) => set({ comunicado: e.target.value })}
+            placeholder={'# Comunicado\n\nQueremos contarles que…\n\n— BRAILLE'}
+            data-testid="comunicado-text"
+          />
+          <p className="hint" data-testid="comunicado-preview">{comunicadoNote(form.comunicado ?? '')}</p>
         </fieldset>
 
         {/* ---- Brand kit ---- */}

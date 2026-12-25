@@ -11,6 +11,7 @@ import { measureText } from '../lib/measure';
 import { LOW_RES, photoResolution } from '../model/photoMetrics';
 import { ALL_TEMPLATES, getTemplate } from '../model/templates';
 import { runningOrderRows, setTimeRows } from '../model/setTimes';
+import { parseComunicado } from '../model/comunicado';
 import { useProject, visibleVariants, type GalleryFilter } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 
@@ -148,6 +149,22 @@ function VariationsMenu({ v, hasLogo, hasEvent, onClose }: { v: Variant; hasLogo
             data-testid="set-times-from"
           >
             Set times in this look
+          </button>
+        </>
+      )}
+      {!['settimes', 'runsheet', 'comunicado'].includes(v.recipe!.templateId) && (
+        <>
+          <div className="var-title">Comunicado (statement)</div>
+          <button
+            className="var-create"
+            onClick={() => {
+              onClose();
+              void actions.makeComunicado(v.id);
+            }}
+            title="The band's statement in this flyer's photo, fonts and colours, next to it (needs the text in Show details → Comunicado)"
+            data-testid="comunicado-from"
+          >
+            Comunicado in this look
           </button>
         </>
       )}
@@ -322,7 +339,7 @@ function FlyerCard({ card, menuFor, setMenuFor }: { card: Card; menuFor: string 
             📋
           </button>
         )}
-        {v.recipe && v.recipe.templateId !== 'settimes' && v.recipe.templateId !== 'runsheet' && (
+        {v.recipe && !['settimes', 'runsheet', 'comunicado'].includes(v.recipe.templateId) && (
           <button className="icon" onClick={() => actions.moreLikeThis(v.id)} title="More like this" disabled={!!busy}>
             ⟳
           </button>
@@ -465,6 +482,7 @@ export function Gallery() {
   const [setTimesMenu, setSetTimesMenu] = useState(false);
   const autoVar = useProject((s) => s.autoVariations);
   const hasTimes = setTimeRows(show).length >= 2 || runningOrderRows(show).length >= 1;
+  const hasComunicado = parseComunicado(show.comunicado ?? '').paragraphs.length > 0;
   const missing = useProject((s) => s.missing);
 
   const facets = useProject((s) => s.facets);
@@ -536,6 +554,14 @@ export function Gallery() {
             </div>
           )}
         </div>
+        <button
+          onClick={() => void actions.makeComunicado()}
+          disabled={!!busy}
+          title={hasComunicado ? 'Comunicado de la banda en el estilo del show (2–3 slides si el texto es largo)' : 'Write the statement first (Show details → Comunicado)'}
+          data-testid="comunicado"
+        >
+          📣 Comunicado
+        </button>
         <button className="primary" onClick={() => actions.exportStarred()} disabled={!!busy || starred === 0} title="Export every starred flyer as PNG into one folder">
           Export starred ({starred})
         </button>

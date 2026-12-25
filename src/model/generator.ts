@@ -657,11 +657,7 @@ export function comunicadoRecipes(input: { show: ShowInfo; assets: Record<string
     : [...pool].sort((a, b) => photoWeight(assets[b], pool.map((id) => assets[id]), 1.33, 'poster') - photoWeight(assets[a], pool.map((id) => assets[id]), 1.33, 'poster')).slice(0, COMUNICADO_PHOTOS);
   const seen = new Set((input.existing ?? []).map(recipeKey));
   const out: Recipe[] = [];
-  /** How many carousel slides a comunicado recipe takes. */
-  const slidesOf = (v: Recipe) => {
-    const mark = buildFlyer(v, show, assets, env).elements.find((e) => e.bind === 'comSlide');
-    return mark?.type === 'text' ? +mark.text.split('/')[1] : 1;
-  };
+  const slidesOf = (v: Recipe) => comunicadoSlideCount(v, show, assets, env);
   for (const photoId of photos) {
     const photo = assets[photoId];
     for (const backdrop of COMUNICADO_BACKDROPS) {
@@ -692,6 +688,47 @@ export function comunicadoRecipes(input: { show: ShowInfo; assets: Record<string
     }
   }
   return out;
+}
+
+/** How many carousel slides a comunicado recipe takes with the show's current statement. */
+export function comunicadoSlideCount(r: Recipe, show: ShowInfo, assets: Record<string, Asset>, env: BuildEnv): number {
+  const mark = buildFlyer({ ...r, style: { ...r.style, slide: undefined } }, show, assets, env).elements.find((e) => e.bind === 'comSlide');
+  return mark?.type === 'text' ? +mark.text.split('/')[1] : 1;
+}
+
+/**
+ * After the statement changes, a comunicado carousel can need more or fewer slides than it has. For each set (same
+ * recipe but the slide), the missing slides are added after the set's last image, and slides past the new count
+ * are dropped unless the user edited or starred them. Sets are left alone when the statement is now empty.
+ */
+export function resyncComunicadoSlides(
+  variants: { id: string; recipe: Recipe | null; edited: boolean; starred: boolean }[],
+  show: ShowInfo,
+  assets: Record<string, Asset>,
+  env: BuildEnv,
+): { add: { after: string; recipe: Recipe }[]; drop: string[] } {
+  const add: { after: string; recipe: Recipe }[] = [];
+  const drop: string[] = [];
+  if (!parseComunicado(show.comunicado ?? '').paragraphs.length) return { add, drop };
+  const sets = new Map<string, { id: string; recipe: Recipe; keep: boolean }[]>();
+  for (const v of variants) {
+    if (v.recipe?.templateId !== 'comunicado') continue;
+    const key = recipeKey({ ...v.recipe, style: { ...v.recipe.style, slide: undefined } });
+    (sets.get(key) ?? sets.set(key, []).get(key)!).push({ id: v.id, recipe: v.recipe, keep: v.edited || v.starred });
+  }
+  for (const set of sets.values()) {
+    const n = comunicadoSlideCount(set[0].recipe, show, assets, env);
+    const has = new Set(set.map((m) => m.recipe.style.slide ?? 0));
+    const kept = set.filter((m) => (m.recipe.style.slide ?? 0) < n || m.keep);
+    for (const m of set) if (!kept.includes(m)) drop.push(m.id);
+    const after = (kept.length ? kept : set)[(kept.length ? kept : set).length - 1].id;
+    for (let k = 0; k < n; k++) {
+      if (has.has(k)) continue;
+      const base = set[0].recipe;
+      add.push({ after, recipe: k ? { ...base, style: { ...base.style, slide: k } } : { ...base, style: { ...base.style, slide: undefined } } });
+    }
+  }
+  return { add, drop };
 }
 
 export const RUNSHEET_STYLES = ['black', 'color'] as const;

@@ -24,7 +24,8 @@
     "test:e2e:braille-open": "node tests/e2e/run.mjs braille-open",
     "test:e2e:braille-variations": "node tests/e2e/run.mjs braille-variations",
     "test:e2e:relink": "node tests/e2e/run.mjs relink",
-    "test:e2e:from-folder": "node tests/e2e/run.mjs from-folder"
+    "test:e2e:from-folder": "node tests/e2e/run.mjs from-folder",
+    "test:e2e:comunicado": "node tests/e2e/run.mjs comunicado"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

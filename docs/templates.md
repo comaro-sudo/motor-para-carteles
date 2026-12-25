@@ -156,3 +156,10 @@ Not a flyer (`SPECIAL_TEMPLATES`): made via Gallery **🕗 Set times ▾ → Iti
 - Always **3:4 (1080×1440)** and always **Spanish**, styled like the fans' plain set-times cards (no corporate table chrome or zebra bars): centered `ITINERARIO` + event subtitle + date/span, centered 2-column list (right-aligned time ranges + left-aligned condensed band names with small duration; crew rows smaller and muted), and a centered footer with venue, address, doors time (`PUERTAS …`), and optional `show.bandNotes` (load-in / backline / soundcheck).
 - Uses `ShowInfo.runningOrder` when pasted, or derives rows from hand-typed start/end times (`headlinerEnd`, `Act.end`) with gaps automatically becoming `Cambio de escenario N`.
 - Card bar includes **Copy as text** (`📋`) for WhatsApp (includes venue, address, doors, all rows, and band notes); export names end in `-itinerario`.
+
+## comunicado — Band statement (2026-12-24)
+Not a flyer (`SPECIAL_TEMPLATES`): made by the gallery's **📣 Comunicado** button (`actions.makeComunicado()`) and ◐ → "Comunicado in this look" (that flyer's photo, fonts, colours, format, next to it). Needs text in Show details → Comunicado (or `comunicado.md` / `statement.md`, `.txt` too, in a Start-from-a-folder folder). Plan: `plans/flyers/comunicado-plan.md`.
+- Text: `model/comunicado.ts` reads it (`# Title` or a short first line, blank-line paragraphs, `— NAME` sign-off) and never rewords it; `fitComunicado` picks the largest body size (2.8–5% of the width) and splits into 2–3 carousel slides only when the minimum doesn't fit one.
+- Backdrops: `plain` (the show's colour, the logo on top), `photo` (darkened photo, text at 40% of the height or below the faces, whichever is lower; left out when it would need more slides than plain), `split` (photo 30% on top). No date or venue.
+- One recipe per slide (`style.slide`); the slide number `k/n` shows on carousels. A Show details edit completes or trims untouched carousels (`resyncComunicadoSlides`).
+- Export names end in `-comunicado` (Spanish) / `-statement`. No "More like this".

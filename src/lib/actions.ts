@@ -7,8 +7,9 @@ import { outputsAtOnce, pngOf, thumbOf } from '../canvas/output';
 import { mapLimit } from './faces';
 import { assetFileName, makeAsset, newDoc, parseProject, serializeProject, uid, usedAssetIds } from '../model/doc';
 import { resolveFontPairs, type FontPair } from '../model/fontPairs';
-import { applyLocks, autoVariations, avoidCoveredFaces, faceDropReason, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipes, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
+import { applyLocks, autoVariations, avoidCoveredFaces, comunicadoRecipes, resyncComunicadoSlides, faceDropReason, kitFromRecipe, kitLocks, photoOnLayout, runsheetRecipes, setTimesRecipes, type StyleLocks, batchOptions, firstBatch, buildFlyer, deriveRecipe, planRecipes, type BuildEnv } from '../model/generator';
 import { bandInEventName } from '../model/eventInfo';
+import { parseComunicado } from '../model/comunicado';
 import { applyShowToDoc, headlineOf, isSpanish, localeFor } from '../model/showLayout';
 import { runningOrderRows, runningOrderText, setTimeRows } from '../model/setTimes';
 import type { Crop, Asset, FlyerDoc, Recipe, ShowInfo, Style, Variant } from '../model/types';
@@ -329,8 +330,18 @@ async function rebuildAll(env: BuildEnv) {
     const generated = recipe ? buildFlyer(recipe, show, assets, env).elements : [];
     return { ...v, doc: applyShowToDoc({ ...v.doc, assets }, show, generated, false) };
   });
-  useProject.setState({ variants: next, dirty: true });
-  void refreshThumbs(next.map((v) => v.id));
+  // A changed statement can need more or fewer carousel slides: complete or trim the comunicado sets.
+  const { add, drop } = resyncComunicadoSlides(next, show, assets, env);
+  let list = next.filter((v) => !drop.includes(v.id));
+  const lastAdded = new Map<string, string>();
+  for (const a of add) {
+    const v = newVariant(a.recipe, buildFlyer(a.recipe, show, assets, env));
+    const at = list.findIndex((x) => x.id === (lastAdded.get(a.after) ?? a.after)) + 1 || list.length;
+    list = [...list.slice(0, at), v, ...list.slice(at)];
+    lastAdded.set(a.after, v.id);
+  }
+  useProject.setState({ variants: list, dirty: true });
+  void refreshThumbs(list.map((v) => v.id));
 }
 
 /**
@@ -640,6 +651,29 @@ export const actions = {
       if (!recipes.length) return notify('These set-times images are already in the gallery');
       const added = await addGenerated(recipes, fromId);
       notify(`${added.length} set-times image${added.length === 1 ? '' : 's'}${from ? " in this flyer's look, next to it" : ' (plain / photo on top)'}`);
+    }),
+
+  /**
+   * Comunicado images (band statements; comunicado-plan.md): plain / photo / split for the best photos, or, from a
+   * flyer, in that flyer's photo, fonts and colours. A long text gets 2–3 carousel slides. Needs the text in Show details.
+   */
+  makeComunicado: (fromId?: string) =>
+    run('Comunicado', async () => {
+      const { show, assets, variants } = useProject.getState();
+      if (!parseComunicado(show.comunicado ?? '').paragraphs.length) {
+        notify('Write the statement first: Show details → Comunicado (or add comunicado.md to the source folder).', 'error');
+        useUi.getState().openShowDialog('edit');
+        return;
+      }
+      busy('Making comunicado images…');
+      await ensureMirrors();
+      const env = await buildEnv();
+      const from = fromId ? (variants.find((v) => v.id === fromId)?.recipe ?? undefined) : undefined;
+      const existing = variants.flatMap((v) => (v.recipe ? [v.recipe] : []));
+      const recipes = comunicadoRecipes({ show, assets, env, seed: newSeed(), from, existing });
+      if (!recipes.length) return notify('These comunicado images are already in the gallery');
+      const added = await addGenerated(recipes, fromId);
+      notify(`${added.length} comunicado image${added.length === 1 ? '' : 's'}${from ? " in this flyer's look, next to it" : ''}`);
     }),
 
   /**
@@ -1227,6 +1261,7 @@ export async function relinkFromFiles(missing: Asset[], files: backend.FolderIma
 function layoutSlug(v: Variant): string {
   const id = v.recipe?.templateId ?? 'custom';
   if (id === 'runsheet') return 'itinerario';
+  if (id === 'comunicado') return isSpanish(localeFor(v.doc.show, navigator.language)) ? 'comunicado' : 'statement';
   if (id !== 'settimes') return id;
   return isSpanish(localeFor(v.doc.show, navigator.language)) ? 'horarios' : 'set-times';
 }

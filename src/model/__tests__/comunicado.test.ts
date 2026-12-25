@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitComunicado, parseComunicado, type FitOptions } from '../comunicado';
-import { buildFlyer, comunicadoRecipes, type BuildEnv } from '../generator';
+import { buildFlyer, comunicadoRecipes, comunicadoSlideCount, resyncComunicadoSlides, type BuildEnv } from '../generator';
 import { getTemplate, TEMPLATES } from '../templates';
 import { blockOverlaps, faceOverlaps, textBox } from '../faceLayout';
 import type { Asset, FlyerDoc, Recipe, TextElement } from '../types';
@@ -240,5 +240,27 @@ describe('comunicadoRecipes', () => {
     const slides = comunicadoRecipes({ show: { ...base.info, comunicado: long }, assets: base.assets, env, seed: 3 });
     expect(slides.length).toBeGreaterThan(9);
     expect(slides.some((x) => x.style.slide === 1)).toBe(true);
+  });
+});
+
+describe('resyncComunicadoSlides', () => {
+  const env: BuildEnv = { presetId: 'ig-3x4', fontPairs: pairs, measure, locale: 'es-MX' };
+  const long = '# Comunicado\n\n' + Array.from({ length: 9 }, () => 'Gracias a todas las personas que nos han acompañado. '.repeat(4).trim()).join('\n\n');
+  it('completes a set when the text grows, trims untouched slides when it shrinks, keeps edited ones', () => {
+    const base = fixture({ headliner: 'BRAILLE', comunicado: BRAILLE }, 4);
+    const one = comunicadoRecipes({ show: base.info, assets: base.assets, env, seed: 3 }).find((r) => r.style.backdrop === 'plain')!;
+    const v = (id: string, recipe: Recipe, edited = false) => ({ id, recipe, edited, starred: false });
+    const longShow = { ...base.info, comunicado: long };
+    const n = comunicadoSlideCount(one, longShow, base.assets, env);
+    expect(n).toBeGreaterThan(1);
+    const grow = resyncComunicadoSlides([v('a', one), v('x', { ...one, templateId: 'poster' })], longShow, base.assets, env);
+    expect(grow.drop).toEqual([]);
+    expect(grow.add.map((a) => [a.after, a.recipe.style.slide])).toEqual(Array.from({ length: n - 1 }, (_, k) => ['a', k + 1]));
+    // Back to the short text: the extra slides go, unless edited; an empty text changes nothing.
+    const set = [v('a', one), ...grow.add.map((a, k) => v(`s${k}`, a.recipe, k === 0))];
+    const shrink = resyncComunicadoSlides(set, base.info, base.assets, env);
+    expect(shrink.add).toEqual([]);
+    expect(shrink.drop).toEqual(set.slice(2).map((m) => m.id));
+    expect(resyncComunicadoSlides(set, { ...base.info, comunicado: '' }, base.assets, env)).toEqual({ add: [], drop: [] });
   });
 });

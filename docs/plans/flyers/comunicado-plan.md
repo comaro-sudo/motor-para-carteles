@@ -1,6 +1,6 @@
 # Plan: comunicado images (band statements) for Instagram
 
-Status: **planned 2026-12-24** (user: "include a feature to render comunicados"). **Step 1 done:** `src/model/comunicado.ts` (`parseComunicado`, `fitComunicado`) with 13 unit tests; BRAILLE's text fits one 3:4 image. **Step 2 done, waiting for the user's review:** template `src/model/templates/comunicado.ts` (a special template like set times, never in flyer batches) and `comunicadoRecipes` in `generator.ts` (model only); 23 unit tests in all. Samples: `node tests/e2e/run.mjs comunicado-samples` → `reference/test-shows/braille/output/comunicado-2026-12-24/` (18 images + `sheet.png`; BRAILLE's own photos only). Nothing in the UI yet.
+Status: **built and wired in 2026-12-24** (user: "include a feature to render comunicados", then "wire comunicados into the app"). Steps 1–3 done: model `src/model/comunicado.ts`, template `src/model/templates/comunicado.ts`, `comunicadoRecipes` / `comunicadoSlideCount` / `resyncComunicadoSlides` in `generator.ts` (24 unit tests); in the app: Show details → Comunicado box with a preview line, `comunicado.md` / `statement.md` (`.txt` too) read by Start from a folder, gallery 📣 Comunicado, ◐ → Comunicado in this look, export names `-comunicado` / `-statement`, the gallery's layout filter (automatic, `ALL_TEMPLATES`). Tests: `npm run test:e2e:comunicado` (fixture photos; words kept, no overlap, no face covered, carousels complete after a text edit) and the BRAILLE samples `node tests/e2e/run.mjs comunicado-samples`. Step 4 (N1 coverage set) is open.
 
 Found while making the samples (2026-12-24): the logo heads only the plain letter (with a photo the band is already there, and the text needs the room); over the photo the text starts at 40% of the height at the earliest, so the band always shows, and a photo whose faces sit low (BRAILLE's singer) gets no photo version, because it would need more slides than the letter; the split photo is 30% of the height and the text is centred below it. On 9:16 the empty band at the bottom is Instagram's reply-bar zone (outside the safe area). The user agreed to the recommended answers (Decisions, at the end). Layout work follows the preview-before-wiring rule: model, template, tests and sample sheets first, wired into the app only after the user's OK.
 
@@ -53,7 +53,7 @@ Text setting:
 ## Steps
 1. Model: `parseComunicado`, `fitComunicado`, unit tests (the BRAILLE text, a one-line statement, a long one that needs 2 slides, a text with no title, glued chat text).
 2. Template + sample sheets of the BRAILLE comunicado in the 3 layouts and both formats → **user review** (preview before wiring).
-3. Wire in: Show details box, folder file, button, gallery facet, e2e test.
+3. ✅ Wire in: Show details box, folder file, button, gallery facet, e2e test (2026-12-24).
 4. Add to the N1 coverage set; record and check.
 
 ## Decisions (user, 2026-12-24: "yes to all four")
@@ -61,3 +61,8 @@ Text setting:
 2. **Backdrops:** all three (letter, photo behind, split).
 3. **Date/venue on the image:** none; the text says what matters.
 4. **Where it comes from:** the Show details box, plus `comunicado.md` / `comunicado.txt` in a "Start from a folder" folder.
+
+## Found while wiring (2026-12-24)
+- A text edit that changes the slide count left old carousels incomplete ("1/3" alone) or with clamped repeats of the last slide. Show details edits now complete untouched sets and drop untouched, unstarred slides past the new count (`resyncComunicadoSlides`, called from `rebuildAll`). Edited or starred slides are kept.
+- A set whose photo version would not be made today (more slides than plain) is still completed: the user already had it.
+- Start from a folder: the comunicado file is kept out of the event-info pick, so a folder with only `comunicado.md` and no event `.txt` doesn't read the statement as event info.

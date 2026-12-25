@@ -1,6 +1,6 @@
 # TODO
 
-## What's left (updated 2026-12-24, after the N1 stability tests)
+## What's left (updated 2026-12-24, after wiring comunicados)
 Finished work lives in `done.md`. Rules: a Rust path is the default only if its output is **identical** and repeatably ≥ 5% faster; layout/crop changes get a **preview before wiring** (`CLAUDE.md`).
 
 ### 1. Waiting for the user's decision
@@ -25,11 +25,9 @@ Outputs must stay identical to today's. Toolkit: try both egui and Slint with re
 - [ ] **N5:** parity with every dialog, e2e tests for the native app, installer, the start/RAM/scroll A/B, and the user's yes.
 
 ### 2b. Comunicado images (user, 2026-12-24: "include a feature to render comunicados"; plan `plans/flyers/comunicado-plan.md`)
-- [x] Model (2026-12-24): `src/model/comunicado.ts`, `parseComunicado` + `fitComunicado`, 13 unit tests (BRAILLE text, one line, long → 2 slides, too long, no title, glued chat text, emphasis/quotes).
-- [x] Template `comunicado` (letter / photo behind / split; 3:4 + 9:16), `comunicadoRecipes`, 23 unit tests, samples (`node tests/e2e/run.mjs comunicado-samples` → `output/comunicado-2026-12-24/`, 2026-12-24).
-- [ ] **User review of the samples** before wiring.
-- [ ] Wire in after the OK: Show details box, `comunicado.md` in a source folder, the button, gallery facet, e2e test; add to the N1 coverage set.
-- [x] Decisions (user, 2026-12-24): shrink then 2–3 slides; all three backdrops; no date/venue line; Show details box + `comunicado.md` in a source folder.
+Built and wired in (2026-12-24, details in `done.md`). Left:
+- [ ] Add comunicados to the N1 coverage set (`buildCoverSet` in `scripts/bench/n1-replay.mjs`), record, and rerun S10.
+- [ ] Look again after real use: text over a busy photo (the red guitar sample), the split cutting a painted logo in half.
 
 ### 3. Later (each waits for its trigger)
 - [ ] Rust UI U3 phases 2–5 (the rest of the model and the generator in Rust, about 2–3 weeks): **stopped after phase 1** (user, 2026-12-23; phase 1 kept, `wasmModel` off). Look again if the batch build (1.3–2.1 s for ~345 flyers) becomes a felt wait (`plans/performance/rust-ui-port-plan.md` §4g).
