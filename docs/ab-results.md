@@ -20,6 +20,14 @@ Windows on ARM64, charger in, runs alternating (old, Rust, old, Rust…) after o
 
 The recorded results of the originals are in `crates/flyer-tools/tests/golden/`; `cargo test --release` there compares the tool with them.
 
+## 2026-12-24: the Skia source build (`flyer-tools skia`)
+
+Before this, the N1 Skia build was a hand-run one-line Bash script in the git-ignored `bench/tmp/n1/` (cargo build with the Skia env vars), plus ninja runs by hand after each patch. It was never part of the project, so there's no original to keep. The Rust command replaces it and adds the steps that were done by hand (clone, sync, pinned-commit checks, patches, the ninja rebuild).
+
+- **Same output:** what counts is the replayer's pixels. Rebuilt in place by the command, and built from nothing into a separate tree (`--skia-dir C:\proyectos\skia-m159-fresh --target-dir target/skia-fresh`), the replayer matched the golden hashes of all 156 recorded flyers (`n1-stability.mjs s10`, and `N1_REPLAY=<fresh exe>` for the fresh one).
+- **Time:** not raced; the build itself is the time (from nothing: 23 min on this PC, clone and sync included; in place after a tree change: 2 min).
+- The in-place run also rebuilt `skparagraph`, which the hand-run ninja steps had missed after the patches (the replayer doesn't use it, so the golden pixels didn't change).
+
 ## 2026-12-19: picture sheets
 
 Same PC and method, 6 runs each, real BRAILLE data. Python 3.12 with Pillow 12.3 against `crates/flyer-sheets` (through `cargo run`).

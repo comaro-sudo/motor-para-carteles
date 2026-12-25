@@ -18,7 +18,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Unit tests (model) | `npm test` (Vitest, `src/**/*.test.ts`) |
 | Type-check + web build | `npm run build` |
 | Rust tests | `cd src-tauri; cargo test --lib` (app: fonts, files, print, imaging, native AI) and `cd crates/flyer-imaging; cargo test --release` (shared pixel code, its pixels checked against TS and Edge) |
-| Helper tool tests | `cd crates/flyer-tools; cargo test --release` (the Rust tool behind `build:wasm`, `release`, `shortcut` and `clone-repos`) |
+| Helper tool tests | `cd crates/flyer-tools; cargo test --release` (the Rust tool behind `build:wasm`, `release`, `shortcut`, `clone-repos` and `skia`) |
 | Rebuild the WASM modules | `npm run build:wasm` → `public/wasm/flyer_imaging.wasm` and `flyer_model.wasm` (needs the `wasm32-unknown-unknown` Rust target; after changing `crates/flyer-imaging` or `crates/flyer-model`). Model tests: `cd crates/flyer-model; cargo test --release`, identity vs TypeScript: `src/lib/modelWasm.test.ts` |
 | Pixel-code timings | `BENCH=1 npx vitest run src/model/__tests__/imaging.perf.test.ts` (PowerShell: `$env:BENCH=1; …`); skipped in `npm test` |
 | Picture sheets | `npm run sheet -- member-count <project.flyer>` (photos with their faces), `-- edge-faces <out.png>`, `-- batch-compare <before dir> <after dir> <out prefix>`. Tests: `cd crates/flyer-sheets; cargo test --release` |
@@ -28,6 +28,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
 | **Windows installers** | `npm run release` → `release\Flyer-Engine_<version>_x64-setup.exe` and `…_arm64-setup.exe` + `release\README.txt` (which one to download, SHA-256). `npm run release -- x64` (or `arm64`) builds one. Keep `version` in `package.json` and `tauri.conf.json` the same. Silent install for tests: `<setup>.exe /S`. Test the installed copy: `DESKTOP_EXE="%LOCALAPPDATA%\Flyer Enginelyer-engine.exe" npm run test:e2e:desktop`. The bundle identifier `com.flyerengine.desktop` is frozen from the first public release: never change it again. See `installer-plan.md` |
 | Restore reference repos | `npm run clone-repos` |
+| Build Skia like Chromium (native UI renderer, N1) | `npm run skia` (`-- --check` only checks; `-- --reset` after a patch changes). Needs LLVM, Ninja, Python and git; the tree goes next to the project (`..\skia-m159`, about 1 GB, 1 h from cold). Details: `crates/flyer-skia-probe/skia-patches/README.md` |
 
 **Installer notes** (`installer-plan.md`):
 - NSIS, per-user (no admin), Start-menu shortcut, `.flyer` file association: double-clicking a project opens it (`startup_project` in `files.rs`).

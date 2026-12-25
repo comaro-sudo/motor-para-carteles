@@ -13,6 +13,7 @@
     "release": "cargo run --release --quiet --manifest-path crates/flyer-tools/Cargo.toml -- release",
     "shortcut": "cargo run --release --quiet --manifest-path crates/flyer-tools/Cargo.toml -- make-shortcut",
     "clone-repos": "cargo run --release --quiet --manifest-path crates/flyer-tools/Cargo.toml -- clone-repos",
+    "skia": "cargo run --release --quiet --manifest-path crates/flyer-tools/Cargo.toml -- skia",
     "sheet": "cargo run --release --quiet --manifest-path crates/flyer-sheets/Cargo.toml --",
     "test:e2e": "node tests/e2e/run.mjs generator",
     "test:e2e:features": "node tests/e2e/run.mjs features",

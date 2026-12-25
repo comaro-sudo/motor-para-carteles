@@ -3,10 +3,15 @@
 
 mod release;
 mod setup;
+mod skia;
 pub use release::release;
+pub use skia::{build as skia, diff_files, lib_targets};
 pub use setup::{clone_repos, make_shortcut};
 
 use std::{fs, io, path::{Path, PathBuf}, process::Command};
+
+/// `flyer-tools skia` options.
+pub const SKIA_USAGE: &str = "flyer-tools skia [--skia-dir <dir>] [--target-dir <dir>] [--reset] [--check]";
 
 /// The project folder: the nearest parent of `start` that holds `src-tauri/tauri.conf.json`.
 pub fn project_root(start: &Path) -> Option<PathBuf> {

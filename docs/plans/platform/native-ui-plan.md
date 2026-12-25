@@ -90,6 +90,7 @@ Tools: `crates/flyer-skia-probe` (two binaries: `flyer-skia-probe` draws small s
   - `modules/skshaper/src/SkShaper_harfbuzz.cpp`: `skhb_position` truncates like Blink's `SkiaScalarToHarfBuzzPosition` instead of rounding.
     Run widths are summed in double and rounded to float once, like Blink's `InlineLayoutUnit` sum (two places; see below). SkShaper is its own library (`skshaper.lib`): after patching it, run ninja on target `skshaper`, not only `skia`.
   - `third_party/externals/harfbuzz/src/hb-ot-layout-common.hh`: `INVALID = __builtin_nanf ("")` instead of the UCRT `NAN` macro, which clang 23 rejects in a `constexpr` (compile fix only, same value).
+- **Scripted (2026-12-24): `npm run skia`** (`crates/flyer-tools/src/skia.rs`) does all of this: tool checks, clone and sync, pinned-commit checks, patches, a ninja rebuild of every Skia library after a tree change, and the cargo build. Steps already done are skipped. The hand-run commands below are what it runs.
 - Build (from `crates/flyer-skia-probe`, Git Bash): `PATH="/c/Program Files/LLVM/bin:$PATH" SKIA_SOURCE_DIR='C:\proyectos\skia-m159' SKIA_NINJA_COMMAND=<ninja.exe> SKIA_GN_COMMAND='C:\proyectos\skia-m159\bin\gn.exe' cargo build --release --target-dir target/skia-src`. The prebuilt build in `target/` stays for comparison.
 
 ### N1 with the source-built Skia (2026-12-23, continued)
