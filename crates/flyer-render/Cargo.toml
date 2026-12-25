@@ -12,6 +12,8 @@ publish = false
 skia-safe = { version = "0.159", features = ["textlayout"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 png = "0.17"
+# Math.cos/sin as V8 computes them (fdlibm).
+libm = "0.2"
 
 [[bin]]
 name = "flyer-render"

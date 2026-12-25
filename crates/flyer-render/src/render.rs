@@ -22,6 +22,8 @@ pub struct Rendered {
     pub pixels: Option<(Vec<u8>, i32, i32)>,
     /// The canvas engine's report (unsupported calls or values, missing glyphs).
     pub report: Value,
+    /// The first part of the drawing chain not ported yet, where the render stopped.
+    pub unported: Option<String>,
 }
 
 impl Renderer {
@@ -45,6 +47,16 @@ impl Renderer {
         let id = self.next_canvas;
         self.next_canvas += 1;
         self.push(vec!["canvas".into(), id.into(), w.into(), h.into(), Value::Null]);
+        id
+    }
+
+    /// A canvas element made earlier (`document.createElement('canvas')`, 300×150 and blank) that gets its
+    /// context now: the recorder declares it with the pixels it holds.
+    pub fn canvas_made_before(&mut self, w: i32, h: i32) -> i64 {
+        let id = self.next_canvas;
+        self.next_canvas += 1;
+        let blob = self.ctx.add_blob(vec![0; (w * h * 4) as usize]);
+        self.push(vec!["canvas".into(), id.into(), w.into(), h.into(), blob.into()]);
         id
     }
 
@@ -74,21 +86,24 @@ impl Renderer {
         self.push(vec![(-1).into(), "addColorStop".into(), grad.into(), offset.into(), color.into()]);
     }
 
-    /// Ends the render with canvas `id` as the result (`toDataURL` in the app).
-    pub fn finish(mut self, id: Option<i64>) -> Rendered {
+    /// Ends the render with canvas `id` as the result (`toDataURL` in the app, which then frees it).
+    pub fn finish(mut self, id: Option<i64>, unported: Option<String>) -> Rendered {
         let mut pixels = None;
         if let Some(id) = id {
             self.push(vec![id.into(), "final".into()]);
             let (w, h) = self.ctx.size(id);
             pixels = self.ctx.take_final().map(|p| (p, w, h));
+            crate::scene::after_final(&mut self, id);
         }
-        Rendered { report: self.ctx.report(), calls: self.calls, pixels }
+        Rendered { report: self.ctx.report(), calls: self.calls, pixels, unported }
     }
 }
 
 /// Draws `inputs.doc` at `inputs.width` px wide.
 pub fn render(inputs: &Inputs, fonts_dir: &str) -> Rendered {
     let mut r = Renderer::new(fonts_dir, inputs);
-    let result = crate::scene::draw(&mut r, inputs);
-    r.finish(result)
+    match crate::scene::draw(&mut r, inputs) {
+        Ok(result) => r.finish(result, None),
+        Err(u) => r.finish(None, Some(u.0)),
+    }
 }

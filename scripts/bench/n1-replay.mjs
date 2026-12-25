@@ -8,6 +8,7 @@
  *   npm run skia
  *   node scripts/bench/n1-replay.mjs            # N=<flyers> (default 60), WIDTH=<px> (default 320), ONLY=<index>
  *   SET=cover node scripts/bench/n1-replay.mjs  # S5: flyers built to cover layouts, styles, fonts, odd text; PRINT=1: print size
+ *   SET=core …                                  # flyer-render R2: only a background and plain photos (no text, no filters)
  *   DOCS=1 …                                    # only each flyer's document and assets (flyer-render-plan.md §3)
  */
 import { execFileSync, execSync, spawn } from 'node:child_process';
@@ -292,6 +293,43 @@ async function buildCoverSet(print) {
   return window.__n1.length;
 }
 
+/**
+ * In the page: the flyer-render R2 set (flyer-render-plan.md §4), flyers with only what R2 ports: the background
+ * and plain photos (crop, position, rotation, opacity; no filters, mirrored crops, soft fill or tape), so they can
+ * be compared call for call before text is ported. Each takes a batch flyer and keeps only its photos, stripped.
+ */
+async function buildCoreSet() {
+  const f = window.__flyer;
+  const st = f.useProject.getState();
+  const base = st.variants.filter((v) => v.recipe && v.doc.elements.some((e) => e.type === 'image'));
+  const plain = (e) => {
+    const c = { ...e };
+    for (const k of ['grayscale', 'contrast', 'duotone', 'saturation', 'luminance', 'levels', 'tint', 'finish', 'outline', 'cutout', 'tape', 'mirrorPad', 'mirrorFaces', 'softFill']) delete c[k];
+    return c;
+  };
+  const photosOf = (k) => base[k % base.length].doc.elements.filter((e) => e.type === 'image').map(plain);
+  const docOf = (k, elements, artboard = {}) => {
+    const d = base[k % base.length].doc;
+    return { ...d, artboard: { ...d.artboard, ...artboard }, elements };
+  };
+  const out = [];
+  const add = (label, doc, width) => out.push({ label, doc, ...(width ? { width } : {}) });
+  add('background only', docOf(0, []));
+  add('one photo', docOf(1, photosOf(1).slice(0, 1)));
+  add('all photos', docOf(2, photosOf(2)));
+  const main = photosOf(3)[0];
+  add('rotated, see-through', docOf(3, [{ ...main, x: 0.2, y: 0.15, w: 0.6, rotation: 7.5, opacity: 0.6 }]));
+  add('two overlapping', docOf(4, [{ ...main, w: 0.7 }, { ...photosOf(4)[0], x: 0.33, y: 0.41, w: 0.55, rotation: -12, crop: undefined }]));
+  add('hidden and missing', docOf(5, [{ ...main, visible: false }, { ...main, assetId: 'no-such-asset', x: 0.1 }, { ...photosOf(5)[0], x: 0.05, y: 0.62, w: 0.45, opacity: 0.85 }]));
+  add('9:16', docOf(6, photosOf(6), { width: 1080, height: 1920, presetId: 'ig-story' }));
+  add('light background', docOf(7, [{ ...photosOf(7)[0], x: 0.1, y: 0.1, w: 0.8, rotation: 90 }], { background: '#f2e8d5' }));
+  add('one photo 320', docOf(1, photosOf(1).slice(0, 1)), 320);
+  add('rotated 320', docOf(3, [{ ...main, x: 0.2, y: 0.15, w: 0.6, rotation: 7.5, opacity: 0.6 }]), 320);
+  add('9:16 333', docOf(6, photosOf(6), { width: 1080, height: 1920, presetId: 'ig-story' }), 333);
+  window.__n1 = out;
+  return out.length;
+}
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-n1r-'));
 const app = spawn(path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe'), [], {
   env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222', FLYER_E2E_SAVE_DIR: tmp },
@@ -314,6 +352,7 @@ try {
   // the batch doesn't: every layout, treatment, finish and font pair, logo/no logo, minimal, left-aligned, the
   // mirror-face styles, zoomed in, 9:16, accents/ñ/·/$, glyphs the fonts lack, and print size (PRINT=1, at 1:1).
   if (process.env.SET === 'cover') n = await page.evaluate(buildCoverSet, !!process.env.PRINT);
+  if (process.env.SET === 'core') n = await page.evaluate(buildCoreSet);
   if (process.env.SET === 'cover') console.error(JSON.stringify({ cover: n, skipped: await page.evaluate(() => window.__n1skipped ?? []) }));
   await page.evaluate(installRecorder);
   // CHECKS=1: a hash of the canvas after every drawing call, so the replayer names the first one that differs.

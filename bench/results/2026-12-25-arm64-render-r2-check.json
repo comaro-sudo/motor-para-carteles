@@ -1,0 +1,135 @@
+{
+ "date": "2026-12-25",
+ "machine": "arm64",
+ "what": "flyer-render R2: Konva core (stage, layer, background, plain photos, export canvas, clean-up) ported call for call",
+ "core": {
+  "set": "bench/tmp/n1/replay-core-1080 (SET=core WIDTH=1080)",
+  "summary": {
+   "callsIdentical": 11,
+   "firstDifferenceCalls": {},
+   "flyers": 11,
+   "inputsOk": 11,
+   "ms": 894,
+   "pixelsIdentical": 11,
+   "quick": false,
+   "summary": true,
+   "unported": {}
+  },
+  "flyers": [
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-00.doc.json",
+    "layout": "background only",
+    "calls": 61,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-01.doc.json",
+    "layout": "one photo",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-02.doc.json",
+    "layout": "all photos",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-03.doc.json",
+    "layout": "rotated, see-through",
+    "calls": 71,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-04.doc.json",
+    "layout": "two overlapping",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-05.doc.json",
+    "layout": "hidden and missing",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [
+     "no-such-asset"
+    ]
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-06.doc.json",
+    "layout": "9:16",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-07.doc.json",
+    "layout": "light background",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-08.doc.json",
+    "layout": "one photo 320",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-09.doc.json",
+    "layout": "rotated 320",
+    "calls": 71,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-10.doc.json",
+    "layout": "9:16 333",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": []
+   }
+  ]
+ },
+ "recorded": {
+  "set": "replay-1080 + replay-cover-1080 + replay-cover-print (--quick)",
+  "summary": {
+   "callsIdentical": 0,
+   "firstDifferenceCalls": {
+    "canvas": 166
+   },
+   "flyers": 166,
+   "inputsOk": 166,
+   "ms": 14462,
+   "pixelsIdentical": 0,
+   "quick": true,
+   "summary": true,
+   "unported": {
+    "filters (R4)": 104,
+    "mirrored crop (R4)": 25,
+    "text (R3)": 37
+   }
+  },
+  "differBeforeStop": 0,
+  "identicalCallsBeforeStop": [
+   13
+  ]
+ }
+}

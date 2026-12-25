@@ -485,6 +485,12 @@ impl Ctx {
         shape(text, &font, &fallbacks, st.kerning, &self.fonts.mgr, st.font.weight >= 600).1
     }
 
+    /// Adds a binary argument (a canvas's earlier pixels, putImageData pixels); its index for the call.
+    pub fn add_blob(&mut self, b: Vec<u8>) -> usize {
+        self.blobs.push(b);
+        self.blobs.len() - 1
+    }
+
     /// Canvas `id`'s size, 0×0 if there is no such canvas.
     pub fn size(&self, id: i64) -> (i32, i32) {
         self.canvases.get(&id).map(|c| (c.w, c.h)).unwrap_or((0, 0))

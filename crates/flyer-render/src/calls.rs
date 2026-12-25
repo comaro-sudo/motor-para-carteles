@@ -8,10 +8,13 @@
 //!   number them differently;
 //! - compares numbers by value, bit for bit (the trace's JSON keeps every double exactly; JSON can't hold -0, so
 //!   -0 equals 0), strings and bitmap names exactly;
-//! - compares measureText's recorded width too, so a width that differs names its call.
+//! - compares measureText's recorded width too, so a width that differs names its call;
+//! - leaves out the calls on canvases that don't make the picture (`not_drawing`): Konva's hit canvases (for
+//!   pointer events; filled with random colours, so never the same twice) and the previous render's destroyed
+//!   layer, whose pending draw clears its 0×0 canvases at the start of the next render.
 
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Where two streams first differ.
 #[derive(Debug)]
@@ -119,15 +122,59 @@ fn is_check(call: &Value) -> bool {
     call.get(1).and_then(Value::as_str) == Some("check")
 }
 
+/// The canvas a call is on (`["canvas", id, …]` declares `id`); `None` for gradient stops.
+fn canvas_of(call: &Value) -> Option<i64> {
+    let a = call.as_array()?;
+    if a.first().and_then(Value::as_str) == Some("canvas") {
+        return a.get(1).and_then(Value::as_i64);
+    }
+    a.first().and_then(Value::as_i64).filter(|&id| id >= 0)
+}
+
+/// Canvases whose calls don't make the picture:
+/// - Konva's hit canvases: `HitCanvas` sets `imageSmoothingEnabled = false` right after getting its context, which
+///   a `SceneCanvas` never does (Konva 10.9.1 `Canvas.js`); they are never drawn onto another canvas;
+/// - a 0×0 canvas that is only cleared, never given a context in the stream: the previous render's layer, destroyed,
+///   whose queued `batchDraw` runs at the start of this one.
+pub fn not_drawing(calls: &[Value]) -> HashSet<i64> {
+    let mut by: HashMap<i64, Vec<&Value>> = HashMap::new();
+    let mut order = vec![];
+    for c in calls.iter().filter(|c| !is_check(c)) {
+        if let Some(id) = canvas_of(c) {
+            by.entry(id).or_insert_with(|| {
+                order.push(id);
+                vec![]
+            }).push(c);
+        }
+    }
+    let mut out = HashSet::new();
+    for id in order {
+        let ops = &by[&id];
+        let name = |c: &Value| c.get(1).and_then(Value::as_str).map(str::to_string);
+        let gi = ops.iter().position(|c| name(c).as_deref() == Some("getContext"));
+        if let Some(g) = gi {
+            let next = ops.get(g + 1);
+            if next.is_some_and(|c| name(c).as_deref() == Some("set") && c[2] == "imageSmoothingEnabled" && c[3] == false) {
+                out.insert(id);
+            }
+        } else if ops[0][0] == "canvas" && ops[0][2] == 0 && ops[0][3] == 0 && ops.get(1).is_some_and(|c| name(c).as_deref() == Some("clearRect")) {
+            out.insert(id);
+        }
+    }
+    out
+}
+
 /// The first call where `ours` and `theirs` differ, or `None` if they are the same stream.
 pub fn first_difference(ours: &[Value], theirs: &[Value]) -> Option<Difference> {
     let (mut a, mut b) = (Side::default(), Side::default());
     let (mut i, mut j, mut same) = (0, 0, 0);
+    let (skip_a, skip_b) = (not_drawing(ours), not_drawing(theirs));
+    let skip = |c: &Value, set: &HashSet<i64>| is_check(c) || canvas_of(c).is_some_and(|id| set.contains(&id));
     loop {
-        while i < ours.len() && is_check(&ours[i]) {
+        while i < ours.len() && skip(&ours[i], &skip_a) {
             i += 1;
         }
-        while j < theirs.len() && is_check(&theirs[j]) {
+        while j < theirs.len() && skip(&theirs[j], &skip_b) {
             j += 1;
         }
         match (ours.get(i), theirs.get(j)) {
@@ -238,6 +285,16 @@ mod tests {
         let theirs = s(json!([["canvas", 3, 0, 0, null], ["canvas", 4, 0, 0, null], [3, "save"]]));
         let ours = s(json!([["canvas", 0, 0, 0, null], ["canvas", 1, 0, 0, null], [1, "save"]]));
         assert_eq!(first_difference(&ours, &theirs).unwrap().ours, Some(2));
+    }
+
+    #[test]
+    fn hit_canvases_and_stray_clears_are_left_out() {
+        let theirs = s(json!([["canvas", 9, 0, 0, null], [9, "clearRect", 0, 0, 0, 0],
+            ["canvas", 10, 300, 150, 0], [10, "getContext", 300, 150, "{}"], [10, "set", "imageSmoothingEnabled", false], [10, "fill"],
+            ["canvas", 11, 300, 150, 1], [11, "getContext", 300, 150, "{}"], [11, "size", "width", 0], [10, "set", "fillStyle", "#d8b77b"], [11, "save"]]));
+        let ours = s(json!([["canvas", 0, 300, 150, 0], [0, "getContext", 300, 150, "{}"], [0, "size", "width", 0], [0, "save"]]));
+        assert!(first_difference(&ours, &theirs).is_none());
+        assert_eq!(not_drawing(&theirs), [9, 10].into_iter().collect());
     }
 
     #[test]

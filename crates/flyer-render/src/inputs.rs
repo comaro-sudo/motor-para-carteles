@@ -25,8 +25,10 @@ pub struct Inputs {
     pub width: f64,
     /// By asset id. An asset that doesn't decode is missing (the app draws nothing for it).
     pub assets: BTreeMap<String, Asset>,
-    /// Asset ids the document names that are missing or don't decode.
+    /// Assets the app had that are missing here or don't decode (a render would differ).
     pub missing: Vec<String>,
+    /// Asset ids the document names that the app didn't have either (deleted assets): drawn as nothing in both.
+    pub absent: Vec<String>,
 }
 
 pub fn fnv32(d: &[u8]) -> u32 {
@@ -70,16 +72,17 @@ impl Inputs {
                 }
             }
         }
-        // Ids the document draws but the asset list lacks (deleted assets) are missing too.
+        // Ids the document draws that the asset list lacks: the app had no pixels for them either.
+        let mut absent = vec![];
         if let Some(els) = info["doc"]["elements"].as_array() {
             for el in els.iter().filter(|e| e["type"] == "image") {
                 for id in [el["assetId"].as_str(), el["cutout"]["maskId"].as_str()].into_iter().flatten() {
-                    if !assets.contains_key(id) && !missing.iter().any(|m| m == id) {
-                        missing.push(id.to_string());
+                    if !assets.contains_key(id) && !missing.iter().chain(&absent).any(|m| m == id) {
+                        absent.push(id.to_string());
                     }
                 }
             }
         }
-        Ok(Inputs { width: info["width"].as_f64().unwrap_or(1080.0), doc: info["doc"].clone(), assets, missing })
+        Ok(Inputs { width: info["width"].as_f64().unwrap_or(1080.0), doc: info["doc"].clone(), assets, missing, absent })
     }
 }
