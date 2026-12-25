@@ -28,7 +28,7 @@ Everything needed to build, run, test and ship the app on Windows 11.
 | Release exe (no installer) | `npx tauri build --no-bundle` → `src-tauri\target\release\flyer-engine.exe` |
 | **Windows installers** | `npm run release` → `release\Flyer-Engine_<version>_x64-setup.exe` and `…_arm64-setup.exe` + `release\README.txt` (which one to download, SHA-256). `npm run release -- x64` (or `arm64`) builds one. Keep `version` in `package.json` and `tauri.conf.json` the same. Silent install for tests: `<setup>.exe /S`. Test the installed copy: `DESKTOP_EXE="%LOCALAPPDATA%\Flyer Enginelyer-engine.exe" npm run test:e2e:desktop`. The bundle identifier `com.flyerengine.desktop` is frozen from the first public release: never change it again. See `installer-plan.md` |
 | Restore reference repos | `npm run clone-repos` |
-| Build Skia like Chromium (native UI renderer, N1) | `npm run skia` (`-- --check` only checks; `-- --reset` after a patch changes). Needs LLVM, Ninja, Python and git; the tree goes next to the project (`..\skia-m159`, about 1 GB, 1 h from cold). Details: `crates/flyer-skia-probe/skia-patches/README.md` |
+| Build Skia like Chromium (native UI renderer, N1) | `npm run skia` (`-- --check` only checks; `-- --reset` after a patch changes). Needs LLVM, Ninja, Python and git; the tree goes next to the project (`..\skia-m159`, about 1 GB, 1 h from cold). Details: `crates/flyer-render/skia-patches/README.md` |
 
 **Installer notes** (`installer-plan.md`):
 - NSIS, per-user (no admin), Start-menu shortcut, `.flyer` file association: double-clicking a project opens it (`startup_project` in `files.rs`).

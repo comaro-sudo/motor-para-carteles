@@ -4,7 +4,7 @@
  * Draws the same scenes both ways and compares decoded RGBA, pixel by pixel.
  *
  *   npx tauri build --no-bundle
- *   cd crates/flyer-skia-probe; cargo build --release; cd ../..
+ *   npm run skia
  *   node scripts/bench/n1-skia-identity.mjs     # writes bench/results/<date>-<arch>-n1-skia.json
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -14,8 +14,8 @@ import path from 'node:path';
 import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 
 // Skia built from source like Chromium (native-ui-plan.md §6) when there; N1_PREBUILT=1 uses the skia-safe prebuilt.
-const BIN = (dir) => path.join(ROOT, 'crates/flyer-skia-probe', dir, 'release/flyer-skia-probe.exe');
-const PROBE = !process.env.N1_PREBUILT && fs.existsSync(BIN('target/skia-src')) ? BIN('target/skia-src') : BIN('target');
+const SRC_PROBE = path.join(ROOT, 'target/skia-src/release/flyer-skia-probe.exe');
+const PROBE = !process.env.N1_PREBUILT && fs.existsSync(SRC_PROBE) ? SRC_PROBE : path.join(ROOT, 'crates/flyer-skia-probe/target/release/flyer-skia-probe.exe');
 const tmp = path.join(ROOT, 'bench/tmp/n1');
 fs.mkdirSync(tmp, { recursive: true });
 

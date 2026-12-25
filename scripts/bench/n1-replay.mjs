@@ -1,13 +1,14 @@
 /**
  * N1 of docs/plans/platform/native-ui-plan.md, step 2: record every 2D canvas call Konva makes while it draws real
  * BRAILLE flyers (software path, what the render workers draw), replay the calls with Skia
- * (crates/flyer-skia-probe, `flyer-skia-replay`), and compare: the final pixels, every measureText width and every
+ * (crates/flyer-render, `flyer-render-replay`), and compare: the final pixels, every measureText width and every
  * getImageData read. Photos go over as decoded pixels (PNG, lossless), so this tests drawing, not JPEG decoding.
  *
  *   npx tauri build --no-bundle
- *   cd crates/flyer-skia-probe; cargo build --release; cd ../..
+ *   npm run skia
  *   node scripts/bench/n1-replay.mjs            # N=<flyers> (default 60), WIDTH=<px> (default 320), ONLY=<index>
  *   SET=cover node scripts/bench/n1-replay.mjs  # S5: flyers built to cover layouts, styles, fonts, odd text; PRINT=1: print size
+ *   DOCS=1 …                                    # only each flyer's document and assets (flyer-render-plan.md §3)
  */
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,8 +19,9 @@ import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 const N = +(process.env.N ?? 60);
 const WIDTH = +(process.env.WIDTH ?? 320);
 // Skia built from source like Chromium (native-ui-plan.md §6) when there; N1_PREBUILT=1 uses the skia-safe prebuilt.
-const BIN = (dir) => path.join(ROOT, 'crates/flyer-skia-probe', dir, 'release/flyer-skia-replay.exe');
-const REPLAY = !process.env.N1_PREBUILT && fs.existsSync(BIN('target/skia-src')) ? BIN('target/skia-src') : BIN('target');
+// Skia built from source like Chromium (`npm run skia`, into target/skia-src); N1_PREBUILT=1: skia-safe's prebuilt.
+const SRC_REPLAY = path.join(ROOT, 'target/skia-src/release/flyer-render-replay.exe');
+const REPLAY = !process.env.N1_PREBUILT && fs.existsSync(SRC_REPLAY) ? SRC_REPLAY : path.join(ROOT, 'crates/flyer-render/target/release/flyer-render-replay.exe');
 // Cover sets go to their own folder, so the batch traces (used by n1-stability.mjs) stay.
 // One folder per set and size, so recording one size never overwrites another: replay-320, replay-cover-1080,
 // replay-cover-print (print flyers carry their own size).
@@ -296,8 +298,42 @@ try {
   // CHECKS=1: a hash of the canvas after every drawing call, so the replayer names the first one that differs.
   if (process.env.CHECKS) await page.evaluate(() => (window.__n1checks = true));
   if (process.env.DUMP) await page.evaluate((d) => (window.__n1dump = d), +process.env.DUMP);
+  // Each flyer's document and the photos/logos it draws, so the native renderer can draw it from the document
+  // (flyer-render-plan.md §3): flyer-XX.doc.json ({ doc, width, assets: { id: mime type } }) and assets/<id>.
+  // DOCS=1: only these, the recorded traces stay as they are.
+  fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
   for (let i = 0; i < n; i++) {
     if (process.env.ONLY && +process.env.ONLY !== i) continue;
+    const name = `flyer-${String(i).padStart(2, '0')}`;
+    const docInfo = JSON.parse(
+      await page.evaluate(async (i, WIDTH) => {
+        const f = window.__flyer;
+        const v = window.__n1[i];
+        const ids = [...new Set(v.doc.elements.flatMap((e) => (e.type === 'image' ? [e.assetId, ...(e.cutout ? [e.cutout.maskId] : [])] : [])))];
+        const assets = {};
+        for (const id of ids) {
+          const b = f.ab.getBlob(id);
+          if (b) assets[id] = b.type;
+        }
+        return JSON.stringify({ doc: v.doc, width: v.width ?? WIDTH, assets });
+      }, i, WIDTH),
+    );
+    fs.writeFileSync(path.join(dir, `${name}.doc.json`), JSON.stringify(docInfo));
+    for (const id of Object.keys(docInfo.assets)) {
+      const file = path.join(dir, 'assets', id);
+      if (fs.existsSync(file)) continue;
+      const b64 = await page.evaluate(async (id) => {
+        const b = new Uint8Array(await window.__flyer.ab.getBlob(id).arrayBuffer());
+        let s = '';
+        for (let k = 0; k < b.length; k += 0x8000) s += String.fromCharCode(...b.subarray(k, k + 0x8000));
+        return btoa(s);
+      }, id);
+      fs.writeFileSync(file, Buffer.from(b64, 'base64'));
+    }
+    if (process.env.DOCS) {
+      console.log(JSON.stringify({ i, doc: name, assets: Object.keys(docInfo.assets).length }));
+      continue;
+    }
     const rec = await page.evaluate(async (i, WIDTH) => {
       const f = window.__flyer;
       const v = window.__n1[i];
@@ -314,7 +350,6 @@ try {
       const file = path.join(dir, `bm-${key}.png`);
       if (!fs.existsSync(file)) fs.writeFileSync(file, Buffer.from(await page.evaluate((k) => window.__n1rec.bitmapPng(k), key), 'base64'));
     }
-    const name = `flyer-${String(i).padStart(2, '0')}`;
     fs.writeFileSync(path.join(dir, `${name}.web.rgba`), Buffer.from(r.final.data, 'base64'));
     fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ ops: r.ops, blobs: r.blobs, final: { id: r.final.id, w: r.final.w, h: r.final.h } }));
     let report;
@@ -350,4 +385,4 @@ try {
 }
 const summary = { project: path.relative(ROOT, project), width: WIDTH, flyers: rows.length, identical: rows.filter((r) => r.identical).length, errors: rows.filter((r) => r.error).length };
 console.log(JSON.stringify(summary));
-if (!process.env.ONLY) fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toLocaleDateString('sv')}-${os.arch()}-n1-replay${process.env.SET ? `-${process.env.SET}${process.env.PRINT ? '-print' : ''}` : ''}${WIDTH === 320 ? "" : `-${WIDTH}`}.json`), JSON.stringify({ summary, rows }, null, 2) + '\n');
+if (!process.env.ONLY && !process.env.DOCS) fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toLocaleDateString('sv')}-${os.arch()}-n1-replay${process.env.SET ? `-${process.env.SET}${process.env.PRINT ? '-print' : ''}` : ''}${WIDTH === 320 ? "" : `-${WIDTH}`}.json`), JSON.stringify({ summary, rows }, null, 2) + '\n');

@@ -13,10 +13,6 @@ skia-safe = { version = "0.159", features = ["textlayout"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 png = "0.17"
 
-[[bin]]
-name = "flyer-skia-replay"
-path = "src/bin/replay.rs"
-
 [profile.release]
 opt-level = 3
 

@@ -5,9 +5,9 @@ const USAGE: &str = "flyer-tools [--root <project>] <command>
   release [x64|arm64]  build the Windows installers into release/ (both, or the ones named)
   clone-repos          restore the study repos in reference/repos
   make-shortcut        Flyer Engine.lnk in the project root, to the release exe
-  skia [options]       build Skia m159 like Chromium and crates/flyer-skia-probe against it (native UI N1):
+  skia [options]       build Skia m159 like Chromium, and crates/flyer-render and flyer-skia-probe against it:
                        --skia-dir <dir>  the Skia tree (default: skia-m159 next to the project, or FLYER_SKIA_DIR)
-                       --target-dir <dir> cargo's target folder (default crates/flyer-skia-probe/target/skia-src)
+                       --target-dir <dir> cargo's target folder (default target/skia-src)
                        --reset           put the patched files back and patch again (after a diff changes)
                        --check           only check the tools, tree and patches";
 

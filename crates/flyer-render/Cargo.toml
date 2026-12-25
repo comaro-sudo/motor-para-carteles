@@ -1,0 +1,21 @@
+[package]
+name = "flyer-render"
+version = "0.1.0"
+edition = "2021"
+description = "The native flyer renderer (docs/plans/platform/flyer-render-plan.md): Skia set up like Chromium's canvas, drawing flyers like the app's Konva code."
+publish = false
+
+# Standalone, like the other crates. Built against the patched Skia source tree: `npm run skia`.
+[workspace]
+
+[dependencies]
+skia-safe = { version = "0.159", features = ["textlayout"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+png = "0.17"
+
+[[bin]]
+name = "flyer-render-replay"
+path = "src/bin/replay.rs"
+
+[profile.release]
+opt-level = 3

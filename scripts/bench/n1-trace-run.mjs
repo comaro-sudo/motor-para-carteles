@@ -1,6 +1,6 @@
 /**
  * N1 helper (docs/plans/platform/native-ui-plan.md): runs canvas call traces (the format n1-replay.mjs records)
- * both in WebView2, calling the real 2D canvas, and in Skia (flyer-skia-replay), and compares the final pixels.
+ * both in WebView2, calling the real 2D canvas, and in Skia (flyer-render-replay), and compares the final pixels.
  * For cutting a flyer's trace down to the call that differs, and for stability test S4 (§7): on n1-replay.mjs's own
  * traces (bench/tmp/n1/replay-<width>/flyer-XX.json) it also says whether the browser replay equals the real render (`realRender`).
  *
@@ -13,8 +13,9 @@ import path from 'node:path';
 import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 
 // Skia built from source like Chromium (native-ui-plan.md §6) when there; N1_PREBUILT=1 uses the skia-safe prebuilt.
-const BIN = (dir) => path.join(ROOT, 'crates/flyer-skia-probe', dir, 'release/flyer-skia-replay.exe');
-const REPLAY = !process.env.N1_PREBUILT && fs.existsSync(BIN('target/skia-src')) ? BIN('target/skia-src') : BIN('target');
+// Skia built from source like Chromium (`npm run skia`, into target/skia-src); N1_PREBUILT=1: skia-safe's prebuilt.
+const SRC_REPLAY = path.join(ROOT, 'target/skia-src/release/flyer-render-replay.exe');
+const REPLAY = !process.env.N1_PREBUILT && fs.existsSync(SRC_REPLAY) ? SRC_REPLAY : path.join(ROOT, 'crates/flyer-render/target/release/flyer-render-replay.exe');
 const files = process.argv.slice(2);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flyer-n1t-'));
 const app = spawn(path.join(ROOT, 'src-tauri/target/release/flyer-engine.exe'), [], {

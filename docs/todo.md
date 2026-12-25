@@ -9,7 +9,7 @@ Finished work lives in `done.md`. Rules: a Rust path is the default only if its 
 ### 2. Next: the full native Rust UI (user, 2026-12-23: "start now"; plan `plans/platform/native-ui-plan.md`)
 Outputs must stay identical to today's. Toolkit: try both egui and Slint with real tests, then pick. The Tauri app stays the shipped app until N5 is accepted. Everything visible gets before/after pictures first.
 
-**N1, the deciding experiment: can Skia set up like Chromium draw exactly what WebView2 draws?** **Yes, on everything checked on this PC** (details in `done.md`, plan §6–§7): 156 recorded flyers (BRAILLE batch, a coverage set of every layout/style/font/odd text, print size) pixel-identical, every text width bit-equal, stable over long runs, guarded by golden hashes. Skia m159 is built from source (`C:\proyectos\skia-m159`; patches in `crates/flyer-skia-probe/skia-patches/`). What's left before N1 is closed:
+**N1, the deciding experiment: can Skia set up like Chromium draw exactly what WebView2 draws?** **Yes, on everything checked on this PC** (details in `done.md`, plan §6–§7): 156 recorded flyers (BRAILLE batch, a coverage set of every layout/style/font/odd text, print size) pixel-identical, every text width bit-equal, stable over long runs, guarded by golden hashes. Skia m159 is built from source (`C:\proyectos\skia-m159`; patches in `crates/flyer-render/skia-patches/`). What's left before N1 is closed:
 - [x] **How the native renderer gets the Skia build** (user, 2026-12-24): a scripted source build first; prebuilt libraries may come later, built by the same command, to save the hour on new machines.
 - [x] **The source build is one command** (2026-12-24): `npm run skia` (`crates/flyer-tools/src/skia.rs`): tool checks, clone + sync, pinned-commit checks, patches, a ninja rebuild of every Skia library after a tree change, the cargo build. From nothing: 23 min on this PC. Its replayer matches the golden hashes (S10).
 - [ ] Later: keep the built Skia libraries as a download (a release asset per architecture), so a new machine skips the hour. Only once N1 proper needs it on more than this PC.
@@ -18,11 +18,17 @@ Outputs must stay identical to today's. Toolkit: try both egui and Slint with re
 - [ ] Small: S8 takes its last memory sample after the replayer has exited (the replayer could wait for the script before exiting); keep the PC awake during long runs (it went to standby in pass 3 on 2026-12-24).
 
 **After N1 (plan §3), each with checks and sheets:**
-- [ ] **N1 proper, the renderer:** grow the replayer into one crate `flyer-render` that draws a `FlyerDoc` directly (everything Konva draws today), not a recorded trace. Compare it with today's outputs.
+- [ ] **N1 proper, the renderer** (`plans/platform/flyer-render-plan.md`, started 2026-12-24): `crates/flyer-render` draws a `FlyerDoc` itself by porting `draw.ts`/`attrs.ts`/Konva call for call. R0 done (crate, canvas engine moved, replayer `flyer-render-replay`; S10 156/156). R1 started: documents and assets saved next to all 156 traces. Next: R1 the `flyer-render` program and the call-stream check, then R2–R6.
 - [ ] **N2:** the model and generator in Rust (U3 phases 2–5), byte for byte against the TypeScript, first with the browser's measurer, then with the native one.
 - [ ] **N3:** the native shell (egui vs Slint test first): open/save, Show details, photo import, gallery, export.
 - [ ] **N4:** the native editor (selection, move/resize/rotate, snapping, text editing, layers, inspector, undo).
 - [ ] **N5:** parity with every dialog, e2e tests for the native app, installer, the start/RAM/scroll A/B, and the user's yes.
+
+### 2b. Comunicado images (user, 2026-12-24: "include a feature to render comunicados"; plan `plans/flyers/comunicado-plan.md`)
+- [x] Model (2026-12-24): `src/model/comunicado.ts`, `parseComunicado` + `fitComunicado`, 13 unit tests (BRAILLE text, one line, long → 2 slides, too long, no title, glued chat text, emphasis/quotes).
+- [ ] Template `comunicado` (letter / photo behind / split; 3:4 + 9:16) + sample sheets of the BRAILLE comunicado → user review before wiring.
+- [ ] Wire in after the OK: Show details box, `comunicado.md` in a source folder, the button, gallery facet, e2e test; add to the N1 coverage set.
+- [x] Decisions (user, 2026-12-24): shrink then 2–3 slides; all three backdrops; no date/venue line; Show details box + `comunicado.md` in a source folder.
 
 ### 3. Later (each waits for its trigger)
 - [ ] Rust UI U3 phases 2–5 (the rest of the model and the generator in Rust, about 2–3 weeks): **stopped after phase 1** (user, 2026-12-23; phase 1 kept, `wasmModel` off). Look again if the batch build (1.3–2.1 s for ~345 flyers) becomes a felt wait (`plans/performance/rust-ui-port-plan.md` §4g).

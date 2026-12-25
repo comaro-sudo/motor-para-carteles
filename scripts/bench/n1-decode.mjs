@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 
-const DECODE = path.join(ROOT, 'crates/flyer-skia-probe/target/skia-src/release/flyer-skia-decode.exe');
+const DECODE = path.join(ROOT, 'target/skia-src/release/flyer-skia-decode.exe');
 const outDir = path.join(ROOT, 'reference/test-shows/braille/output');
 const project =
   process.argv[2] ??

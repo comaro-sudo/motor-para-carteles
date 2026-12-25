@@ -4,11 +4,12 @@
 //!   1. tools: LLVM (clang-cl), Ninja, Python, git
 //!   2. source: rust-skia's Skia fork at tag m159.1 (the one skia-bindings 0.159 pins), and its third-party
 //!      libraries (`tools/git-sync-deps`, without emsdk), each checked against the pinned commit
-//!   3. patches: `crates/flyer-skia-probe/skia-patches/*.diff`, applied once (`--reset` puts the patched files
+//!   3. patches: `crates/flyer-render/skia-patches/*.diff`, applied once (`--reset` puts the patched files
 //!      back first, for a changed diff)
 //!   4. libraries: when a build already exists, ninja rebuilds every Skia library in it, because cargo doesn't see
 //!      changes inside the Skia tree; if anything was rebuilt, the binaries are relinked
-//!   5. `cargo build --release` of `crates/flyer-skia-probe` against that tree
+//!   5. `cargo build --release` of each crate in `CRATES` against that tree, into one target folder (Skia is
+//!      compiled once for all of them)
 
 use std::{
     env, fs, io,
@@ -26,6 +27,9 @@ const PATCHES: [(&str, &str, &str); 2] = [
     ("harfbuzz.diff", "third_party/externals/harfbuzz", "316e8022228475d7cf35c2b08f6acd5ebf93da57"),
 ];
 
+/// The crates built against the Skia tree: the renderer (and its trace replayer) and the N1 probe.
+const CRATES: [&str; 2] = ["flyer-render", "flyer-skia-probe"];
+
 struct Options {
     skia: PathBuf,
     target: PathBuf,
@@ -34,11 +38,10 @@ struct Options {
 }
 
 fn options(root: &Path, args: &[String]) -> io::Result<Options> {
-    let probe = root.join("crates").join("flyer-skia-probe");
     let mut o = Options {
         // Outside the repo, next to it: C:\proyectos\skia-m159 for C:\proyectos\Motor-para-Carteles.
         skia: env::var_os("FLYER_SKIA_DIR").map(PathBuf::from).unwrap_or_else(|| root.parent().unwrap_or(root).join("skia-m159")),
-        target: probe.join("target").join("skia-src"),
+        target: root.join("target").join("skia-src"),
         reset: false,
         check_only: false,
     };
@@ -53,7 +56,7 @@ fn options(root: &Path, args: &[String]) -> io::Result<Options> {
         }
     }
     if o.target.is_relative() {
-        o.target = probe.join(&o.target);
+        o.target = root.join(&o.target);
     }
     // One separator throughout (a root found from the shell's `c:\...` or an option with `/`).
     o.skia = o.skia.components().collect();
@@ -138,9 +141,22 @@ fn build_dirs(target: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+/// Sets every `.rs` file under `dir` to `now`.
+fn touch_sources(dir: &Path, now: SystemTime) -> io::Result<()> {
+    for e in fs::read_dir(dir)?.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            touch_sources(&p, now)?;
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            fs::File::options().write(true).open(&p)?.set_modified(now)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn build(root: &Path, args: &[String]) -> io::Result<String> {
     let o = options(root, args)?;
-    let probe = root.join("crates").join("flyer-skia-probe");
+    let crates: Vec<PathBuf> = CRATES.iter().map(|c| root.join("crates").join(c)).collect();
     let tools = find_tools()?;
     println!("tools    LLVM {}, Ninja {}, Python {}", tools.llvm_bin.display(), tools.ninja.display(), tools.python.display());
     let path_env = env::join_paths(
@@ -177,7 +193,7 @@ pub fn build(root: &Path, args: &[String]) -> io::Result<String> {
         if head != commit {
             return Err(io::Error::other(format!("{} is at {head}, not the pinned {commit}", dir.display())));
         }
-        let file = probe.join("skia-patches").join(diff);
+        let file = crates[0].join("skia-patches").join(diff);
         let f = file.to_string_lossy().into_owned();
         let applied = git_ok(&dir, &["apply", "--check", "-R", &f]);
         if applied && !o.reset {
@@ -223,26 +239,26 @@ pub fn build(root: &Path, args: &[String]) -> io::Result<String> {
     if rebuilt {
         // cargo doesn't track the libraries it links from the Skia build: a newer source file makes it relink.
         let now = SystemTime::now();
-        for f in [probe.join(r"src\main.rs"), probe.join(r"src\bin\replay.rs"), probe.join(r"src\bin\decode.rs")] {
-            if f.is_file() {
-                fs::File::options().write(true).open(&f)?.set_modified(now)?;
-            }
+        for c in &crates {
+            touch_sources(&c.join("src"), now)?;
         }
     }
 
-    // 5. The crate.
-    println!("cargo    building crates/flyer-skia-probe into {}", o.target.display());
-    run(
-        Command::new("cargo")
-            .args(["build", "--release", "--target-dir"])
-            .arg(&o.target)
-            .current_dir(&probe)
-            .env("PATH", &path_env)
-            .env("SKIA_SOURCE_DIR", &o.skia)
-            .env("SKIA_NINJA_COMMAND", &tools.ninja)
-            .env("SKIA_GN_COMMAND", &gn),
-        "cargo build",
-    )?;
+    // 5. The crates.
+    for c in &crates {
+        println!("cargo    building {} into {}", c.display(), o.target.display());
+        run(
+            Command::new("cargo")
+                .args(["build", "--release", "--target-dir"])
+                .arg(&o.target)
+                .current_dir(c)
+                .env("PATH", &path_env)
+                .env("SKIA_SOURCE_DIR", &o.skia)
+                .env("SKIA_NINJA_COMMAND", &tools.ninja)
+                .env("SKIA_GN_COMMAND", &gn),
+            "cargo build",
+        )?;
+    }
     Ok(format!("Built {}", o.target.join("release").display()))
 }
 
@@ -258,7 +274,7 @@ mod tests {
 
     #[test]
     fn the_saved_diffs_name_their_files() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../flyer-skia-probe/skia-patches");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../flyer-render/skia-patches");
         assert_eq!(diff_files(&fs::read_to_string(dir.join("skia-m159.diff")).unwrap()), ["gn/skia/BUILD.gn", "include/config/SkUserConfig.h", "modules/skshaper/src/SkShaper_harfbuzz.cpp"]);
         assert_eq!(diff_files(&fs::read_to_string(dir.join("harfbuzz.diff")).unwrap()), ["src/hb-ot-layout-common.hh"]);
     }

@@ -27,7 +27,7 @@ import { attachDesktop, ROOT } from '../../tests/e2e/lib.mjs';
 
 const run = promisify(execFile);
 // N1_REPLAY=<exe>: check another build of the replayer (e.g. a fresh `npm run skia -- --target-dir target/skia-fresh`).
-const REPLAY = process.env.N1_REPLAY ?? path.join(ROOT, 'crates/flyer-skia-probe/target/skia-src/release/flyer-skia-replay.exe');
+const REPLAY = process.env.N1_REPLAY ?? path.join(ROOT, 'target/skia-src/release/flyer-render-replay.exe');
 const DIR = path.join(ROOT, 'bench/tmp/n1', process.env.TRACES ?? 'replay-1080');
 const FONTS = path.join(ROOT, 'public/fonts');
 const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16);

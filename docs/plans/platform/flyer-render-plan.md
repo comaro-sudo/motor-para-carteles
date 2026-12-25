@@ -1,0 +1,53 @@
+# The native renderer: `crates/flyer-render`
+
+Stage "N1 proper" of `native-ui-plan.md` §3 (user, 2026-12-24: "start the flyer-render crate"). N1 showed that Skia, built and set up like Chromium's, draws every recorded flyer exactly like WebView2 (`native-ui-plan.md` §6–§7: 156/156 flyers, every text width bit-equal). The replayer only replays **recorded** canvas calls. This crate draws a flyer **from its document**, as the app does, with the same pixels.
+
+## 1. Goal and rule
+- Input: a `FlyerDoc` (JSON, as in the `.flyer` file), its photos and logos, and an output width.
+- Output: RGBA pixels **identical** to the app's software render (`renderThumbnail(doc, width, true)`, `renderPng(doc, true)`, the render workers), at every size.
+- Near-identical doesn't count (`CLAUDE.md`). Nothing is wired into the app; the Tauri app stays the shipped app until N5.
+
+## 2. Approach: port the drawing chain call for call
+Today a flyer is drawn by `src/canvas/draw.ts` → `attrs.ts` → Konva 10.9.1 → the 2D canvas. The crate ports that chain to Rust so that it **makes the same canvas calls in the same order with the same numbers**, and the N1 canvas engine (`flyer_render::canvas`, moved from the replayer) runs them on Skia.
+
+Why call for call and not "something that looks the same": the browser's pixels depend on every detail (Konva's internal canvases and their pixel ratio 1.5 on this PC, the order of save/restore, transforms sent call by call, the float values of each argument). If the calls are equal, the pixels are equal, because N1 already proved the engine.
+
+What gets ported (only the paths our flyers use):
+| Part | From | Notes |
+|---|---|---|
+| The scene | `draw.ts` `drawWith` | stage, one layer, background rect, then per element: label shape + text/text-on-arc, or image (+ filter cache) + tape |
+| Element → attributes | `attrs.ts` | `textAttrs`, `labelAttrs`, `tapeAttrs`, `textPathAttrs`, `imageAttrs`, mirrored 3×3 crops, soft fill, `isFiltered`, `outlinePad`, the filters Levels/Duotone/Tint/Outline/Grit/Cutout |
+| Konva | `node_modules/konva/lib` | `Stage.toCanvas`, `Layer.draw`, `SceneCanvas`/`Canvas.setSize`, `SceneContext` (fill/stroke/shadow/opacity), `Node` transforms and `cache()`/filters, `Rect`, `Image`, `Text` (line wrapping, letter spacing, align, fill after stroke), `TextPath`, `Shape` with a scene function; filters Grayscale, Contrast, HSL |
+| Model helpers | `src/model/` | `labelBox`, `starburst`, `arcPath` (`label.ts`), `tapeStrips` (`tape.ts`), `cropNeedsMirror` (`mirror.ts`) |
+| Pixel effects | already in Rust | `crates/flyer-imaging`: grain, paper, folds, cut-out alpha, hidden mirrored faces, soft fill (each checked identical to the TypeScript) |
+| Text widths | the canvas engine | bit-equal to the browser's measureText (N1 S5/S7) |
+| Photo decoding | Skia's codecs | identical to the browser's ImageBitmaps (N1: 74/74) |
+
+The editor-only parts of Konva (events, hit canvases, drag, transformer, animation) are not ported.
+
+## 3. How it is checked
+1. **Call streams.** For each recorded flyer (`bench/tmp/n1/replay-*`), the renderer's calls are compared with the browser's trace: the first call that differs (name, canvas, any argument, bit for bit) is the bug to fix. Canvas ids are matched by creation order; `check` calls (CHECKS=1 hashes) are skipped. Bitmaps are named like the recorder does (`<w>x<h>-<fnv32 of the pixels>`), so image arguments compare too.
+2. **Pixels.** The rendered pixels against the golden hashes (`bench/results/n1-golden.json`, `n1-stability.mjs s10`): 156 flyers (60 BRAILLE batch + 92 coverage at 1080 px, 4 print).
+3. Unit tests for the ported helpers (labels, tape, Konva text wrapping) against values from the TypeScript.
+
+Inputs: `n1-replay.mjs` also writes each flyer's document (`flyer-XX.doc.json`) and the photos and logos it uses (`assets/<asset id>`), so every recorded flyer can be drawn from its document.
+
+## 4. Stages
+| Stage | What | Done when |
+|---|---|---|
+| **R0** | Crate made; the N1 canvas engine moved into it as a library (`flyer_render::canvas`), the replayer is `flyer-render-replay`; `npm run skia` builds it into `target/skia-src` | S10 still 156/156 with the moved replayer |
+| **R1** | Inputs and checks: documents and assets written next to the traces; `flyer-render` program (document → pixels, and `--against <trace>`: the first differing call) | runs on every recorded flyer and names the first difference |
+| **R2** | Konva core: stage, layer, scene canvases, transforms, opacity, background rect, plain photos (crop, no filters), shapes | first flyers with only these call-identical |
+| **R3** | Text: Konva text layout, stroke/fill order, shadows, labels (box, pill, starburst), text on an arc | all text calls identical |
+| **R4** | Photos: mirrored 3×3 crops, soft fill, tape, the filter cache and all filters | all image calls identical |
+| **R5** | All 156 recorded flyers identical from their documents; time per flyer against WebView2 | 156/156; timings in `bench/results/` |
+| **R6** | The API N3 uses: `render(doc, assets, width) → pixels`, without the call log; PNG/JPEG output | same pixels as R5 |
+
+## 5. Open questions
+- **File bytes.** Exports and thumbnails are encoded by Chromium (PNG, JPEG quality 0.85). Same pixels in a different encoder give different bytes. The PNG pixels decode the same; JPEG bytes and pixels would differ. Decide before N3: match Chromium's JPEG encoder (libjpeg-turbo settings) or accept new thumbnail bytes (only the gallery uses them).
+- **SVG logos** are drawn from an `<img>` on the page. Skia's SVG module must give the same pixels; not tested yet.
+- **Speed.** The call log is for checking; the API in R6 runs the calls directly.
+
+## 6. Status
+- **2026-12-24, R0:** crate made. `crates/flyer-skia-probe/src/bin/replay.rs` → `crates/flyer-render/src/bin/replay.rs` (the canvas engine split out into `src/canvas.rs`); `crates/flyer-skia-probe/skia-patches/` → `crates/flyer-render/skia-patches/`. Both crates build into `target/skia-src` (`npm run skia`). **Check: S10 156/156** (browser and Skia) with the moved replayer.
+- **2026-12-24, R1 started:** `n1-replay.mjs` writes each flyer's document and assets (`DOCS=1` for only those); all 156 recorded flyers have them now (60 + 92 + 4 documents; 32 + 33 + 5 assets, about 29 MB, git-ignored). Next: the `flyer-render` program and the call-stream check.
