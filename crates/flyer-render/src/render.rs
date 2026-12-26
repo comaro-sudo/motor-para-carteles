@@ -120,6 +120,8 @@ pub struct Rendered {
     pub report: Value,
     /// The first part of the drawing chain not ported yet, where the render stopped.
     pub unported: Option<String>,
+    /// The binary arguments of `calls` (putImageData pixels…), by blob index.
+    pub blobs: Vec<Vec<u8>>,
 }
 
 impl Renderer {
@@ -186,6 +188,20 @@ impl Renderer {
         w
     }
 
+    /// `getImageData(x, y, w, h)`: the pixels, logged with their FNV hash as the recorder does.
+    pub fn get_image_data(&mut self, id: i64, x: i32, y: i32, w: i32, h: i32) -> Vec<u8> {
+        let px = self.ctx.read_pixels(id, x, y, w, h);
+        let hash = crate::canvas::fnv(&px);
+        self.push(vec![id.into(), "getImageData".into(), x.into(), y.into(), w.into(), h.into(), json!({ "hash": hash })]);
+        px
+    }
+
+    /// `putImageData(imageData, dx, dy)`.
+    pub fn put_image_data(&mut self, id: i64, px: Vec<u8>, w: i32, h: i32, dx: i32, dy: i32) {
+        let blob = self.ctx.add_blob(px);
+        self.push(vec![id.into(), "putImageData".into(), json!({ "imagedata": blob, "w": w, "h": h }), dx.into(), dy.into()]);
+    }
+
     /// `createLinearGradient(x0, y0, x1, y1)`: the gradient's id, for `{"grad": id}` values and `add_color_stop`.
     pub fn linear_gradient(&mut self, id: i64, x0: f64, y0: f64, x1: f64, y1: f64) -> i64 {
         let g = self.next_grad;
@@ -207,7 +223,8 @@ impl Renderer {
             pixels = self.ctx.take_final().map(|p| (p, w, h));
             crate::scene::after_final(&mut self, id);
         }
-        Rendered { report: self.ctx.report(), calls: self.calls, pixels, unported }
+        let blobs = self.ctx.blobs().to_vec();
+        Rendered { report: self.ctx.report(), calls: self.calls, pixels, unported, blobs }
     }
 }
 

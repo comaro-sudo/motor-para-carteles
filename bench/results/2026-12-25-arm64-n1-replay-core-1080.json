@@ -2,8 +2,8 @@
   "summary": {
     "project": "reference\\test-shows\\braille\\output\\questions-after-2026-12-23\\braille.flyer",
     "width": 1080,
-    "flyers": 31,
-    "identical": 28,
+    "flyers": 36,
+    "identical": 36,
     "errors": 0
   },
   "rows": [
@@ -497,9 +497,9 @@
       "i": 27,
       "layout": "labels",
       "ops": 1305,
-      "identical": false,
-      "differing": 82909,
-      "maxLevels": 255,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
       "checkFail": 0,
       "checkFirst": [],
       "getFirstOp": null,
@@ -509,17 +509,15 @@
       "measureMismatch": 0,
       "measureText": 133,
       "missingGlyphs": 0,
-      "unsupported": {
-        "call arcTo": 24
-      }
+      "unsupported": {}
     },
     {
       "i": 28,
       "layout": "text on an arc",
       "ops": 1449,
-      "identical": false,
-      "differing": 82147,
-      "maxLevels": 255,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
       "checkFail": 0,
       "checkFirst": [],
       "getFirstOp": null,
@@ -529,9 +527,7 @@
       "measureMismatch": 0,
       "measureText": 49,
       "missingGlyphs": 0,
-      "unsupported": {
-        "textBaseline middle": 184
-      }
+      "unsupported": {}
     },
     {
       "i": 29,
@@ -555,9 +551,9 @@
       "i": 30,
       "layout": "labels 320",
       "ops": 490,
-      "identical": false,
-      "differing": 3378,
-      "maxLevels": 232,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
       "checkFail": 0,
       "checkFirst": [],
       "getFirstOp": null,
@@ -567,9 +563,97 @@
       "measureMismatch": 0,
       "measureText": 42,
       "missingGlyphs": 0,
-      "unsupported": {
-        "call arcTo": 8
-      }
+      "unsupported": {}
+    },
+    {
+      "i": 31,
+      "layout": "soft fill",
+      "ops": 153,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": 42,
+      "getImageData": 1,
+      "getMismatch": 1,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 0,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    },
+    {
+      "i": 32,
+      "layout": "folds finish",
+      "ops": 185,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": null,
+      "getImageData": 1,
+      "getMismatch": 0,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 0,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    },
+    {
+      "i": 33,
+      "layout": "paper and folds finish",
+      "ops": 263,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": null,
+      "getImageData": 2,
+      "getMismatch": 0,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 0,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    },
+    {
+      "i": 34,
+      "layout": "soft fill 320",
+      "ops": 153,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": 42,
+      "getImageData": 1,
+      "getMismatch": 1,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 0,
+      "missingGlyphs": 0,
+      "unsupported": {}
+    },
+    {
+      "i": 35,
+      "layout": "paper and folds 320",
+      "ops": 185,
+      "identical": true,
+      "differing": 0,
+      "maxLevels": 0,
+      "checkFail": 0,
+      "checkFirst": [],
+      "getFirstOp": null,
+      "getImageData": 1,
+      "getMismatch": 0,
+      "measureFirst": [],
+      "measureMismatch": 0,
+      "measureText": 0,
+      "missingGlyphs": 0,
+      "unsupported": {}
     }
   ]
 }

@@ -1,0 +1,381 @@
+{
+ "date": "2026-12-25",
+ "machine": "arm64",
+ "what": "flyer-render R4: soft fill, mirrored 3x3 crops with hidden face copies, the Konva node cache and filter canvas, every filter (grayscale, levels, contrast, HSL, grain, folds, paper, duotone, tint, outline, cutout) and tape, ported call for call; Math.exp and Math.pow correctly rounded; engine: high-quality shrinking uses linear mipmaps like Chromium",
+ "core": {
+  "set": "bench/tmp/n1/replay-core-1080 (SET=core WIDTH=1080): the 31 R3 flyers plus soft fill, folds, paper and folds, soft fill 320, paper and folds 320",
+  "summary": {
+   "callsIdentical": 36,
+   "firstDifferenceCalls": {},
+   "flyers": 36,
+   "inputsOk": 36,
+   "ms": 28514,
+   "pixelsIdentical": 36,
+   "quick": false,
+   "summary": true,
+   "unported": {}
+  },
+  "flyers": [
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-00.doc.json",
+    "layout": "background only",
+    "calls": 61,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-01.doc.json",
+    "layout": "one photo",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-02.doc.json",
+    "layout": "all photos",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-03.doc.json",
+    "layout": "rotated, see-through",
+    "calls": 71,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-04.doc.json",
+    "layout": "two overlapping",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-05.doc.json",
+    "layout": "hidden and missing",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": [
+     "no-such-asset"
+    ]
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-06.doc.json",
+    "layout": "9:16",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-07.doc.json",
+    "layout": "light background",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-08.doc.json",
+    "layout": "one photo 320",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-09.doc.json",
+    "layout": "rotated 320",
+    "calls": 71,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-10.doc.json",
+    "layout": "9:16 333",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-11.doc.json",
+    "layout": "batch poster plain photos",
+    "calls": 2270,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-12.doc.json",
+    "layout": "batch poster plain photos",
+    "calls": 1748,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-13.doc.json",
+    "layout": "batch house plain photos",
+    "calls": 984,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-14.doc.json",
+    "layout": "batch house plain photos",
+    "calls": 1112,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-15.doc.json",
+    "layout": "batch house plain photos",
+    "calls": 1084,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-16.doc.json",
+    "layout": "batch house plain photos",
+    "calls": 1118,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-17.doc.json",
+    "layout": "batch poster plain photos",
+    "calls": 1756,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-18.doc.json",
+    "layout": "batch poster plain photos",
+    "calls": 1753,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-19.doc.json",
+    "layout": "batch lineup plain photos",
+    "calls": 636,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-20.doc.json",
+    "layout": "batch lineup plain photos",
+    "calls": 368,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-21.doc.json",
+    "layout": "batch house plain photos",
+    "calls": 1030,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-22.doc.json",
+    "layout": "batch night plain photos",
+    "calls": 2270,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-23.doc.json",
+    "layout": "batch night plain photos",
+    "calls": 1892,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-24.doc.json",
+    "layout": "batch night plain photos",
+    "calls": 1900,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-25.doc.json",
+    "layout": "batch lineup plain photos",
+    "calls": 492,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-26.doc.json",
+    "layout": "batch house plain photos",
+    "calls": 906,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-27.doc.json",
+    "layout": "labels",
+    "calls": 1197,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-28.doc.json",
+    "layout": "text on an arc",
+    "calls": 1323,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-29.doc.json",
+    "layout": "rotated and see-through text",
+    "calls": 2262,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-30.doc.json",
+    "layout": "labels 320",
+    "calls": 421,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-31.doc.json",
+    "layout": "soft fill",
+    "calls": 87,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-32.doc.json",
+    "layout": "folds finish",
+    "calls": 109,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-33.doc.json",
+    "layout": "paper and folds finish",
+    "calls": 157,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-34.doc.json",
+    "layout": "soft fill 320",
+    "calls": 87,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-35.doc.json",
+    "layout": "paper and folds 320",
+    "calls": 109,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "putPixelsIdentical": true,
+    "absent": []
+   }
+  ]
+ },
+ "recorded": {
+  "sets": [
+   "bench/tmp/n1/replay-1080",
+   "bench/tmp/n1/replay-cover-1080",
+   "bench/tmp/n1/replay-cover-print"
+  ],
+  "summary": {
+   "callsIdentical": 166,
+   "firstDifferenceCalls": {},
+   "flyers": 166,
+   "inputsOk": 166,
+   "ms": 116171,
+   "pixelsIdentical": 166,
+   "quick": true,
+   "summary": true,
+   "unported": {}
+  },
+  "putPixelsDiffer": 0,
+  "uses": {
+   "mirroredCrop": 18,
+   "mirroredCropWithFaces": 8,
+   "grain": 105,
+   "tint": 116,
+   "outline": 2,
+   "tape": 2,
+   "cutout": 2,
+   "luminance": 7,
+   "levels": 6,
+   "grayscale": 3,
+   "contrast": 9,
+   "duotone": 3,
+   "saturation": 3
+  }
+ }
+}

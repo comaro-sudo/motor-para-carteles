@@ -348,6 +348,15 @@ async function buildCoreSet() {
   add('text on an arc', docOf(0, [...photosOf(0).slice(0, 1), { ...big, arc: 0.6, y: 0.2 }, { ...big, arc: -0.4, y: 0.6, align: 'left' }, { ...(small[0] ?? big), arc: 1, y: 0.85, align: 'right' }]));
   add('rotated and see-through text', docOf(1, [...photosOf(1).slice(0, 1), ...textOf(1).map((e, i) => ({ ...e, rotation: [12, -7.5, 90, 0][i % 4], opacity: i % 3 === 1 ? 0.55 : e.opacity }))]));
   add('labels 320', docOf(0, [...photosOf(0).slice(0, 1), lbl(small[0] ?? big, { shape: 'pill' }, { y: 0.3, rotation: 5 })]), 320);
+  // flyer-render R4: what no recorded flyer has: soft fill (the blurred copy behind a narrower photo) and the folds
+  // and paper + folds finishes (Math.exp), each also at 320 px.
+  const narrow = (e, extra = {}) => ({ ...e, x: 0.15, y: 0.12, w: 0.7, ...extra });
+  const softDoc = (k) => { const p = photosOf(k)[0]; return docOf(k, [{ ...p, x: 0, y: 0, w: 1, softFill: true }, narrow(p)]); };
+  add('soft fill', softDoc(2));
+  add('folds finish', docOf(3, [{ ...photosOf(3)[0], finish: { kind: 'folds', seed: 4242 } }]));
+  add('paper and folds finish', docOf(4, [{ ...photosOf(4)[0], finish: { kind: 'paper_folds', seed: 777 } }, narrow(photosOf(4)[0], { finish: { kind: 'folds', seed: 9 }, rotation: -4 })]));
+  add('soft fill 320', softDoc(5), 320);
+  add('paper and folds 320', docOf(6, [{ ...photosOf(6)[0], finish: { kind: 'paper_folds', seed: 31337 } }]), 320);
   window.__n1 = out;
   return out.length;
 }

@@ -157,9 +157,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flyer-imaging"
+version = "0.1.0"
+
+[[package]]
 name = "flyer-render"
 version = "0.1.0"
 dependencies = [
+ "flyer-imaging",
  "libm",
  "num-bigint",
  "num-traits",

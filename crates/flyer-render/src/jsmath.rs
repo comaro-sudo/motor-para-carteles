@@ -1,4 +1,4 @@
-//! `Math.sin`, `Math.cos` and `Math.atan2` as the browser computes them. V8 takes them from LLVM libc
+//! `Math.sin`, `Math.cos`, `Math.atan2`, `Math.exp` and `Math.pow` as the browser computes them. V8 takes them from LLVM libc
 //! (`src/base/ieee754.cc`: `LIBC_NAMESPACE::shared::sin`), whose double functions are correctly rounded. A correctly
 //! rounded result is unique, so any correctly rounded implementation gives the same bits. fdlibm (the `libm` crate,
 //! Node) is off by one unit now and then: `sin(2.0943951023931957)` is 0.8660254037844385 in WebView2 159 and
@@ -241,6 +241,129 @@ pub fn atan2(y: f64, x: f64) -> f64 {
     }
 }
 
+/// ln 2 · 2^w (ln 2 = 2 atanh(1/3); off by a few units).
+fn ln2_fixed(w: u64) -> BigInt {
+    let g = w + 32;
+    // atanh(1/3) = Σ 1 / ((2k+1) 3^(2k+1))
+    let mut power = (BigInt::one() << g) / BigInt::from(3);
+    let mut sum = BigInt::zero();
+    let mut k = 0u64;
+    while !power.is_zero() {
+        sum += &power / BigInt::from(2 * k + 1);
+        power /= BigInt::from(9);
+        k += 1;
+    }
+    (sum << 1u32) >> 32u32
+}
+
+/// ln(x) · 2^w for a finite x > 0, and its error bound in units: x = m · 2^e with m in [1, 2),
+/// ln x = e ln 2 + 2 atanh((m − 1) / (m + 1)).
+fn ln_fixed(x: f64, w: u64) -> (BigInt, BigInt) {
+    let (m, e) = decompose(x);
+    // x = m · 2^e with a 53-bit integer m: write it as (m / 2^52) · 2^(e + 52), m / 2^52 in [1, 2) (normal x).
+    let bits = 64 - (m as u64).leading_zeros() as i64; // 53 for normal numbers
+    let k = e + bits - 1;
+    let one = BigInt::one() << w;
+    let mf = BigInt::from(m) << w >> ((bits - 1) as u64); // m / 2^(bits−1) in fixed point, exact
+    let t = ((&mf - &one) << w) / (&mf + &one);
+    let t2 = (&t * &t) >> w;
+    let mut power = t.clone();
+    let mut sum = BigInt::zero();
+    let mut j = 0u64;
+    while !power.is_zero() {
+        sum += &power / BigInt::from(2 * j + 1);
+        power = (&power * &t2) >> w;
+        j += 1;
+    }
+    let ln = (sum << 1u32) + ln2_fixed(w) * BigInt::from(k);
+    (ln, BigInt::from(4 * j + 8 + 4 * k.unsigned_abs()))
+}
+
+/// exp(z) · 2^w for z given as z · 2^w, and its error bound, given z's own error bound `ez` (in units):
+/// z = n ln 2 + r, exp(r) by its series, shifted by n.
+fn exp_fixed(z: &BigInt, ez: &BigInt, w: u64) -> (BigInt, BigInt) {
+    let g = w + 64;
+    let zg: BigInt = z << 64u32;
+    let l2 = ln2_fixed(g);
+    let n = div_floor(&zg, &l2);
+    let r = &zg - &n * &l2; // in [0, ln 2)
+    let one = BigInt::one() << g;
+    let mut term = one.clone();
+    let mut sum = one;
+    let mut k = 1u64;
+    while !term.is_zero() {
+        term = ((&term * &r) >> g) / BigInt::from(k);
+        sum += &term;
+        k += 1;
+    }
+    let n = i64::try_from(&n).expect("jsmath: exponent out of range");
+    // Back to w bits, times 2^n.
+    let shift = 64 - n;
+    let v: BigInt = if shift >= 0 { sum >> (shift as u64) } else { sum << ((-shift) as u64) };
+    // exp's relative error is about z's absolute error (plus the series' few units).
+    let series = BigInt::from(k + 2) << ((-shift).max(0) as u64);
+    let err = ((&v * (ez + 2)) >> w) + 4 + series;
+    (v, err)
+}
+
+/// `Math.exp(x)`, correctly rounded (finite results in the normal range; others go to Rust's `exp`).
+pub fn exp(x: f64) -> f64 {
+    if x == 0.0 {
+        return 1.0;
+    }
+    let approx = x.exp();
+    if !x.is_finite() || !(approx > 1e-300 && approx < 1e300) {
+        return approx;
+    }
+    let (m, e) = decompose(x);
+    correctly_rounded(|w| {
+        let scale = w as i64 + e;
+        let z = if scale >= 0 { BigInt::from(m) << (scale as u64) } else { div_floor(&BigInt::from(m), &(BigInt::one() << ((-scale) as u64))) };
+        exp_fixed(&z, &BigInt::one(), w)
+    })
+}
+
+/// `Math.pow(x, y)` (`x ** y`) for x ≥ 0 and finite arguments, correctly rounded; other cases go to Rust's `powf`
+/// (the flyers' filters never give them).
+pub fn pow(x: f64, y: f64) -> f64 {
+    if y == 0.0 {
+        return 1.0;
+    }
+    if !x.is_finite() || !y.is_finite() || x < 0.0 || x.is_nan() || y.is_nan() {
+        return x.powf(y);
+    }
+    if x == 0.0 {
+        return if y > 0.0 { 0.0 } else { f64::INFINITY };
+    }
+    if x == 1.0 {
+        return 1.0;
+    }
+    // Exact cases: a power of two to an integer, and small integer powers (one rounding, like a product).
+    if y == 1.0 {
+        return x;
+    }
+    if y == 2.0 {
+        return x * x;
+    }
+    // Too big or too small for a normal result: leave it to powf.
+    let approx = x.powf(y);
+    if !(approx > 1e-300 && approx < 1e300) {
+        return approx;
+    }
+    let (my, ey) = decompose(y);
+    correctly_rounded(|w| {
+        // z = y · ln x, with y exact as my · 2^ey.
+        let (ln, eln) = ln_fixed(x, w + 64);
+        let prod = ln * BigInt::from(my);
+        let err = eln * BigInt::from(my.unsigned_abs()) + 1;
+        let (z, ez) = if ey >= 0 { (prod << (ey as u64), err << (ey as u64)) } else { (div_floor(&prod, &(BigInt::one() << ((-ey) as u64))), (err >> ((-ey) as u64)) + 1) };
+        // Back from w + 64 to w bits.
+        let z = div_floor(&z, &(BigInt::one() << 64u32));
+        let ez = (ez >> 64u32) + 1;
+        exp_fixed(&z, &ez, w)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,6 +393,38 @@ mod tests {
         assert_eq!(atan2(-1.0, -1.0), -3.0 * std::f64::consts::FRAC_PI_4);
         assert_eq!(atan2(-0.0, 1.0).to_bits(), (-0.0f64).to_bits());
         assert_eq!(atan2(0.0, -1.0), std::f64::consts::PI);
+    }
+
+    #[test]
+    fn exp_is_close_to_fdlibm() {
+        assert_eq!(exp(1.0), std::f64::consts::E);
+        assert_eq!(exp(std::f64::consts::LN_2), 2.0);
+        let mut x = -40.0;
+        while x < 40.0 {
+            let (ours, theirs) = (exp(x), libm::exp(x));
+            let d = (ours.to_bits() as i64 - theirs.to_bits() as i64).abs();
+            assert!(d <= 1, "exp({x}): {ours} vs {theirs}");
+            x += 0.0371;
+        }
+    }
+
+    #[test]
+    fn pow_is_right() {
+        assert_eq!(pow(2.0, 0.5), std::f64::consts::SQRT_2);
+        assert_eq!(pow(2.0, -1.0), 0.5);
+        assert_eq!(pow(2.0, 10.0), 1024.0);
+        assert_eq!(pow(0.25, 0.5), 0.5);
+        assert_eq!(pow(10.0, 3.0), 1000.0);
+        assert_eq!(pow(0.5, 3.0), 0.125);
+        let mut x = 0.01;
+        while x < 3.0 {
+            for y in [0.3, 0.45, 0.8, 1.7, 2.2, -0.6] {
+                let (ours, theirs) = (pow(x, y), libm::pow(x, y));
+                let d = (ours.to_bits() as i64 - theirs.to_bits() as i64).abs();
+                assert!(d <= 1, "{x} ** {y}: {ours} vs {theirs}");
+            }
+            x += 0.0173;
+        }
     }
 
     #[test]

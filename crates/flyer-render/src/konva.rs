@@ -106,8 +106,13 @@ impl SceneCanvas {
         c
     }
 
+    /// `_logicalWidth`, `_logicalHeight`.
+    pub fn logical_size(&self) -> (f64, f64) {
+        (self.logical_w, self.logical_h)
+    }
+
     /// `Canvas._bitmapSize`.
-    fn bitmap_size(&self, size: f64) -> i64 {
+    pub fn bitmap_size(&self, size: f64) -> i64 {
         (size * self.pixel_ratio).floor() as i64
     }
 
@@ -285,14 +290,20 @@ fn color_to_rgba(s: &str) -> Option<(u8, u8, u8, f64)> {
 pub enum Shape {
     /// `Konva.Rect` with a fill colour (the artboard background).
     Rect { width: f64, height: f64, fill: String },
-    /// `Konva.Image`: the bitmap name and its crop in bitmap pixels (`cropX/Y/Width/Height`), if any.
-    Image { image: Option<String>, width: f64, height: f64, crop: Option<[f64; 4]> },
+    /// `Konva.Image`: what it draws and its crop in source pixels (`cropX/Y/Width/Height`), if any.
+    Image { image: Option<ImageSource>, width: f64, height: f64, crop: Option<[f64; 4]> },
     /// `Konva.Text`, laid out.
     Text(crate::text::Text),
     /// `Konva.TextPath`, laid out.
     TextPath(crate::textpath::TextPath),
     /// `Konva.Shape` whose sceneFunc builds a path (`beginPath`, the calls, then `fillStrokeShape`), filled only.
     Path { ops: Vec<(&'static str, Vec<f64>)>, fill: Option<String> },
+}
+
+/// A `Konva.Image`'s `image`: a decoded asset (by bitmap name) or a canvas made for it (mirrored crop).
+pub enum ImageSource {
+    Bitmap(String),
+    Canvas(i64),
 }
 
 pub struct Node {
@@ -302,6 +313,8 @@ pub struct Node {
     pub visible: bool,
     pub shadow: Option<Shadow>,
     pub shape: Shape,
+    /// `node.cache(…)`: its canvases and filters, if cached.
+    pub cache: Option<crate::photo::Cache>,
 }
 
 pub fn num(v: f64) -> Value {
@@ -344,11 +357,29 @@ impl Node {
 
     /// `Shape.drawScene(canvas)`, not cached, under a layer and stage at the origin with opacity 1, so the absolute
     /// opacity is the node's own.
-    pub fn draw_scene(&self, r: &mut Renderer, canvas: &mut SceneCanvas) {
+    pub fn draw_scene(&mut self, r: &mut Renderer, canvas: &mut SceneCanvas) {
         if !self.visible {
             return;
         }
         let id = canvas.id;
+        if self.cache.is_some() {
+            // Drawn from the cache: the transform, then `_drawCachedSceneCanvas`.
+            let m = self.absolute().0;
+            r.call(id, "save", vec![]);
+            r.call(id, "transform", m.iter().map(|&v| num(v)).collect());
+            r.call(id, "save", vec![]);
+            if self.opacity != 1.0 {
+                r.call(id, "set", vec!["globalAlpha".into(), num(self.opacity)]);
+            }
+            let cache = self.cache.as_mut().unwrap();
+            r.call(id, "translate", vec![num(cache.x), num(cache.y)]);
+            let ratio = cache.scene.pixel_ratio;
+            let (cid, w, h) = cache.scene_canvas(r);
+            r.call(id, "drawImage", vec![json!({ "canvas": cid }), 0.into(), 0.into(), num(w / ratio), num(h / ratio)]);
+            r.call(id, "restore", vec![]);
+            r.call(id, "restore", vec![]);
+            return;
+        }
         r.call(id, "save", vec![]);
         let m = self.absolute().0;
         if canvas.width != 0 && canvas.height != 0 && self.use_buffer(self.opacity) {
@@ -387,6 +418,21 @@ impl Node {
         r.call(id, "restore", vec![]);
     }
 
+    /// `node.cache(…)` drawn: `drawScene(cachedSceneCanvas, this)` (caching itself: no transform, opacity or
+    /// shadow of its own) under `translate(-x, -y)`.
+    pub fn draw_into_cache(&mut self, r: &mut Renderer) {
+        let mut cache = self.cache.take().expect("a cache");
+        let sid = cache.scene.id;
+        r.call(sid, "save", vec![]);
+        r.call(sid, "translate", vec![num(-cache.x), num(-cache.y)]);
+        r.call(sid, "save", vec![]);
+        self.scene_func(r, sid);
+        r.call(sid, "restore", vec![]);
+        r.call(sid, "restore", vec![]);
+        cache.scene.release_isolation(r);
+        self.cache = Some(cache);
+    }
+
     fn scene_func(&self, r: &mut Renderer, id: i64) {
         match &self.shape {
             // `Rect._sceneFunc`, then `fillStrokeShape`: fill only.
@@ -399,8 +445,11 @@ impl Node {
             }
             // `Image._sceneFunc`: no fill, stroke or corner radius, so only the image.
             Shape::Image { image, width, height, crop } => {
-                if let Some(key) = image {
-                    let img = json!({ "bitmap": key });
+                if let Some(src) = image {
+                    let img = match src {
+                        ImageSource::Bitmap(key) => json!({ "bitmap": key }),
+                        ImageSource::Canvas(c) => json!({ "canvas": c }),
+                    };
                     match crop {
                         Some([cx, cy, cw, ch]) if *cw != 0.0 && *ch != 0.0 => r.call(
                             id,
@@ -428,9 +477,9 @@ impl Node {
 }
 
 /// `Layer.drawScene(canvas)`: cleared, then every child (`_trimIsolationCanvas` frees nothing in one frame).
-pub fn draw_layer(r: &mut Renderer, canvas: &mut SceneCanvas, children: &[Node]) {
+pub fn draw_layer(r: &mut Renderer, canvas: &mut SceneCanvas, children: &mut [Node]) {
     canvas.clear(r);
-    for n in children {
+    for n in children.iter_mut() {
         n.draw_scene(r, canvas);
     }
 }

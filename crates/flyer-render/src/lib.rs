@@ -5,12 +5,13 @@
 //!   inputs   a flyer's document and decoded photos/logos, as n1-replay.mjs writes them
 //!   konva    the parts of Konva the flyers use, ported call for call
 //!   render   the renderer: logs each canvas call and runs it on `canvas`
-//!   scene    the port of draw.ts (R2–R4)
+//!   scene    the port of draw.ts
 //!   text     Konva's Text: layout and drawing
 //!   textpath Konva's TextPath (text on an arc)
 //!   label    the shapes behind labelled text (box, pill, starburst)
+//!   photo    photos: soft fill, mirrored crops, the node cache, filters, tape
 //!   js       JavaScript string and number behaviour the port relies on
-//!   jsmath   Math.sin/cos/atan2 correctly rounded, as V8 computes them
+//!   jsmath   Math.sin/cos/atan2/exp/pow correctly rounded, as V8 computes them
 
 #![allow(deprecated)]
 
@@ -21,6 +22,7 @@ pub mod js;
 pub mod jsmath;
 pub mod konva;
 pub mod label;
+pub mod photo;
 pub mod render;
 pub mod scene;
 pub mod text;

@@ -17,6 +17,8 @@ num-bigint = "0.4"
 num-traits = "0.2"
 # Konva splits text into graphemes with Intl.Segmenter.
 unicode-segmentation = "1"
+# The app's pixel kernels (grain, hidden mirrored faces…), the same code its WASM build runs.
+flyer-imaging = { path = "../flyer-imaging" }
 
 [[bin]]
 name = "flyer-render"

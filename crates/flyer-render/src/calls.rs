@@ -254,6 +254,35 @@ pub fn base64_decode(s: &str) -> Vec<u8> {
     out
 }
 
+/// The pixels of each `putImageData`, in order (the argument's blob).
+fn puts<'a>(calls: &[Value], blobs: &'a [Vec<u8>]) -> Vec<&'a [u8]> {
+    calls
+        .iter()
+        .filter(|c| c.get(1).and_then(Value::as_str) == Some("putImageData"))
+        .filter_map(|c| c.get(2)?.get("imagedata")?.as_u64())
+        .map(|b| blobs.get(b as usize).map(Vec::as_slice).unwrap_or(&[]))
+        .collect()
+}
+
+/// The first `putImageData` whose pixels differ from the browser's (the call check compares only that there are
+/// pixels): its number among the puts, how many bytes differ and by how much at most.
+pub fn first_put_difference(ours: &[Value], our_blobs: &[Vec<u8>], theirs: &[Value], their_blobs: &[Vec<u8>]) -> Option<Value> {
+    let (a, b) = (puts(ours, our_blobs), puts(theirs, their_blobs));
+    for (i, (p, q)) in a.iter().zip(&b).enumerate() {
+        if p != q {
+            let (mut n, mut max) = (0usize, 0u8);
+            for (x, y) in p.iter().zip(q.iter()) {
+                if x != y {
+                    n += 1;
+                    max = max.max(x.abs_diff(*y));
+                }
+            }
+            return Some(serde_json::json!({ "put": i, "bytes": p.len(), "theirBytes": q.len(), "differ": n, "maxDiff": max }));
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

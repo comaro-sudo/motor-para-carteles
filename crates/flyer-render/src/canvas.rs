@@ -453,7 +453,7 @@ fn middle_baseline(font: &Font, size: f32) -> f32 {
     }
 }
 
-fn fnv(d: &[u8]) -> u32 {
+pub fn fnv(d: &[u8]) -> u32 {
     let mut h: u32 = 0x811c9dc5;
     for &b in d {
         h = (h ^ b as u32).wrapping_mul(0x01000193);
@@ -528,6 +528,21 @@ impl Ctx {
     }
 
     /// Adds a binary argument (a canvas's earlier pixels, putImageData pixels); its index for the call.
+    /// `getImageData(x, y, w, h)`'s pixels on canvas `id` (unpremultiplied RGBA; transparent black off the canvas).
+    pub fn read_pixels(&mut self, id: i64, x: i32, y: i32, w: i32, h: i32) -> Vec<u8> {
+        let mut px = vec![0u8; (w * h * 4).max(0) as usize];
+        if let Some(s) = self.canvases.get_mut(&id).and_then(|c| c.surface.as_mut()) {
+            let info = ImageInfo::new((w, h), ColorType::RGBA8888, AlphaType::Unpremul, None);
+            s.read_pixels(&info, &mut px, (w * 4) as usize, (x, y));
+        }
+        px
+    }
+
+    /// The binary arguments so far (putImageData pixels, canvases' earlier pixels), by blob index.
+    pub fn blobs(&self) -> &[Vec<u8>] {
+        &self.blobs
+    }
+
     pub fn add_blob(&mut self, b: Vec<u8>) -> usize {
         self.blobs.push(b);
         self.blobs.len() - 1
@@ -592,7 +607,8 @@ impl Ctx {
         p
     }
 
-    fn sampling(st: &State) -> SamplingOptions {
+    /// The image sampling for a draw; `shrinks`: the image is drawn smaller than it is on both axes (device pixels).
+    fn sampling(st: &State, shrinks: bool) -> SamplingOptions {
         if !st.smoothing {
             return SamplingOptions::new(FilterMode::Nearest, MipmapMode::None);
         }
@@ -608,6 +624,9 @@ impl Ctx {
         }
         match st.quality.as_str() {
             "medium" => SamplingOptions::new(FilterMode::Linear, MipmapMode::Nearest),
+            // Chromium's high quality: mipmaps when shrinking (a soft-fill copy, 1440 → 160 px, matched only with
+            // linear filtering between linear mip levels), the cubic filter otherwise.
+            "high" if shrinks => SamplingOptions::new(FilterMode::Linear, MipmapMode::Linear),
             "high" => SamplingOptions::from(CubicResampler::mitchell()),
             _ => SamplingOptions::new(FilterMode::Linear, MipmapMode::None),
         }
@@ -990,7 +1009,9 @@ impl Ctx {
                 let aa = match std::env::var("N1_IMAGE_AA").as_deref() { Ok("on") => true, Ok("off") => false, _ => aa };
                 paint.set_anti_alias(aa);
                 paint.set_alpha_f(st.alpha);
-                let sampling = Self::sampling(&st);
+                let (dsx, dsy) = ((m[0] * m[0] + m[1] * m[1]).sqrt(), (m[2] * m[2] + m[3] * m[3]).sqrt());
+                let shrinks = (dst.width() as f64 * dsx) < src.width() as f64 && (dst.height() as f64 * dsy) < src.height() as f64;
+                let sampling = Self::sampling(&st, shrinks);
                 let opaque = img.is_opaque();
                 // Blink draws canvas images with the fast src-rect constraint (a strict one is off by 1 level on upscaled crops).
                 let strict = env_flag("N1_STRICT_CONSTRAINT");

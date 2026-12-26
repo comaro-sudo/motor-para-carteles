@@ -10,7 +10,7 @@
 //!       - the render: the first call that differs from the trace, and whether the pixels are the browser's.
 //!       One JSON line per flyer, then a summary line. --quick skips the inputs replay (most of the time).
 
-use flyer_render::calls::{bitmaps, first_difference, load_trace};
+use flyer_render::calls::{bitmaps, first_difference, first_put_difference, load_trace};
 use flyer_render::canvas::Ctx;
 use flyer_render::inputs::Inputs;
 use flyer_render::render::render;
@@ -53,6 +53,7 @@ fn check_one(doc_file: &Path, fonts: &str, quick: bool) -> Value {
     let asset_keys: std::collections::BTreeSet<String> = inputs.assets.values().map(|a| a.key.clone()).collect();
     let unknown: Vec<String> = bitmaps(&trace.calls).into_iter().filter(|k| !asset_keys.contains(k)).collect();
     let undrawn: Vec<&String> = inputs.assets.iter().filter(|(_, a)| !bitmaps(&trace.calls).contains(&a.key)).map(|(id, _)| id).collect();
+    let their_blobs = trace.blobs.clone();
     let asset_replay = quick || {
         let replayed = replay_with_assets(&trace.calls, trace.blobs, &inputs, fonts);
         matches!((&replayed, &web), (Some(p), Some(w)) if p == w)
@@ -69,6 +70,7 @@ fn check_one(doc_file: &Path, fonts: &str, quick: bool) -> Value {
         "callsIdentical": diff.is_none(),
         "firstDifference": diff.as_ref().map(|d| d.to_json()),
         "firstDifferenceCall": diff.as_ref().map(|d| call_name(&d.their_call)),
+        "firstPutDifference": first_put_difference(&r.calls, &r.blobs, &trace.calls, &their_blobs),
         "pixelsIdentical": pixels,
         "unported": r.unported,
     })
@@ -130,6 +132,7 @@ fn main() {
         let d = first_difference(&r.calls, &trace.calls);
         report["callsIdentical"] = json!(d.is_none());
         report["firstDifference"] = d.map(|d| d.to_json()).unwrap_or(Value::Null);
+        report["firstPutDifference"] = first_put_difference(&r.calls, &r.blobs, &trace.calls, &trace.blobs).unwrap_or(Value::Null);
     }
     println!("{report}");
 }
