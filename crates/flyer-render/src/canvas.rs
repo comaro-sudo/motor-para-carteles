@@ -422,6 +422,37 @@ fn inv(m: &[f64; 6]) -> Option<[f64; 6]> {
     Some(r)
 }
 
+/// Blink's middle baseline: half of the ascent minus the descent of `SimpleFontData::NormalizedTypoAscentAndDescent`,
+/// the OS/2 typo ascender and descender scaled to the em size (`NormalizeEmHeightMetrics`, LayoutUnits of 1/64 px),
+/// or the font's rounded ascent and descent when the font has no usable typo metrics.
+fn middle_baseline(font: &Font, size: f32) -> f32 {
+    let layout_round = |v: f32| (v * 64.0).round() / 64.0;
+    let normalize = |ascent: f32, height: f32| -> Option<(f32, f32)> {
+        if height <= 0.0 || ascent < 0.0 || ascent > height {
+            return None;
+        }
+        let a = layout_round(ascent * size / height);
+        Some((a, layout_round(size) - a))
+    };
+    let typeface = font.typeface();
+    let typo = typeface.copy_table_data(u32::from_be_bytes(*b"OS/2")).and_then(|d| {
+        let b = d.as_bytes();
+        (b.len() >= 72).then(|| (i16::from_be_bytes([b[68], b[69]]), i16::from_be_bytes([b[70], b[71]])))
+    });
+    let hd = typo
+        .filter(|(asc, _)| *asc > 0)
+        .and_then(|(asc, desc)| normalize(asc as f32, asc as f32 - desc as f32))
+        .or_else(|| {
+            let (_, m) = font.metrics();
+            let (a, d) = ((-m.ascent + 0.5).floor(), (m.descent + 0.5).floor());
+            normalize(a, a + d)
+        });
+    match hd {
+        Some((a, d)) => (a - d) / 2.0,
+        None => 0.0,
+    }
+}
+
 fn fnv(d: &[u8]) -> u32 {
     let mut h: u32 = 0x811c9dc5;
     for &b in d {
@@ -483,6 +514,17 @@ impl Ctx {
         let st = self.canvases[&id].state.clone();
         let (font, fallbacks) = self.font_for(&st);
         shape(text, &font, &fallbacks, st.kerning, &self.fonts.mgr, st.font.weight >= 600).1
+    }
+
+    /// measureText's `fontBoundingBoxAscent` and `fontBoundingBoxDescent` (alphabetic baseline) on canvas `id`:
+    /// Blink's `FontMetrics` of the primary font, its Skia ascent and descent rounded to whole pixels
+    /// (`FontMetrics::AscentDescentWithHacks`; the subpixel and Linux adjustments don't apply on Windows at these sizes).
+    pub fn font_bounding_box(&mut self, id: i64) -> (f64, f64) {
+        let st = self.canvases[&id].state.clone();
+        let (font, _) = self.font_for(&st);
+        let (_, m) = font.metrics();
+        let round = |v: f32| (v + 0.5).floor() as f64;
+        (round(-m.ascent), round(m.descent))
     }
 
     /// Adds a binary argument (a canvas's earlier pixels, putImageData pixels); its index for the call.
@@ -814,6 +856,25 @@ impl Ctx {
                 let r = Rect::from_xywh(num(&a[0]) as f32, num(&a[1]) as f32, num(&a[2]) as f32, num(&a[3]) as f32);
                 self.canvases.get_mut(&id).unwrap().path.add_rect(r, None, None);
             }
+            // Blink's CanvasPath::arcTo: no current point → moveTo(p1); p1 at the current point, p1 = p2 or no
+            // radius → lineTo(p1); otherwise SkPath::arcTo (Path::AddArcTo). Blink's current point is the path's
+            // last point (Path::CurrentPoint).
+            "arcTo" => {
+                let (p1, p2) = (Point::new(num(&a[0]) as f32, num(&a[1]) as f32), Point::new(num(&a[2]) as f32, num(&a[3]) as f32));
+                let radius = num(&a[4]) as f32;
+                let path = &mut self.canvases.get_mut(&id).unwrap().path;
+                match path.get_last_pt() {
+                    None => {
+                        path.move_to(p1);
+                    }
+                    Some(cur) if cur == p1 || p1 == p2 || radius == 0.0 => {
+                        path.line_to(p1);
+                    }
+                    Some(_) => {
+                        path.arc_to_tangent(p1, p2, radius);
+                    }
+                }
+            }
             "fill" | "stroke" | "clip" => {
                 let cv = self.canvases.get_mut(&id).unwrap();
                 let path = cv.path.snapshot();
@@ -862,10 +923,16 @@ impl Ctx {
                     self.note(format!("{name} maxWidth"));
                 }
                 let st = self.canvases[&id].state.clone();
-                if st.baseline != "alphabetic" {
-                    self.note(format!("textBaseline {}", st.baseline));
-                }
                 let (font, fallbacks) = self.font_for(&st);
+                // Blink draws at y + GetFontBaseline (TextMetrics::GetFontBaseline).
+                let y = match st.baseline.as_str() {
+                    "alphabetic" => y,
+                    "middle" => (y as f64 + middle_baseline(&font, font.size()) as f64) as f32,
+                    other => {
+                        self.note(format!("textBaseline {other}"));
+                        y
+                    }
+                };
                 let (runs, width) = shape(&text, &font, &fallbacks, st.kerning, &self.fonts.mgr, st.font.weight >= 600);
                 self.missing_glyphs += runs.iter().flat_map(|r| r.glyphs.iter()).filter(|g| **g == 0).count() as u32;
                 let dx = match st.align.as_str() {

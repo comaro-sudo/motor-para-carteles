@@ -37,7 +37,7 @@ impl Transform {
     }
     /// V8's Math.cos/Math.sin are fdlibm's; `libm` is the same code (musl, from FreeBSD's msun), so the bits match.
     pub fn rotate(&mut self, rad: f64) {
-        let (c, s) = (libm::cos(rad), libm::sin(rad));
+        let (c, s) = (crate::jsmath::cos(rad), crate::jsmath::sin(rad));
         let m = &mut self.0;
         let m11 = m[0] * c + m[2] * s;
         let m12 = m[1] * c + m[3] * s;
@@ -85,8 +85,13 @@ pub struct SceneCanvas {
     pub pixel_ratio: f64,
     pub width: i64,
     pub height: i64,
-    /// The context's `imageSmoothingEnabled` (true for a new context).
-    smoothing: bool,
+    /// The size it was given, in CSS pixels (`_logicalWidth/Height`).
+    logical_w: f64,
+    logical_h: f64,
+    /// `_isolationCanvas`: the buffer surface shapes that need one are drawn into first.
+    isolation: Option<Box<SceneCanvas>>,
+    /// `_isolationRect`, on a surface: the part of the parent it holds, in the parent's device pixels.
+    pub isolation_rect: Option<[f64; 4]>,
 }
 
 impl SceneCanvas {
@@ -94,8 +99,9 @@ impl SceneCanvas {
     /// no calls); the `SceneContext` gets its 2D context (CPU-backed: `softwareCanvas` adds willReadFrequently).
     pub fn new(r: &mut Renderer, width: f64, height: f64, pixel_ratio: f64) -> SceneCanvas {
         let id = r.canvas_made_before(300, 150);
+        r.made.push(id);
         r.call(id, "getContext", vec![300.into(), 150.into(), "{\"willReadFrequently\":true}".into()]);
-        let mut c = SceneCanvas { id, pixel_ratio, width: 0, height: 0, smoothing: true };
+        let mut c = SceneCanvas { id, pixel_ratio, width: 0, height: 0, logical_w: 0.0, logical_h: 0.0, isolation: None, isolation_rect: None };
         c.set_size(r, width, height);
         c
     }
@@ -105,10 +111,13 @@ impl SceneCanvas {
         (size * self.pixel_ratio).floor() as i64
     }
 
-    /// `SceneCanvas.setSize` → `Canvas.setSize`: the bitmap reallocated (context state reset), then the scale and
-    /// the smoothing it had put back.
+    /// `SceneCanvas.setSize` (frees the buffer surface) → `Canvas.setSize`: the bitmap reallocated (context state
+    /// reset), then the scale and the smoothing it had put back.
     pub fn set_size(&mut self, r: &mut Renderer, width: f64, height: f64) {
-        let smoothing = self.smoothing;
+        self.release_isolation(r);
+        let smoothing = r.state(self.id).smoothing;
+        self.logical_w = width;
+        self.logical_h = height;
         self.width = self.bitmap_size(width);
         self.height = self.bitmap_size(height);
         r.call(self.id, "size", vec!["width".into(), self.width.into()]);
@@ -118,7 +127,6 @@ impl SceneCanvas {
     }
 
     pub fn set_smoothing(&mut self, r: &mut Renderer, on: bool) {
-        self.smoothing = on;
         r.call(self.id, "set", vec!["imageSmoothingEnabled".into(), on.into()]);
     }
 
@@ -131,6 +139,60 @@ impl SceneCanvas {
     pub fn release(&self, r: &mut Renderer) {
         release(r, self.id);
     }
+
+    /// `_releaseIsolationCanvas`.
+    pub fn release_isolation(&mut self, r: &mut Renderer) {
+        if let Some(mut s) = self.isolation.take() {
+            s.release_isolation(r);
+            s.release(r);
+        }
+    }
+
+    /// `SceneCanvas._prepareIsolationCanvas(rect)`: a cleared surface over `rect` (in the current drawing space),
+    /// set up to draw like this canvas. Returns the surface's canvas id and its `_isolationRect`.
+    pub fn prepare_isolation(&mut self, r: &mut Renderer, rect: Option<Rect>) -> (i64, [f64; 4]) {
+        let parent = r.state(self.id);
+        let [a, b, c, d, e, f] = parent.matrix;
+        let (vw, vh) = match self.isolation_rect {
+            Some(v) => (v[2], v[3]),
+            None => (self.width as f64, self.height as f64),
+        };
+        let (mut x, mut y, mut width, mut height) = (0.0f64, 0.0f64, vw, vh);
+        if let Some(rect) = rect {
+            let bx = Transform([a, b, c, d, e, f]).transformed_rect(rect);
+            x = f64::max(0.0, bx.x.floor() - 1.0);
+            y = f64::max(0.0, bx.y.floor() - 1.0);
+            width = f64::min(width, (bx.x + bx.width).ceil() + 1.0) - x;
+            height = f64::min(height, (bx.y + bx.height).ceil() + 1.0) - y;
+        }
+        if !(width > 0.0 && height > 0.0) {
+            x = 0.0;
+            y = 0.0;
+            width = 1.0;
+            height = 1.0;
+        }
+        if self.isolation.is_none() {
+            self.isolation = Some(Box::new(SceneCanvas::new(r, 0.0, 0.0, self.pixel_ratio)));
+        }
+        let ratio = self.pixel_ratio;
+        let (lw, lh) = (self.logical_w, self.logical_h);
+        let surface = self.isolation.as_mut().unwrap();
+        if (surface.width as f64) < width || (surface.height as f64) < height {
+            let grow = |need: f64, have: f64, max: f64| f64::min(max, ((if have < need { f64::max(need, have * 1.5) } else { have }) / ratio).ceil());
+            let (gw, gh) = (grow(width, surface.width as f64, lw), grow(height, surface.height as f64, lh));
+            surface.set_size(r, gw, gh);
+        }
+        let rect = [x, y, width, height];
+        surface.isolation_rect = Some(rect);
+        let id = surface.id;
+        r.call(id, "setTransform", vec![1.into(), 0.into(), 0.into(), 1.into(), 0.into(), 0.into()]);
+        r.call(id, "clearRect", vec![0.into(), 0.into(), num(width), num(height)]);
+        r.call(id, "setTransform", vec![num(a), num(b), num(c), num(d), num(e - x), num(f - y)]);
+        r.call(id, "set", vec!["imageSmoothingEnabled".into(), parent.smoothing.into()]);
+        r.call(id, "set", vec!["imageSmoothingQuality".into(), parent.quality.as_str().into()]);
+        r.call(id, "set", vec!["direction".into(), parent.direction.as_str().into()]);
+        (id, rect)
+    }
 }
 
 /// `canvas.width = 0; canvas.height = 0` (Konva's `Util.releaseCanvas`, the app's `releaseCanvas`).
@@ -139,43 +201,193 @@ pub fn release(r: &mut Renderer, id: i64) {
     r.call(id, "size", vec!["height".into(), 0.into()]);
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Transform {
+    /// `_getTransformedRect`: the axis-aligned bounds of `r` after this transform.
+    pub fn transformed_rect(&self, r: Rect) -> Rect {
+        let [a, b, c, d, e, f] = self.0;
+        let (x1, y1, x2, y2) = (r.x, r.y, r.x + r.width, r.y + r.height);
+        let xs = [a * x1 + c * y1 + e, a * x2 + c * y1 + e, a * x2 + c * y2 + e, a * x1 + c * y2 + e];
+        let ys = [b * x1 + d * y1 + f, b * x2 + d * y1 + f, b * x2 + d * y2 + f, b * x1 + d * y2 + f];
+        let min = |v: [f64; 4]| js_min(js_min(v[0], v[1]), js_min(v[2], v[3]));
+        let max = |v: [f64; 4]| js_max(js_max(v[0], v[1]), js_max(v[2], v[3]));
+        let (mx, my) = (min(xs), min(ys));
+        Rect { x: mx, y: my, width: max(xs) - mx, height: max(ys) - my }
+    }
+
+    /// `decompose()`'s scale (`getAbsoluteScale`).
+    pub fn scale_of(&self) -> (f64, f64) {
+        let [a, b, c, d, _, _] = self.0;
+        let delta = a * d - b * c;
+        if a != 0.0 || b != 0.0 {
+            let r = (a * a + b * b).sqrt();
+            (r, delta / r)
+        } else if c != 0.0 || d != 0.0 {
+            let s = (c * c + d * d).sqrt();
+            (delta / s, s)
+        } else {
+            (0.0, 0.0)
+        }
+    }
+}
+
+/// `Math.min`/`Math.max` of two numbers (no NaNs here).
+pub fn js_min(a: f64, b: f64) -> f64 {
+    if a < b { a } else { b }
+}
+pub fn js_max(a: f64, b: f64) -> f64 {
+    if a > b { a } else { b }
+}
+
+/// A shape's shadow attributes (`shadowColor`, `shadowOpacity`, `shadowBlur`, `shadowOffset`).
+#[derive(Clone, Debug)]
+pub struct Shadow {
+    pub color: String,
+    pub opacity: f64,
+    pub blur: f64,
+    pub offset_x: f64,
+    pub offset_y: f64,
+}
+
+impl Shadow {
+    /// `hasShadow` given `shadowEnabled`.
+    fn visible(&self) -> bool {
+        self.opacity != 0.0 && (!self.color.is_empty() || self.blur != 0.0 || self.offset_x != 0.0 || self.offset_y != 0.0)
+    }
+
+    /// `getShadowRGBA`: the colour with the shadow opacity folded in.
+    fn rgba(&self) -> Option<String> {
+        let (r, g, b, a) = color_to_rgba(&self.color)?;
+        let o = if self.opacity != 0.0 { self.opacity } else { 1.0 };
+        Some(format!("rgba({r},{g},{b},{})", crate::js::number_to_string(a * o)))
+    }
+}
+
+/// `Util.colorToRGBA` for the colours the flyers use: `#rgb` and `#rrggbb`.
+fn color_to_rgba(s: &str) -> Option<(u8, u8, u8, f64)> {
+    let h = s.trim().strip_prefix('#')?;
+    let v = |i: usize, n: usize| u8::from_str_radix(&h[i..i + n], 16).ok();
+    match h.len() {
+        6 => Some((v(0, 2)?, v(2, 2)?, v(4, 2)?, 1.0)),
+        3 => Some((v(0, 1)? * 17, v(1, 1)? * 17, v(2, 1)? * 17, 1.0)),
+        _ => None,
+    }
+}
+
 /// A drawable on the layer.
 pub enum Shape {
     /// `Konva.Rect` with a fill colour (the artboard background).
     Rect { width: f64, height: f64, fill: String },
     /// `Konva.Image`: the bitmap name and its crop in bitmap pixels (`cropX/Y/Width/Height`), if any.
     Image { image: Option<String>, width: f64, height: f64, crop: Option<[f64; 4]> },
+    /// `Konva.Text`, laid out.
+    Text(crate::text::Text),
+    /// `Konva.TextPath`, laid out.
+    TextPath(crate::textpath::TextPath),
+    /// `Konva.Shape` whose sceneFunc builds a path (`beginPath`, the calls, then `fillStrokeShape`), filled only.
+    Path { ops: Vec<(&'static str, Vec<f64>)>, fill: Option<String> },
 }
 
 pub struct Node {
+    /// The node's own transform (its absolute one too: the layer and stage are at the origin).
     pub transform: Transform,
     pub opacity: f64,
     pub visible: bool,
+    pub shadow: Option<Shadow>,
     pub shape: Shape,
 }
 
-fn num(v: f64) -> Value {
+pub fn num(v: f64) -> Value {
     json!(v)
 }
 
 impl Node {
-    /// `Shape.drawScene(canvas)`, not cached, under a layer and stage that are at the origin with opacity 1, so the
-    /// absolute transform is the node's own (`at.multiply(own)` from the identity) and the opacity its own.
-    pub fn draw_scene(&self, r: &mut Renderer, canvas: &SceneCanvas) {
+    /// `getAbsoluteTransform()`: the layer's and stage's (identity) times the node's own.
+    fn absolute(&self) -> Transform {
+        let mut at = Transform::default();
+        at.multiply(&self.transform);
+        at
+    }
+
+    fn has_shadow(&self) -> bool {
+        self.shadow.as_ref().is_some_and(|s| s.visible())
+    }
+
+    /// `_useBufferCanvas`: only text with a fill and a stroke, see-through or shadowed, needs one here (Rect and Image
+    /// have no stroke; Text's own extra cases, decorations and Safari's shadow bug, don't apply).
+    fn use_buffer(&self, opacity: f64) -> bool {
+        match &self.shape {
+            Shape::Text(t) => t.has_fill() && t.has_stroke() && (opacity != 1.0 || self.has_shadow()),
+            Shape::TextPath(t) => t.has_fill() && t.has_stroke() && (opacity != 1.0 || self.has_shadow()),
+            _ => false,
+        }
+    }
+
+    /// `Context._applyShadow(shape)` on a canvas of pixel ratio `ratio`.
+    fn apply_shadow(&self, r: &mut Renderer, id: i64, ratio: f64) {
+        let s = self.shadow.as_ref().unwrap();
+        let color = s.rgba().unwrap_or_else(|| "black".into());
+        let (sx, sy) = self.absolute().scale_of();
+        let (scale_x, scale_y) = (sx * ratio, sy * ratio);
+        r.call(id, "set", vec!["shadowColor".into(), color.into()]);
+        r.call(id, "set", vec!["shadowBlur".into(), num(s.blur * js_min(scale_x.abs(), scale_y.abs()))]);
+        r.call(id, "set", vec!["shadowOffsetX".into(), num(s.offset_x * scale_x)]);
+        r.call(id, "set", vec!["shadowOffsetY".into(), num(s.offset_y * scale_y)]);
+    }
+
+    /// `Shape.drawScene(canvas)`, not cached, under a layer and stage at the origin with opacity 1, so the absolute
+    /// opacity is the node's own.
+    pub fn draw_scene(&self, r: &mut Renderer, canvas: &mut SceneCanvas) {
         if !self.visible {
             return;
         }
         let id = canvas.id;
         r.call(id, "save", vec![]);
-        // No buffer canvas: Rect and Image without a stroke never need one (`_useBufferCanvas`).
-        let mut at = Transform::default();
-        at.multiply(&self.transform);
-        let m = at.0;
-        r.call(id, "transform", m.iter().map(|&v| num(v)).collect());
-        // `_applyOpacity`
-        if self.opacity != 1.0 {
-            r.call(id, "set", vec!["globalAlpha".into(), num(self.opacity)]);
+        let m = self.absolute().0;
+        if canvas.width != 0 && canvas.height != 0 && self.use_buffer(self.opacity) {
+            // Text is a bounded shape: the buffer covers its painted bounds, without the shadow.
+            let rect = match &self.shape {
+                Shape::Text(t) => t.client_rect_for_drawing(&self.absolute()),
+                Shape::TextPath(t) => t.client_rect_for_drawing(&self.absolute()),
+                _ => unreachable!(),
+            };
+            let (bc, [x, y, w, h]) = canvas.prepare_isolation(r, Some(rect));
+            r.call(bc, "save", vec![]);
+            r.call(bc, "transform", m.iter().map(|&v| num(v)).collect());
+            self.scene_func(r, bc);
+            r.call(bc, "restore", vec![]);
+            if self.has_shadow() {
+                self.apply_shadow(r, id, canvas.pixel_ratio);
+            }
+            if self.opacity != 1.0 {
+                r.call(id, "set", vec!["globalAlpha".into(), num(self.opacity)]);
+            }
+            // `_drawDeviceBuffer`
+            r.call(id, "setTransform", vec![1.into(), 0.into(), 0.into(), 1.into(), 0.into(), 0.into()]);
+            r.call(id, "set", vec!["imageSmoothingEnabled".into(), false.into()]);
+            r.call(id, "drawImage", vec![json!({ "canvas": bc }), 0.into(), 0.into(), num(w), num(h), num(x), num(y), num(w), num(h)]);
+        } else {
+            r.call(id, "transform", m.iter().map(|&v| num(v)).collect());
+            // `_applyOpacity`
+            if self.opacity != 1.0 {
+                r.call(id, "set", vec!["globalAlpha".into(), num(self.opacity)]);
+            }
+            if self.has_shadow() {
+                self.apply_shadow(r, id, canvas.pixel_ratio);
+            }
+            self.scene_func(r, id);
         }
+        r.call(id, "restore", vec![]);
+    }
+
+    fn scene_func(&self, r: &mut Renderer, id: i64) {
         match &self.shape {
             // `Rect._sceneFunc`, then `fillStrokeShape`: fill only.
             Shape::Rect { width, height, fill } => {
@@ -199,13 +411,24 @@ impl Node {
                     }
                 }
             }
+            Shape::Text(t) => t.scene_func(r, id),
+            Shape::TextPath(t) => t.scene_func(r, id),
+            Shape::Path { ops, fill } => {
+                r.call(id, "beginPath", vec![]);
+                for (name, args) in ops {
+                    r.call(id, name, args.iter().map(|&v| num(v)).collect());
+                }
+                if let Some(fill) = fill {
+                    r.call(id, "set", vec!["fillStyle".into(), fill.as_str().into()]);
+                    r.call(id, "fill", vec![]);
+                }
+            }
         }
-        r.call(id, "restore", vec![]);
     }
 }
 
-/// `Layer.drawScene(canvas)`: cleared, then every child.
-pub fn draw_layer(r: &mut Renderer, canvas: &SceneCanvas, children: &[Node]) {
+/// `Layer.drawScene(canvas)`: cleared, then every child (`_trimIsolationCanvas` frees nothing in one frame).
+pub fn draw_layer(r: &mut Renderer, canvas: &mut SceneCanvas, children: &[Node]) {
     canvas.clear(r);
     for n in children {
         n.draw_scene(r, canvas);

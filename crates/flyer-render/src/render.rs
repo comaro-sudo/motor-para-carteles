@@ -5,6 +5,25 @@
 use crate::canvas::Ctx;
 use crate::inputs::Inputs;
 use serde_json::{json, Value};
+use std::collections::HashMap;
+
+/// The parts of a 2D context's state the ported code reads back (Konva reads `getTransform()`,
+/// `imageSmoothingEnabled`, `imageSmoothingQuality` and `direction` from a parent context).
+#[derive(Clone, Debug)]
+pub struct CtxState {
+    /// The current transform, `[a, b, c, d, e, f]`, as `getTransform()` gives it: Skia's matrix, so float32
+    /// values (a 320 px export's scale reads back as 0.29629629850387573, bench/tmp/n1/replay-core-1080 flyer 18).
+    pub matrix: [f64; 6],
+    pub smoothing: bool,
+    pub quality: String,
+    pub direction: String,
+}
+
+impl Default for CtxState {
+    fn default() -> Self {
+        CtxState { matrix: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], smoothing: true, quality: "low".into(), direction: "inherit".into() }
+    }
+}
 
 /// Records and runs 2D-canvas calls.
 pub struct Renderer {
@@ -12,6 +31,83 @@ pub struct Renderer {
     calls: Vec<Value>,
     next_canvas: i64,
     next_grad: i64,
+    /// Each canvas's context state and its save() stack.
+    states: HashMap<i64, (CtxState, Vec<CtxState>)>,
+    /// Canvases made through Konva's `Util.createCanvasElement` in this render, in order (drawDoc frees them).
+    pub made: Vec<i64>,
+    /// Konva's dummy measuring context (`getDummyContext`), once used.
+    pub dummy: Option<i64>,
+    /// The app's text-measuring canvas (`src/lib/measure.ts`), made on first use.
+    pub measurer: Option<i64>,
+}
+
+fn n(v: &Value) -> f64 {
+    v.as_f64().unwrap_or(f64::NAN)
+}
+
+/// The context's transform operations: each result computed in doubles and stored as float32, like SkMatrix
+/// (whose concatenation multiplies and adds in double before rounding to float).
+fn track(st: &mut (CtxState, Vec<CtxState>), name: &str, a: &[Value]) {
+    track_f64(st, name, a);
+    for v in st.0.matrix.iter_mut() {
+        *v = *v as f32 as f64;
+    }
+}
+
+fn track_f64(st: &mut (CtxState, Vec<CtxState>), name: &str, a: &[Value]) {
+    let m = &mut st.0.matrix;
+    match name {
+        "save" => {
+            let top = st.0.clone();
+            st.1.push(top);
+        }
+        "restore" => {
+            if let Some(top) = st.1.pop() {
+                st.0 = top;
+            }
+        }
+        // A new bitmap resets the whole context.
+        "size" => *st = Default::default(),
+        "scale" => {
+            let (sx, sy) = (n(&a[0]), n(&a[1]));
+            m[0] *= sx;
+            m[1] *= sx;
+            m[2] *= sy;
+            m[3] *= sy;
+        }
+        "translate" => {
+            let (tx, ty) = (n(&a[0]), n(&a[1]));
+            m[4] += tx * m[0] + ty * m[2];
+            m[5] += tx * m[1] + ty * m[3];
+        }
+        // AffineTransform::RotateRadians: the matrix times [cos, sin, −sin, cos, 0, 0].
+        "rotate" => {
+            let (c, s) = (crate::jsmath::cos(n(&a[0])), crate::jsmath::sin(n(&a[0])));
+            *m = [c * m[0] + s * m[2], c * m[1] + s * m[3], -s * m[0] + c * m[2], -s * m[1] + c * m[3], m[4], m[5]];
+        }
+        "transform" => {
+            let o: Vec<f64> = a[..6].iter().map(n).collect();
+            *m = [
+                o[0] * m[0] + o[1] * m[2],
+                o[0] * m[1] + o[1] * m[3],
+                o[2] * m[0] + o[3] * m[2],
+                o[2] * m[1] + o[3] * m[3],
+                o[4] * m[0] + o[5] * m[2] + m[4],
+                o[4] * m[1] + o[5] * m[3] + m[5],
+            ];
+        }
+        "setTransform" => {
+            let o: Vec<f64> = a[..6].iter().map(n).collect();
+            m.copy_from_slice(&o);
+        }
+        "set" => match a[0].as_str() {
+            Some("imageSmoothingEnabled") => st.0.smoothing = a[1].as_bool().unwrap_or(true),
+            Some("imageSmoothingQuality") => st.0.quality = a[1].as_str().unwrap_or("low").into(),
+            Some("direction") => st.0.direction = a[1].as_str().unwrap_or("inherit").into(),
+            _ => {}
+        },
+        _ => {}
+    }
 }
 
 /// What a render gives.
@@ -33,13 +129,29 @@ impl Renderer {
         for a in inputs.assets.values() {
             ctx.add_bitmap_rgba(&a.key, a.w, a.h, &a.rgba);
         }
-        Renderer { ctx, calls: vec![], next_canvas: 0, next_grad: 0 }
+        Renderer { ctx, calls: vec![], next_canvas: 0, next_grad: 0, states: HashMap::new(), made: vec![], dummy: None, measurer: None }
     }
 
     fn push(&mut self, call: Vec<Value>) {
         let i = self.calls.len();
+        if let (Some(id), Some(name)) = (call[0].as_i64(), call[1].as_str()) {
+            if id >= 0 {
+                track(self.states.entry(id).or_default(), name, &call[2..]);
+            }
+        }
         self.ctx.run(&call, i);
         self.calls.push(Value::Array(call));
+    }
+
+    /// Canvas `id`'s current context state.
+    pub fn state(&self, id: i64) -> CtxState {
+        self.states.get(&id).map(|s| s.0.clone()).unwrap_or_default()
+    }
+
+    /// measureText's font bounding box on canvas `id` (not a logged call: Konva reads it from the same
+    /// measureText result whose width is logged).
+    pub fn font_bounding_box(&mut self, id: i64) -> (f64, f64) {
+        self.ctx.font_bounding_box(id)
     }
 
     /// A new canvas of `w`×`h` (`document.createElement('canvas')` and setting its size).

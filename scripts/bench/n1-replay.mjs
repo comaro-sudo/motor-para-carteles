@@ -326,6 +326,28 @@ async function buildCoreSet() {
   add('one photo 320', docOf(1, photosOf(1).slice(0, 1)), 320);
   add('rotated 320', docOf(3, [{ ...main, x: 0.2, y: 0.15, w: 0.6, rotation: 7.5, opacity: 0.6 }]), 320);
   add('9:16 333', docOf(6, photosOf(6), { width: 1080, height: 1920, presetId: 'ig-story' }), 333);
+  // flyer-render R3 (added after the first 11, so they keep their numbers): whole batch flyers, texts as they are,
+  // photos made plain, so shadowed and outlined text over photos (Konva's buffer canvas) is drawn before R4 ports
+  // the photo filters. Then what no batch flyer has: labels (box, pill, starburst, full width), text on an arc
+  // (both ways), rotated and see-through text.
+  const step = Math.max(1, Math.floor(base.length / 16));
+  for (let k = 0; k < 16; k++) {
+    const v = base[(k * step) % base.length];
+    add(`batch ${v.recipe.templateId} plain photos`, { ...v.doc, elements: v.doc.elements.map((e) => (e.type === 'image' ? plain(e) : e)) }, k % 4 === 3 ? 320 : undefined);
+  }
+  const textOf = (k) => base[k % base.length].doc.elements.filter((e) => e.type === 'text' && e.text);
+  const t0 = textOf(0);
+  const big = t0.reduce((a, e) => (e.fontSize > a.fontSize ? e : a), t0[0]);
+  const small = t0.filter((e) => e !== big).slice(0, 2);
+  const lbl = (e, label, extra = {}) => ({ ...e, label: { fill: '#e8402f', padding: 0.3, ...label }, ...extra });
+  add('labels', docOf(0, [...photosOf(0).slice(0, 1),
+    lbl(small[0] ?? big, { shape: 'box' }, { y: 0.1 }),
+    lbl(small[1] ?? big, { shape: 'pill', fill: '#ffffff' }, { y: 0.25, fill: '#111111', shadow: false }),
+    lbl({ ...big, text: '2x1' }, { shape: 'starburst', fill: '#ffd400' }, { x: 0.6, y: 0.55, w: 0.3, rotation: -8, fill: '#111111' }),
+    lbl(small[0] ?? big, { shape: 'box', fullWidth: true, fill: '#202020' }, { y: 0.8, align: 'center' })]));
+  add('text on an arc', docOf(0, [...photosOf(0).slice(0, 1), { ...big, arc: 0.6, y: 0.2 }, { ...big, arc: -0.4, y: 0.6, align: 'left' }, { ...(small[0] ?? big), arc: 1, y: 0.85, align: 'right' }]));
+  add('rotated and see-through text', docOf(1, [...photosOf(1).slice(0, 1), ...textOf(1).map((e, i) => ({ ...e, rotation: [12, -7.5, 90, 0][i % 4], opacity: i % 3 === 1 ? 0.55 : e.opacity }))]));
+  add('labels 320', docOf(0, [...photosOf(0).slice(0, 1), lbl(small[0] ?? big, { shape: 'pill' }, { y: 0.3, rotation: 5 })]), 320);
   window.__n1 = out;
   return out.length;
 }

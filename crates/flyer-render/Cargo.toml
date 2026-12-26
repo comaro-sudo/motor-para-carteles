@@ -12,8 +12,11 @@ publish = false
 skia-safe = { version = "0.159", features = ["textlayout"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 png = "0.17"
-# Math.cos/sin as V8 computes them (fdlibm).
-libm = "0.2"
+# Correctly rounded Math.sin/cos (jsmath.rs), as V8 takes them from LLVM libc.
+num-bigint = "0.4"
+num-traits = "0.2"
+# Konva splits text into graphemes with Intl.Segmenter.
+unicode-segmentation = "1"
 
 [[bin]]
 name = "flyer-render"
@@ -25,3 +28,7 @@ path = "src/bin/replay.rs"
 
 [profile.release]
 opt-level = 3
+
+[dev-dependencies]
+# fdlibm, to check jsmath.rs against.
+libm = "0.2"

@@ -1,0 +1,324 @@
+{
+ "date": "2026-12-25",
+ "machine": "arm64",
+ "what": "flyer-render R3: Konva Text (layout, strokes, shadows, buffer canvases), labels (box, pill, starburst) and text on an arc (TextPath) ported call for call; Math.sin/cos/atan2 correctly rounded as V8 now computes them",
+ "core": {
+  "set": "bench/tmp/n1/replay-core-1080 (SET=core WIDTH=1080): the 11 R2 flyers, 16 batch flyers with plain photos (every 4th at 320 px), labels, text on an arc, rotated and see-through text, labels at 320 px",
+  "summary": {
+   "callsIdentical": 31,
+   "firstDifferenceCalls": {},
+   "flyers": 31,
+   "inputsOk": 31,
+   "ms": 11748,
+   "pixelsIdentical": 31,
+   "quick": false,
+   "summary": true,
+   "unported": {}
+  },
+  "flyers": [
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-00.doc.json",
+    "calls": 61,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "background only"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-01.doc.json",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "one photo"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-02.doc.json",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "all photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-03.doc.json",
+    "calls": 71,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "rotated, see-through"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-04.doc.json",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "two overlapping"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-05.doc.json",
+    "calls": 77,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [
+     "no-such-asset"
+    ],
+    "layout": "hidden and missing"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-06.doc.json",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "9:16"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-07.doc.json",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "light background"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-08.doc.json",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "one photo 320"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-09.doc.json",
+    "calls": 71,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "rotated 320"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-10.doc.json",
+    "calls": 69,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "9:16 333"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-11.doc.json",
+    "calls": 2270,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch poster plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-12.doc.json",
+    "calls": 1748,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch poster plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-13.doc.json",
+    "calls": 984,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch house plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-14.doc.json",
+    "calls": 1112,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch house plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-15.doc.json",
+    "calls": 1084,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch house plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-16.doc.json",
+    "calls": 1118,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch house plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-17.doc.json",
+    "calls": 1756,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch poster plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-18.doc.json",
+    "calls": 1753,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch poster plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-19.doc.json",
+    "calls": 636,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch lineup plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-20.doc.json",
+    "calls": 368,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch lineup plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-21.doc.json",
+    "calls": 1030,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch house plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-22.doc.json",
+    "calls": 2270,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch night plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-23.doc.json",
+    "calls": 1892,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch night plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-24.doc.json",
+    "calls": 1900,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch night plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-25.doc.json",
+    "calls": 492,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch lineup plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-26.doc.json",
+    "calls": 906,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "batch house plain photos"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-27.doc.json",
+    "calls": 1197,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "labels"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-28.doc.json",
+    "calls": 1323,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "text on an arc"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-29.doc.json",
+    "calls": 2262,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "rotated and see-through text"
+   },
+   {
+    "flyer": "bench/tmp/n1/replay-core-1080/flyer-30.doc.json",
+    "calls": 421,
+    "callsIdentical": true,
+    "pixelsIdentical": true,
+    "absent": [],
+    "layout": "labels 320"
+   }
+  ]
+ },
+ "recorded": {
+  "sets": [
+   "bench/tmp/n1/replay-1080",
+   "bench/tmp/n1/replay-cover-1080",
+   "bench/tmp/n1/replay-cover-print"
+  ],
+  "summary": {
+   "callsIdentical": 27,
+   "firstDifferenceCalls": {
+    "canvas": 139
+   },
+   "flyers": 166,
+   "inputsOk": 166,
+   "ms": 20036,
+   "pixelsIdentical": 27,
+   "quick": true,
+   "summary": true,
+   "unported": {
+    "filters (R4)": 114,
+    "mirrored crop (R4)": 25
+   }
+  },
+  "differBeforeStop": 0,
+  "identical": [
+   "bench/tmp/n1/replay-1080/flyer-05.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-11.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-13.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-15.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-21.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-25.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-26.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-27.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-28.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-29.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-30.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-31.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-32.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-33.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-34.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-36.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-38.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-40.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-44.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-46.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-48.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-50.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-52.doc.json",
+   "bench/tmp/n1/replay-1080/flyer-54.doc.json",
+   "bench/tmp/n1/replay-cover-1080/flyer-26.doc.json",
+   "bench/tmp/n1/replay-cover-1080/flyer-27.doc.json",
+   "bench/tmp/n1/replay-cover-1080/flyer-99.doc.json"
+  ]
+ }
+}

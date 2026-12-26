@@ -1,18 +1,28 @@
 //! The native flyer renderer (docs/plans/platform/flyer-render-plan.md): draws flyers with Skia exactly as the app's
 //! Konva drawing does in WebView2.
-//!   canvas  the browser's 2D canvas on Skia, set up like Blink's (N1: identical pixels on every recorded flyer)
-//!   calls   call streams in the trace format and the first-difference check against a recorded trace
-//!   inputs  a flyer's document and decoded photos/logos, as n1-replay.mjs writes them
-//!   konva   the parts of Konva the flyers use, ported call for call
-//!   render  the renderer: logs each canvas call and runs it on `canvas`
-//!   scene   the port of draw.ts and Konva (R2–R4)
+//!   canvas   the browser's 2D canvas on Skia, set up like Blink's (N1: identical pixels on every recorded flyer)
+//!   calls    call streams in the trace format and the first-difference check against a recorded trace
+//!   inputs   a flyer's document and decoded photos/logos, as n1-replay.mjs writes them
+//!   konva    the parts of Konva the flyers use, ported call for call
+//!   render   the renderer: logs each canvas call and runs it on `canvas`
+//!   scene    the port of draw.ts (R2–R4)
+//!   text     Konva's Text: layout and drawing
+//!   textpath Konva's TextPath (text on an arc)
+//!   label    the shapes behind labelled text (box, pill, starburst)
+//!   js       JavaScript string and number behaviour the port relies on
+//!   jsmath   Math.sin/cos/atan2 correctly rounded, as V8 computes them
 
 #![allow(deprecated)]
 
 pub mod calls;
 pub mod canvas;
 pub mod inputs;
+pub mod js;
+pub mod jsmath;
 pub mod konva;
+pub mod label;
 pub mod render;
 pub mod scene;
+pub mod text;
+pub mod textpath;
 mod msvc_stl;

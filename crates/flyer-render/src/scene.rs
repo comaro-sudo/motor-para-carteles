@@ -2,11 +2,15 @@
 //! runs it (flyer-render-plan.md §2), through the Konva core in `konva.rs`.
 //!
 //! R2 (2026-12-25): the stage, the layer, the background, plain photos (crop, position, rotation, opacity), the
-//! export canvas and the clean-up. What later stages port stops the render with `Unported`, naming it: text and
-//! labels (R3), filters, mirrored crops, soft fill and tape (R4).
+//! export canvas and the clean-up. R3a: text (`text.rs`), with strokes, shadows and buffer canvases. R3b: labels
+//! (`label.rs`) and text on an arc (`textpath.rs`). What later stages port stops the render with `Unported`, naming
+//! it: filters, mirrored crops, soft fill and tape (R4).
 
 use crate::inputs::Inputs;
-use crate::konva::{node_transform, release, draw_layer, Node, SceneCanvas, Shape, DEVICE_PIXEL_RATIO};
+use crate::js::number_to_string;
+use crate::konva::{draw_layer, js_max, node_transform, release, Node, SceneCanvas, Shadow, Shape, DEVICE_PIXEL_RATIO};
+use crate::text::Text;
+use crate::textpath::TextPath;
 use crate::render::Renderer;
 use serde_json::Value;
 
@@ -31,6 +35,86 @@ fn crop_needs_mirror(c: &Value) -> bool {
     x < 0.0 || y < 0.0 || x + w > 1.0 || y + h > 1.0
 }
 
+/// Text outlines thinner than this (px at full size) are left out of software renders (attrs.ts `HAIRLINE`).
+const HAIRLINE: f64 = 0.75;
+
+/// `textAttrs` (attrs.ts) → a Konva Text node.
+fn text_node(r: &mut Renderer, el: &Value, ab_w: f64, ab_h: f64) -> Node {
+    let font_px = f(&el["fontSize"]) * ab_w;
+    let stretch = match el["stretch"].as_f64() {
+        Some(s) if s > 0.0 => s,
+        _ => 1.0,
+    };
+    let stroke_width = f(&el["strokeWidth"]) * font_px;
+    let weight = el["fontWeight"].as_f64().map(number_to_string).unwrap_or_else(|| el["fontWeight"].as_str().unwrap_or("").to_string());
+    let text = Text::new(
+        r,
+        Text {
+            text: el["text"].as_str().unwrap_or("").to_string(),
+            font_size: font_px,
+            font_family: el["fontFamily"].as_str().unwrap_or("Arial").to_string(),
+            font_style: format!("{}{}", if el["italic"].as_bool().unwrap_or(false) { "italic " } else { "" }, weight),
+            align: el["align"].as_str().unwrap_or("left").to_string(),
+            line_height: el["lineHeight"].as_f64().unwrap_or(1.0),
+            letter_spacing: f(&el["letterSpacing"]) * font_px,
+            width: (f(&el["w"]) * ab_w) / stretch,
+            fill: el["fill"].as_str().unwrap_or("").to_string(),
+            stroke: if stroke_width > HAIRLINE { el["stroke"].as_str().map(str::to_string) } else { None },
+            stroke_width,
+            lines: vec![],
+        },
+    );
+    let shadow = el["shadow"].as_bool().unwrap_or(false).then(|| Shadow { color: "#000000".into(), opacity: 0.7, blur: font_px * 0.25, offset_x: 0.0, offset_y: font_px * 0.04 });
+    Node {
+        transform: node_transform(f(&el["x"]) * ab_w, f(&el["y"]) * ab_h, f(&el["rotation"]), stretch, 1.0),
+        opacity: el["opacity"].as_f64().unwrap_or(1.0),
+        visible: el["visible"].as_bool().unwrap_or(true),
+        shadow,
+        shape: Shape::Text(text),
+    }
+}
+
+/// `textPathAttrs` (attrs.ts) → a Konva TextPath node: textAttrs' font, fill, stroke and shadow, the path from
+/// `arcPath(width, fontPx, arc)` (model/label.ts), align left/center/right, no wrap width or stretch.
+fn text_path_node(r: &mut Renderer, el: &Value, ab_w: f64, ab_h: f64) -> Node {
+    let font_px = f(&el["fontSize"]) * ab_w;
+    let stroke_width = f(&el["strokeWidth"]) * font_px;
+    let weight = el["fontWeight"].as_f64().map(number_to_string).unwrap_or_else(|| el["fontWeight"].as_str().unwrap_or("").to_string());
+    let width = f(&el["w"]) * ab_w;
+    // arcPath: the sag, and the baseline one font size down (lower when the middle dips).
+    let sag = f(&el["arc"]) * width * 0.25;
+    let base = font_px + js_max(0.0, sag);
+    let align = match el["align"].as_str() {
+        Some("left") => "left",
+        Some("right") => "right",
+        _ => "center",
+    };
+    let text = TextPath::new(
+        r,
+        TextPath {
+            text: el["text"].as_str().unwrap_or("").to_string(),
+            font_size: font_px,
+            font_family: el["fontFamily"].as_str().unwrap_or("Arial").to_string(),
+            font_style: format!("{}{}", if el["italic"].as_bool().unwrap_or(false) { "italic " } else { "" }, weight),
+            align: align.to_string(),
+            letter_spacing: f(&el["letterSpacing"]) * font_px,
+            fill: el["fill"].as_str().unwrap_or("").to_string(),
+            stroke: if stroke_width > HAIRLINE { el["stroke"].as_str().map(str::to_string) } else { None },
+            stroke_width,
+            path: [base, width / 2.0, base - 2.0 * sag, width, base],
+            glyphs: vec![],
+        },
+    );
+    let shadow = el["shadow"].as_bool().unwrap_or(false).then(|| Shadow { color: "#000000".into(), opacity: 0.7, blur: font_px * 0.25, offset_x: 0.0, offset_y: font_px * 0.04 });
+    Node {
+        transform: node_transform(f(&el["x"]) * ab_w, f(&el["y"]) * ab_h, f(&el["rotation"]), 1.0, 1.0),
+        opacity: el["opacity"].as_f64().unwrap_or(1.0),
+        visible: el["visible"].as_bool().unwrap_or(true),
+        shadow,
+        shape: Shape::TextPath(text),
+    }
+}
+
 /// Draws the flyer; the canvas `stage.toCanvas` returns (the one `renderThumbnail` encodes).
 pub fn draw(r: &mut Renderer, inputs: &Inputs) -> Result<Option<i64>, Unported> {
     let doc = &inputs.doc;
@@ -38,28 +122,42 @@ pub fn draw(r: &mut Renderer, inputs: &Inputs) -> Result<Option<i64>, Unported> 
     let (ab_w, ab_h) = (f(&ab["width"]), f(&ab["height"]));
     // renderThumbnail: scale = width / artboard width.
     let scale = inputs.width / ab_w;
-    // Every canvas this render makes, in order: drawDoc frees all but the result at the end.
-    let mut made: Vec<i64> = vec![];
 
     // new Konva.Stage: only its buffer hit canvas (not made here).
     // new Konva.Layer: its scene canvas at the device pixel ratio, then `_setSmoothEnabled`.
     let mut layer = SceneCanvas::new(r, 0.0, 0.0, DEVICE_PIXEL_RATIO);
-    made.push(layer.id);
     layer.set_smoothing(r, true);
     // stage.add(layer): `_setSize`, `_setSmoothEnabled`, `layer.draw()` (nothing in it yet).
     layer.set_size(r, ab_w, ab_h);
     layer.set_smoothing(r, true);
-    draw_layer(r, &layer, &[]);
+    draw_layer(r, &mut layer, &[]);
 
     let mut children = vec![Node {
         transform: node_transform(0.0, 0.0, 0.0, 1.0, 1.0),
         opacity: 1.0,
         visible: true,
+        shadow: None,
         shape: Shape::Rect { width: ab_w, height: ab_h, fill: ab["background"].as_str().unwrap_or("").to_string() },
     }];
     for el in doc["elements"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
         if el["type"] == "text" {
-            return Err(Unported(if el["label"].is_null() { "text (R3)" } else { "label (R3)" }.into()));
+            if !el["label"].is_null() {
+                let ops = crate::label::label_path(r, el, ab_w, ab_h);
+                children.push(Node {
+                    transform: node_transform(f(&el["x"]) * ab_w, f(&el["y"]) * ab_h, f(&el["rotation"]), 1.0, 1.0),
+                    opacity: el["opacity"].as_f64().unwrap_or(1.0),
+                    visible: el["visible"].as_bool().unwrap_or(true),
+                    shadow: None,
+                    shape: Shape::Path { ops, fill: el["label"]["fill"].as_str().map(str::to_string) },
+                });
+            }
+            // `el.arc ? TextPath : Text` (any number but 0 is truthy; NaN can't come from JSON).
+            if el["arc"].as_f64().is_some_and(|a| a != 0.0) {
+                children.push(text_path_node(r, el, ab_w, ab_h));
+            } else {
+                children.push(text_node(r, el, ab_w, ab_h));
+            }
+            continue;
         }
         let asset = el["assetId"].as_str().and_then(|id| inputs.assets.get(id));
         let w = f(&el["w"]) * ab_w;
@@ -87,6 +185,7 @@ pub fn draw(r: &mut Renderer, inputs: &Inputs) -> Result<Option<i64>, Unported> 
             transform: node_transform(f(&el["x"]) * ab_w, f(&el["y"]) * ab_h, f(&el["rotation"]), 1.0, 1.0),
             opacity: el["opacity"].as_f64().unwrap_or(1.0),
             visible: el["visible"].as_bool().unwrap_or(true),
+            shadow: None,
             shape: Shape::Image { image: asset.map(|a| a.key.clone()), width: w, height: h, crop },
         });
         if !el["tape"].is_null() {
@@ -94,17 +193,16 @@ pub fn draw(r: &mut Renderer, inputs: &Inputs) -> Result<Option<i64>, Unported> 
         }
     }
     // layer.draw(): the scene (the hit graph is not drawn here).
-    draw_layer(r, &layer, &children);
+    draw_layer(r, &mut layer, &children);
 
     // stage.toCanvas({ pixelRatio: scale }) → Stage._toKonvaCanvas: the result canvas, then the layer drawn on its
     // own canvas (Layer/Node._toKonvaCanvas) and copied in.
     let out = SceneCanvas::new(r, ab_w, ab_h, scale);
-    made.push(out.id);
-    let tmp = SceneCanvas::new(r, ab_w, ab_h, scale);
-    made.push(tmp.id);
+    let mut tmp = SceneCanvas::new(r, ab_w, ab_h, scale);
     r.call(tmp.id, "save", vec![]);
-    draw_layer(r, &tmp, &children);
+    draw_layer(r, &mut tmp, &children);
     r.call(tmp.id, "restore", vec![]);
+    tmp.release_isolation(r);
     let (tw, th) = (tmp.width as f64 / tmp.pixel_ratio, tmp.height as f64 / tmp.pixel_ratio);
     r.call(out.id, "drawImage", vec![serde_json::json!({ "canvas": tmp.id }), 0.into(), 0.into(), tw.into(), th.into()]);
     tmp.release(r);
@@ -112,8 +210,10 @@ pub fn draw(r: &mut Renderer, inputs: &Inputs) -> Result<Option<i64>, Unported> 
     // drawWith's finally: children's caches cleared (none here), the layer's canvases to 0×0, stage.destroy()
     // (Layer.destroy releases its canvas again).
     layer.set_size(r, 0.0, 0.0);
+    layer.release_isolation(r);
     layer.release(r);
     // drawDoc's finally: every canvas made, except the result, freed again.
+    let made = r.made.clone();
     for &id in made.iter().filter(|&&id| id != out.id) {
         release(r, id);
     }
