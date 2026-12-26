@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-25",
+  "machine": "Windows 11 ARM64, 12 cores, WebView2 159, DPR 1.5",
+  "stage": "flyer-render R5",
+  "inputs": "60 BRAILLE batch flyers (bench/tmp/n1/replay-1080), drawn at 1080 and 320 wide",
+  "method": "Interleaved, 5 rounds per width: web = TIME=1 RUNS=3 n1-replay.mjs in the release exe (renderThumbnail per flyer, toDataURL stubbed; median of 3 after a warm-up, decode + draw), summed over the 60; rust = flyer-render --batch 8 3 (decode + draw of all 60 on 8 threads, wall-clock median of 3 after a warm-up). Both exclude PNG encoding.",
+  "outputs": "Identical: all 166 recorded + 36 core flyers call- and pixel-identical (--check --quick); --batch checks every picture of the 8-thread pass against a one-thread pass; --time checks bitmap names by asset id give the same pixels as recorder names.",
+  "fixes": [
+    "Shadow layers bounded by the image rect (canvas.rs draw_with_shadow): flyer 20 1325 -> 254 ms",
+    "libjpeg-turbo NEON on Windows ARM64 (skia-m159.diff): 5 MP JPEG 68 -> 36 ms",
+    "Recorder bitmap names (FNV of every pixel) only for checks: -30 ms on a 5 MP photo"
+  ],
+  "rounds": {
+    "320": {
+      "webBatchMs": [
+        2885.8,
+        3379.9,
+        2963.5,
+        2925.1,
+        3351.5
+      ],
+      "rust8ThreadsMs": [
+        1084.5,
+        1258.2,
+        890.3,
+        1067.1,
+        1260.8
+      ],
+      "webMedian": 2963.5,
+      "rustMedian": 1084.5,
+      "everyRustFasterThanBestWeb": true
+    },
+    "1080": {
+      "webBatchMs": [
+        4770.9,
+        4090.7,
+        4506.4,
+        4526.5,
+        4026.4
+      ],
+      "rust8ThreadsMs": [
+        1135.9,
+        1293.8,
+        1309.8,
+        1139.1,
+        1285.8
+      ],
+      "webMedian": 4506.4,
+      "rustMedian": 1285.8,
+      "everyRustFasterThanBestWeb": true
+    }
+  },
+  "singleThread": {
+    "note": "Rust one flyer at a time, 1080 (flyer-render --time 7): median 78.0 ms per flyer (decode 27.4, draw 46.8), 6.0 s for the 60; web median about 40 ms (decode 19, draw 20). One thread alone is still about 2x slower than WebView2.",
+    "batchThreads": {
+      "1": 7271,
+      "4": 2031,
+      "8": 1623,
+      "12": 1539
+    }
+  }
+}

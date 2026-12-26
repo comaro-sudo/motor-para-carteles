@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-25",
+  "machine": "Windows 11 ARM64, 12 cores, WebView2 159 (other programs running: browser, music player, Task Manager)",
+  "stage": "flyer-render R6",
+  "inputs": "60 BRAILLE batch flyers (bench/tmp/n1/replay-1080), gallery thumbnails 320 wide, JPEG 0.85",
+  "method": "Interleaved, 7 rounds: web = BATCH=1 RUNS=3 n1-replay.mjs (the app path: thumbOf through the render workers, outputsAtOnce() = 9 at once on 3 workers; warm-up pass first, so workers hold decoded photos; median of 3); rust = flyer-render --batch <threads> 3 --width 320 --encode jpeg (each asset decoded once per pass, included; median of 3).",
+  "outputs": "Identical bytes: Rust JPEG = WebView2 JPEG on 60/60 at 320 and 60/60 at 1080; Rust PNG = WebView2 PNG on 60/60 at 1080. Pixels: 166 recorded + 36 core flyers call- and pixel-identical; API pictures = logged render on every timed flyer.",
+  "webMs": [
+    1742.1,
+    2176.2,
+    1451.7,
+    2037.3,
+    1540.2,
+    1884.7,
+    1789.8
+  ],
+  "rust3Ms": [
+    1478.1,
+    1735.9,
+    1291.4,
+    1492.7,
+    1275.2,
+    1646.8,
+    1272.9
+  ],
+  "rust8Ms": [
+    1183.5,
+    762,
+    1114.6,
+    942.2,
+    911,
+    1189.2,
+    769.2
+  ],
+  "webMedian": 1789.8,
+  "rust3Median": 1478.1,
+  "rust8Median": 942.2,
+  "rust3EveryRunFasterThanBestWeb": false,
+  "rust3FasterInEveryRound": true,
+  "rust8EveryRunFasterThanBestWeb": true,
+  "noisyFirstAttempt": "bench/tmp/n1/time6 (5 rounds) was disturbed by other load (rust 8 threads 0.75-2.46 s); not used."
+}

@@ -4,7 +4,7 @@ The N1 experiment (`docs/plans/platform/native-ui-plan.md` §6) builds Skia from
 
 | Diff | Applies to | What it changes |
 |---|---|---|
-| `skia-m159.diff` | rust-skia's Skia fork, tag `m159.1` (commit `be6e1e7c0e0aa59be3cc8fd280ea479ce2c3f000`) | `SkUserConfig.h`: Chromium's Windows defines. `gn/skia/BUILD.gn`: `/clang:-ffp-contract=off` and `-fno-math-errno`, like Chromium. `SkShaper_harfbuzz.cpp`: HarfBuzz positions truncated like Blink. Run widths and glyph x positions use an exact sum that is rounded to float once, like Blink's `InlineLayoutUnit`. |
+| `skia-m159.diff` | rust-skia's Skia fork, tag `m159.1` (commit `be6e1e7c0e0aa59be3cc8fd280ea479ce2c3f000`) | `SkUserConfig.h`: Chromium's Windows defines. `gn/skia/BUILD.gn`: `/clang:-ffp-contract=off` and `-fno-math-errno`, like Chromium. `SkShaper_harfbuzz.cpp`: HarfBuzz positions truncated like Blink. Run widths and glyph x positions use an exact sum that is rounded to float once, like Blink's `InlineLayoutUnit`. `third_party/libjpeg-turbo/BUILD.gn`: the NEON SIMD decoder on Windows ARM64 too, like Chromium (twice as fast on a 5 MP photo, same bytes: checked on all 202 recorded flyers, 2026-12-25). |
 | `harfbuzz.diff` | `third_party/externals/harfbuzz` (commit `316e8022228475d7cf35c2b08f6acd5ebf93da57`) | `INVALID = __builtin_nanf ("")`, because clang 23 rejects the UCRT `NAN` macro in a constexpr |
 
 To build: `npm run skia` (`crates/flyer-tools/src/skia.rs`). It needs LLVM (`winget install LLVM.LLVM`), Ninja (`winget install Ninja-build.Ninja`), Python 3 and git, and skips each step that is already done:

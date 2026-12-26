@@ -10,6 +10,11 @@
  *   SET=cover node scripts/bench/n1-replay.mjs  # S5: flyers built to cover layouts, styles, fonts, odd text; PRINT=1: print size
  *   SET=core …                                  # flyer-render R2: only a background and plain photos (no text, no filters)
  *   DOCS=1 …                                    # only each flyer's document and assets (flyer-render-plan.md §3)
+ *   TIME=1 …                                    # WebView2's time per flyer, no recording (flyer-render R5; RUNS=7)
+ *   BATCH=1 …                                   # the app's batch: every flyer through thumbOf (render workers, JPEG
+ *                                               # 0.85), as many at once as the app asks for; wall-clock (R6; RUNS=5)
+ *   ENCODED=1 …                                 # the app's encoded bytes: <dir>/encoded/flyer-XX.jpg (thumbOf at
+ *                                               # WIDTH) and flyer-XX.png (pngOf, true size) (R6)
  */
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -385,6 +390,94 @@ try {
   if (process.env.SET === 'cover') n = await page.evaluate(buildCoverSet, !!process.env.PRINT);
   if (process.env.SET === 'core') n = await page.evaluate(buildCoreSet);
   if (process.env.SET === 'cover') console.error(JSON.stringify({ cover: n, skipped: await page.evaluate(() => window.__n1skipped ?? []) }));
+  // TIME=1 (flyer-render R5): WebView2's time per flyer, without the recorder. renderThumbnail(doc, width, true) with
+  // the JPEG encoding skipped (the native renderer doesn't encode yet), and the photos' decoding (createImageBitmap,
+  // as renderBitmap) on its own. One warm-up, then RUNS timed runs each (default 7); medians, one JSON line a flyer.
+  if (process.env.BATCH) {
+    const RUNS = +(process.env.RUNS ?? 5);
+    const row = await page.evaluate(async (n, WIDTH, RUNS) => {
+      const f = window.__flyer;
+      const docs = window.__n1.slice(0, n).map((v) => [v.doc, v.width ?? WIDTH]);
+      const atOnce = f.outputsAtOnce();
+      const pass = async () => {
+        let next = 0;
+        const t = performance.now();
+        await Promise.all(
+          Array.from({ length: atOnce }, async () => {
+            while (next < docs.length) {
+              const [doc, width] = docs[next++];
+              await f.thumbOf(doc, width);
+            }
+          }),
+        );
+        return performance.now() - t;
+      };
+      const first = await pass(); // warm-up: the workers load their photos
+      const wall = [];
+      for (let k = 0; k < RUNS; k++) wall.push(await pass());
+      return { flyers: docs.length, atOnce, firstMs: first, wallMs: [...wall].sort((a, b) => a - b)[wall.length >> 1], allMs: wall };
+    }, n, WIDTH, RUNS);
+    console.log(JSON.stringify(row));
+    n = 0;
+  }
+  if (process.env.ENCODED) {
+    const out = path.join(dir, 'encoded');
+    fs.mkdirSync(out, { recursive: true });
+    for (let i = 0; i < n; i++) {
+      if (process.env.ONLY && +process.env.ONLY !== i) continue;
+      const { jpg, png } = await page.evaluate(async (i, WIDTH) => {
+        const f = window.__flyer;
+        const v = window.__n1[i];
+        const url = await f.thumbOf(v.doc, v.width ?? WIDTH);
+        const png = new Uint8Array(await (await f.pngOf(v.doc)).arrayBuffer());
+        let bin = '';
+        for (let k = 0; k < png.length; k += 0x8000) bin += String.fromCharCode(...png.subarray(k, k + 0x8000));
+        return { jpg: url.slice(url.indexOf(',') + 1), png: btoa(bin) };
+      }, i, WIDTH);
+      const name = `flyer-${String(i).padStart(2, '0')}`;
+      fs.writeFileSync(path.join(out, `${name}.jpg`), Buffer.from(jpg, 'base64'));
+      fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(png, 'base64'));
+    }
+    console.log(JSON.stringify({ encoded: out }));
+    n = 0;
+  }
+  if (process.env.TIME) {
+    const RUNS = +(process.env.RUNS ?? 7);
+    for (let i = 0; i < n; i++) {
+      if (process.env.ONLY && +process.env.ONLY !== i) continue;
+      const row = await page.evaluate(async (i, WIDTH, RUNS) => {
+        const f = window.__flyer;
+        const v = window.__n1[i];
+        const width = v.width ?? WIDTH;
+        const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+        const C = HTMLCanvasElement.prototype;
+        const toDataURL = C.toDataURL;
+        C.toDataURL = () => 'data:,';
+        try {
+          await f.renderThumbnail(v.doc, width, true);
+          const total = [];
+          for (let k = 0; k < RUNS; k++) {
+            const t = performance.now();
+            await f.renderThumbnail(v.doc, width, true);
+            total.push(performance.now() - t);
+          }
+          const ids = [...new Set(v.doc.elements.flatMap((e) => (e.type === 'image' && e.visible !== false ? [e.assetId, ...(e.cutout ? [e.cutout.maskId] : [])] : [])))];
+          const blobs = ids.map((id) => f.ab.getBlob(id)).filter((b) => b && b.type !== 'image/svg+xml');
+          const decode = [];
+          for (let k = 0; k < RUNS; k++) {
+            const t = performance.now();
+            for (const b of blobs) (await createImageBitmap(b)).close();
+            decode.push(performance.now() - t);
+          }
+          return { i, layout: v.label ?? v.recipe?.templateId, width, totalMs: median(total), decodeMs: median(decode), drawMs: median(total) - median(decode) };
+        } finally {
+          C.toDataURL = toDataURL;
+        }
+      }, i, WIDTH, RUNS);
+      console.log(JSON.stringify(row));
+    }
+    n = 0; // nothing to record
+  }
   await page.evaluate(installRecorder);
   // CHECKS=1: a hash of the canvas after every drawing call, so the replayer names the first one that differs.
   if (process.env.CHECKS) await page.evaluate(() => (window.__n1checks = true));
@@ -475,5 +568,5 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 const summary = { project: path.relative(ROOT, project), width: WIDTH, flyers: rows.length, identical: rows.filter((r) => r.identical).length, errors: rows.filter((r) => r.error).length };
-console.log(JSON.stringify(summary));
-if (!process.env.ONLY && !process.env.DOCS) fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toLocaleDateString('sv')}-${os.arch()}-n1-replay${process.env.SET ? `-${process.env.SET}${process.env.PRINT ? '-print' : ''}` : ''}${WIDTH === 320 ? "" : `-${WIDTH}`}.json`), JSON.stringify({ summary, rows }, null, 2) + '\n');
+if (!process.env.TIME && !process.env.BATCH && !process.env.ENCODED) console.log(JSON.stringify(summary));
+if (!process.env.ONLY && !process.env.DOCS && !process.env.TIME && !process.env.BATCH && !process.env.ENCODED) fs.writeFileSync(path.join(ROOT, 'bench/results', `${new Date().toLocaleDateString('sv')}-${os.arch()}-n1-replay${process.env.SET ? `-${process.env.SET}${process.env.PRINT ? '-print' : ''}` : ''}${WIDTH === 320 ? "" : `-${WIDTH}`}.json`), JSON.stringify({ summary, rows }, null, 2) + '\n');

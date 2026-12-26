@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn the_saved_diffs_name_their_files() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../flyer-render/skia-patches");
-        assert_eq!(diff_files(&fs::read_to_string(dir.join("skia-m159.diff")).unwrap()), ["gn/skia/BUILD.gn", "include/config/SkUserConfig.h", "modules/skshaper/src/SkShaper_harfbuzz.cpp"]);
+        assert_eq!(diff_files(&fs::read_to_string(dir.join("skia-m159.diff")).unwrap()), ["gn/skia/BUILD.gn", "include/config/SkUserConfig.h", "modules/skshaper/src/SkShaper_harfbuzz.cpp", "third_party/libjpeg-turbo/BUILD.gn"]);
         assert_eq!(diff_files(&fs::read_to_string(dir.join("harfbuzz.diff")).unwrap()), ["src/hb-ot-layout-common.hh"]);
     }
 

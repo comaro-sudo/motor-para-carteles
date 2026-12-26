@@ -12,6 +12,8 @@ publish = false
 skia-safe = { version = "0.159", features = ["textlayout"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 png = "0.17"
+# PNG output like Chromium's canvas (Skia's SkPngRustEncoder: png 0.18, deflate level 1 through flate2, Up filter).
+png18 = { package = "png", version = "=0.18.1" }
 # Correctly rounded Math.sin/cos (jsmath.rs), as V8 takes them from LLVM libc.
 num-bigint = "0.4"
 num-traits = "0.2"

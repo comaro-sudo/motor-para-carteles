@@ -19,7 +19,7 @@ import { useDoc } from "./store/docStore";
 import { useProject } from "./store/projectStore";
 import { refreshMemberModel } from "./lib/faceLearning";
 import { fingerprintFaces, setEdgeSearch, setTileSearch } from "./lib/faces";
-import { outputsAtOnce, pngOf } from "./canvas/output";
+import { outputsAtOnce, pngOf, thumbOf } from "./canvas/output";
 import { closeRenderPool, renderInWorker } from "./canvas/renderPool";
 import { mirrorCacheStats } from "./canvas/attrs";
 import { searchEdges } from "./lib/faceDetect";
@@ -54,7 +54,7 @@ refreshMemberModel();
   closeWindow: () => getCurrentWindow().close(),
   compareBackends, subjectBackend, subjectStats, clutterOf,
   clean: { cleanPhoto, cleanLogo, dupes },
-  photoResolution, useProject, useDoc, actions, renderPng, renderThumbnail, pngOf, outputsAtOnce,
+  photoResolution, useProject, useDoc, actions, renderPng, renderThumbnail, pngOf, thumbOf, outputsAtOnce,
   importImage: importImageFile, importTimings, batchTimings, prepTimings, openFromJson,
   isImagingWasmReady, backfillFaceIds, setSoftFaces, setTileSearch, setEdgeSearch,
   setHeads, extraHeads, headsFor, poseStats, clearHeadsCache, setHeadSearch,

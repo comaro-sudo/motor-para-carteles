@@ -2,7 +2,7 @@
 //! through a `Renderer`, which logs each call in the trace format (for the call-stream check, `calls.rs`) and runs
 //! it on the N1 canvas engine (`canvas.rs`), so the pixels come out as the browser's would for the same calls.
 
-use crate::canvas::Ctx;
+use crate::canvas::{Ctx, FontStore};
 use crate::inputs::Inputs;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -28,7 +28,11 @@ impl Default for CtxState {
 /// Records and runs 2D-canvas calls.
 pub struct Renderer {
     ctx: Ctx,
+    /// Whether `calls` is kept (for checks; the R6 API draws without it).
+    log: bool,
     calls: Vec<Value>,
+    /// Calls so far, logged or not (the index `Ctx::run` reports with).
+    count: usize,
     next_canvas: i64,
     next_grad: i64,
     /// Each canvas's context state and its save() stack.
@@ -110,6 +114,15 @@ fn track_f64(st: &mut (CtxState, Vec<CtxState>), name: &str, a: &[Value]) {
     }
 }
 
+thread_local! {
+    /// Milliseconds per canvas call name (`FLYER_RENDER_PROFILE=1`), printed to stderr after each render.
+    pub static PROFILE: std::cell::RefCell<std::collections::BTreeMap<String, f64>> = Default::default();
+}
+
+pub fn profiling() -> bool {
+    std::env::var_os("FLYER_RENDER_PROFILE").is_some()
+}
+
 /// What a render gives.
 pub struct Rendered {
     /// Every call, in the trace format.
@@ -125,24 +138,38 @@ pub struct Rendered {
 }
 
 impl Renderer {
-    /// A renderer whose bitmaps are the decoded assets, under the recorder's bitmap names.
-    pub fn new(fonts_dir: &str, inputs: &Inputs) -> Renderer {
-        let mut ctx = Ctx::new("", fonts_dir, vec![]);
+    /// A renderer whose bitmaps are the decoded assets, under their keys; `log`: keep every call.
+    pub fn new(fonts: &FontStore, inputs: &Inputs, log: bool) -> Renderer {
+        let mut ctx = Ctx::with_fonts("", fonts, vec![]);
         for a in inputs.assets.values() {
-            ctx.add_bitmap_rgba(&a.key, a.w, a.h, &a.rgba);
+            ctx.add_bitmap(&a.key, a.image.clone());
         }
-        Renderer { ctx, calls: vec![], next_canvas: 0, next_grad: 0, states: HashMap::new(), made: vec![], dummy: None, measurer: None }
+        Renderer { ctx, log, calls: vec![], count: 0, next_canvas: 0, next_grad: 0, states: HashMap::new(), made: vec![], dummy: None, measurer: None }
     }
 
     fn push(&mut self, call: Vec<Value>) {
-        let i = self.calls.len();
+        let i = self.count;
+        self.count += 1;
         if let (Some(id), Some(name)) = (call[0].as_i64(), call[1].as_str()) {
             if id >= 0 {
                 track(self.states.entry(id).or_default(), name, &call[2..]);
             }
         }
-        self.ctx.run(&call, i);
-        self.calls.push(Value::Array(call));
+        if profiling() {
+            let t = std::time::Instant::now();
+            self.ctx.run(&call, i);
+            let name = call[1].as_str().unwrap_or("?").to_string();
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            if ms > 4.0 {
+                eprintln!("slow call {ms:.1} ms: {}", Value::Array(call.clone()).to_string().chars().take(200).collect::<String>());
+            }
+            PROFILE.with(|p| *p.borrow_mut().entry(name).or_default() += ms);
+        } else {
+            self.ctx.run(&call, i);
+        }
+        if self.log {
+            self.calls.push(Value::Array(call));
+        }
     }
 
     /// Canvas `id`'s current context state.
@@ -184,7 +211,10 @@ impl Renderer {
     /// measureText's width (the call is logged with the width, as the recorder does).
     pub fn measure_text(&mut self, id: i64, text: &str) -> f64 {
         let w = self.ctx.measure(id, text) as f64;
-        self.calls.push(json!([id, "measureText", text, { "width": w }]));
+        self.count += 1;
+        if self.log {
+            self.calls.push(json!([id, "measureText", text, { "width": w }]));
+        }
         w
     }
 
@@ -228,11 +258,31 @@ impl Renderer {
     }
 }
 
-/// Draws `inputs.doc` at `inputs.width` px wide.
+/// Draws `inputs.doc` at `inputs.width` px wide, keeping every call (for checks).
 pub fn render(inputs: &Inputs, fonts_dir: &str) -> Rendered {
-    let mut r = Renderer::new(fonts_dir, inputs);
-    match crate::scene::draw(&mut r, inputs) {
+    render_with(inputs, &FontStore::new(fonts_dir), true)
+}
+
+/// Draws `inputs.doc` with shared fonts; `log`: keep every call in `Rendered::calls` (empty otherwise).
+pub fn render_with(inputs: &Inputs, fonts: &FontStore, log: bool) -> Rendered {
+    let t = std::time::Instant::now();
+    let mut r = Renderer::new(fonts, inputs, log);
+    if profiling() {
+        PROFILE.with(|p| p.borrow_mut().insert("(new renderer)".into(), t.elapsed().as_secs_f64() * 1000.0));
+    }
+    let out = match crate::scene::draw(&mut r, inputs) {
         Ok(result) => r.finish(result, None),
         Err(u) => r.finish(None, Some(u.0)),
+    };
+    if profiling() {
+        PROFILE.with(|p| {
+            let mut p = p.borrow_mut();
+            let mut v: Vec<(String, f64)> = p.iter().map(|(k, v)| (k.clone(), *v)).collect();
+            v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+            let calls: f64 = v.iter().map(|x| x.1).sum();
+            eprintln!("render {:.1} ms, canvas calls {:.1} ms: {}", t.elapsed().as_secs_f64() * 1000.0, calls, v.iter().take(8).map(|(k, v)| format!("{k} {v:.1}")).collect::<Vec<_>>().join(", "));
+            p.clear();
+        });
     }
+    out
 }

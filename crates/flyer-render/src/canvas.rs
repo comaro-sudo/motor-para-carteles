@@ -208,21 +208,50 @@ fn parse_font(s: &str) -> Option<FontSpec> {
     Some(spec)
 }
 
+/// The app's fonts (`fonts.json` and the files beside it) and the typefaces loaded so far. Cheap to clone and
+/// shared between renders and threads (flyer-render R6), so each font file is read and parsed once.
+#[derive(Clone)]
+pub struct FontStore {
+    bundled: std::sync::Arc<Vec<(String, i32, bool, String)>>,
+    dir: String,
+    cache: std::sync::Arc<std::sync::Mutex<HashMap<(String, i32, bool), (Typeface, bool)>>>,
+}
+
+impl FontStore {
+    pub fn new(fonts_dir: &str) -> FontStore {
+        let fonts_json: Value = serde_json::from_str(&std::fs::read_to_string(format!("{fonts_dir}/fonts.json")).unwrap()).unwrap();
+        let bundled = fonts_json["faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| (f["family"].as_str().unwrap().to_string(), f["weight"].as_i64().unwrap() as i32, f["italic"].as_bool().unwrap_or(false), f["file"].as_str().unwrap().to_string()))
+            .collect();
+        FontStore { bundled: std::sync::Arc::new(bundled), dir: fonts_dir.to_string(), cache: Default::default() }
+    }
+}
+
+/// An image from unpremultiplied RGBA pixels, made as `Ctx::add_bitmap_rgba` makes bitmaps (premultiplied N32, as
+/// ImageBitmaps are in the browser). Immutable, so one image can serve many renders.
+pub fn bitmap_image(w: i32, h: i32, rgba: &[u8]) -> Option<Image> {
+    let ii = ImageInfo::new((w, h), ColorType::RGBA8888, AlphaType::Unpremul, None);
+    let mut s = make_surface(w, h)?;
+    let _ = s.canvas().write_pixels(&ii, rgba, w as usize * 4, (0, 0));
+    Some(s.image_snapshot())
+}
+
 struct Fonts {
     mgr: FontMgr,
-    bundled: Vec<(String, i32, bool, String)>,
-    dir: String,
-    cache: HashMap<(String, i32, bool), (Typeface, bool)>,
+    store: FontStore,
 }
 
 impl Fonts {
     /// The typeface for a spec, and whether Blink would embolden it (bold asked, only a light face there).
     fn get(&mut self, f: &FontSpec) -> Option<(Typeface, bool)> {
         let key = (f.family.to_ascii_lowercase(), f.weight, f.italic);
-        if let Some(t) = self.cache.get(&key) {
+        if let Some(t) = self.store.cache.lock().unwrap().get(&key) {
             return Some(t.clone());
         }
-        let faces: Vec<_> = self.bundled.iter().filter(|b| b.0.eq_ignore_ascii_case(&f.family) && b.2 == f.italic).collect();
+        let faces: Vec<_> = self.store.bundled.iter().filter(|b| b.0.eq_ignore_ascii_case(&f.family) && b.2 == f.italic).collect();
         let r = if !faces.is_empty() {
             // CSS weight matching, simplified: the closest weight, heavier first when asking for bold.
             let best = faces
@@ -232,7 +261,7 @@ impl Fonts {
                     if f.weight >= 400 && b.1 < f.weight { d * 2 + 1 } else { d * 2 }
                 })
                 .unwrap();
-            let bytes = std::fs::read(format!("{}/{}", self.dir, best.3)).expect("font file");
+            let bytes = std::fs::read(format!("{}/{}", self.store.dir, best.3)).expect("font file");
             let tf = self.mgr.new_from_data(Data::new_copy(&bytes), None).expect("typeface");
             (tf, f.weight >= 600 && best.1 < 600)
         } else {
@@ -262,7 +291,7 @@ impl Fonts {
             let bold = f.weight >= 600 && *tf.font_style().weight() < 600;
             (tf, bold)
         };
-        self.cache.insert(key, r.clone());
+        self.store.cache.lock().unwrap().insert(key, r.clone());
         Some(r)
     }
 }
@@ -465,19 +494,17 @@ impl Ctx {
     /// `bitmap_dir`: the recorded bitmaps (`bm-<key>.png`), for traces; `fonts_dir`: the bundled fonts and their
     /// `fonts.json`; `blobs`: the trace's binary arguments (putImageData pixels).
     pub fn new(bitmap_dir: &str, fonts_dir: &str, blobs: Vec<Vec<u8>>) -> Ctx {
-        let fonts_json: Value = serde_json::from_str(&std::fs::read_to_string(format!("{fonts_dir}/fonts.json")).unwrap()).unwrap();
-        let bundled = fonts_json["faces"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|f| (f["family"].as_str().unwrap().to_string(), f["weight"].as_i64().unwrap() as i32, f["italic"].as_bool().unwrap_or(false), f["file"].as_str().unwrap().to_string()))
-            .collect();
+        Self::with_fonts(bitmap_dir, &FontStore::new(fonts_dir), blobs)
+    }
+
+    /// Like `new`, with fonts that other renders share.
+    pub fn with_fonts(bitmap_dir: &str, fonts: &FontStore, blobs: Vec<Vec<u8>>) -> Ctx {
         Ctx {
             canvases: HashMap::new(),
             grads: HashMap::new(),
             bitmaps: HashMap::new(),
             bitmap_dir: bitmap_dir.to_string(),
-            fonts: Fonts { mgr: FontMgr::new(), bundled, dir: fonts_dir.to_string(), cache: HashMap::new() },
+            fonts: Fonts { mgr: FontMgr::new(), store: fonts.clone() },
             blobs,
             unsupported: BTreeMap::new(),
             measure_mismatch: 0,
@@ -501,11 +528,7 @@ impl Ctx {
     /// A bitmap from its unpremultiplied RGBA pixels (as getImageData gives them), made the way the replayer makes
     /// the recorded `bm-<key>.png` files into images, so both paths draw the same.
     pub fn add_bitmap_rgba(&mut self, key: &str, w: i32, h: i32, rgba: &[u8]) -> Option<()> {
-        let ii = ImageInfo::new((w, h), ColorType::RGBA8888, AlphaType::Unpremul, None);
-        // ImageBitmaps are premultiplied N32 in the browser.
-        let mut s = make_surface(w, h)?;
-        let _ = s.canvas().write_pixels(&ii, rgba, w as usize * 4, (0, 0));
-        self.bitmaps.insert(key.to_string(), s.image_snapshot());
+        self.bitmaps.insert(key.to_string(), bitmap_image(w, h, rgba)?);
         Some(())
     }
 
@@ -637,7 +660,8 @@ impl Ctx {
     }
 
     /// Draws with Blink's shadow first (cc DrawLooper: shadow ignores the transform, blur sigma = blur / 2).
-    fn draw_with_shadow(&mut self, id: i64, image_like: bool, draw: &mut dyn FnMut(&skia_safe::Canvas, &Paint), paint: &Paint) {
+    /// `image` is the drawn image's destination rect (local space), for images that aren't opaque.
+    fn draw_with_shadow(&mut self, id: i64, image: Option<Rect>, draw: &mut dyn FnMut(&skia_safe::Canvas, &Paint), paint: &Paint) {
         let cv = self.canvases.get_mut(&id).unwrap();
         let st = cv.state.clone();
         let Some(surface) = cv.surface.as_mut() else { return };
@@ -646,6 +670,7 @@ impl Ctx {
             canvas.set_matrix(&mat(&st.m).into());
         }
         let cur = canvas.local_to_device();
+        let image_like = image.is_some();
         if Self::has_shadow(&st) {
             let sigma = st.shadow_blur * 0.5;
             let mode = std::env::var("N1_SHADOW_MODE").unwrap_or_default();
@@ -656,7 +681,15 @@ impl Ctx {
                 // 2026-12-25 on a comunicado's slide number: opacity 0.7 + text shadow, 181 bytes off by 1 the other way).
                 let mut lp = Paint::default();
                 lp.set_image_filter(image_filters::drop_shadow((st.shadow_x, st.shadow_y), (sigma, sigma), st.shadow_color, None, None, None));
-                canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().paint(&lp));
+                // The layer only needs the image's own rect: outside it the layer is transparent, and the filter
+                // still draws the shadow past it. Without bounds Skia blurs a layer the size of the whole canvas
+                // (about 100 ms per shadowed logo on a 1080 poster; same pixels, checked on all 166 + 36 flyers).
+                let bounds = image.unwrap();
+                let mut rec = skia_safe::canvas::SaveLayerRec::default().paint(&lp);
+                if !env_flag("N1_LAYER_UNBOUNDED") {
+                    rec = rec.bounds(&bounds);
+                }
+                canvas.save_layer(&rec);
                 draw(canvas, paint);
                 canvas.restore();
                 return;
@@ -911,7 +944,7 @@ impl Ctx {
                 if name == "stroke" {
                     self.stroke_paint(&mut paint, &st);
                 }
-                self.draw_with_shadow(id, false, &mut |c, p| { c.draw_path(&path, p); }, &paint);
+                self.draw_with_shadow(id, None, &mut |c, p| { c.draw_path(&path, p); }, &paint);
             }
             "fillRect" | "strokeRect" => {
                 let r = Rect::from_xywh(num(&a[0]) as f32, num(&a[1]) as f32, num(&a[2]) as f32, num(&a[3]) as f32);
@@ -920,7 +953,7 @@ impl Ctx {
                 if name == "strokeRect" {
                     self.stroke_paint(&mut paint, &st);
                 }
-                self.draw_with_shadow(id, false, &mut |c, p| { c.draw_rect(r, p); }, &paint);
+                self.draw_with_shadow(id, None, &mut |c, p| { c.draw_rect(r, p); }, &paint);
             }
             "clearRect" => {
                 let r = Rect::from_xywh(num(&a[0]) as f32, num(&a[1]) as f32, num(&a[2]) as f32, num(&a[3]) as f32);
@@ -964,7 +997,7 @@ impl Ctx {
                     self.stroke_paint(&mut paint, &st);
                 }
                 let origin = Point::new(x + dx, y);
-                self.draw_with_shadow(id, false, &mut |c, p| {
+                self.draw_with_shadow(id, None, &mut |c, p| {
                     for r in &runs {
                         c.draw_glyphs_at(&r.glyphs[..], &r.pos[..], origin, &r.font, p);
                     }
@@ -1017,7 +1050,7 @@ impl Ctx {
                 let strict = env_flag("N1_STRICT_CONSTRAINT");
                 self.draw_with_shadow(
                     id,
-                    !opaque,
+                    (!opaque).then_some(dst),
                     &mut |c, p| {
                         c.draw_image_rect_with_sampling_options(
                             &img,

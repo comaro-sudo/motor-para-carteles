@@ -134,3 +134,16 @@ index b20ca8e..3d7b155 100644
      run.fAdvance = runAdvance;
  
      return run;
+diff --git a/third_party/libjpeg-turbo/BUILD.gn b/third_party/libjpeg-turbo/BUILD.gn
+index 35105dd..e796567 100644
+--- a/third_party/libjpeg-turbo/BUILD.gn
++++ b/third_party/libjpeg-turbo/BUILD.gn
+@@ -156,7 +156,7 @@ if (skia_use_system_libjpeg_turbo) {
+       ":libjpeg_headers",
+     ]
+ 
+-    if (!is_win && (current_cpu == "arm" || current_cpu == "arm64")) {
++    if ((!is_win && current_cpu == "arm") || current_cpu == "arm64") {
+       defines += [
+         "NEON_INTRINSICS",
+         "WITH_SIMD",
